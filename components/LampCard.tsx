@@ -64,7 +64,7 @@ const LampCard: React.FC<Props> = ({ cfg, onPoster, onPick }) => {
           type="button"
           onClick={() => onPoster(cfg.imageUrl!)}
           aria-label={`看 ${cfg.name} 的圖片大圖`}
-          className="tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40"
+          className="mourning-keep tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40"
         >
           <PosterImage src={cfg.imageUrl} maxH={POSTER_LIST_MAX_H} className="hover:opacity-95 transition-opacity" />
         </button>
