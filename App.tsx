@@ -3637,7 +3637,11 @@ const App: React.FC = () => {
               alt="書法：像家就是家"
               width={1337}
               height={1836}
-              loading="lazy"
+              /* eager 不是 lazy（2026-11-29）：class 寫 w-auto h-auto，圖還沒載入前是 0×0，
+                 桌機版又貼在 Hero 底緣，lazy 判斷「不在畫面內」就一直不載。平常剛好擦邊載得到，
+                 哀悼灰階一套上（img 自己有 filter）就不載了，桌機書法字整個不見。
+                 手機版本來就一進頁面就載，改 eager 不多花流量。 */
+              loading="eager"
               aria-hidden="true"
               /* **尺寸用「高度」鎖不是寬度**（廟方 2026-10-25「字大一點」）。
                  擋住它的從來不是左右而是上下：左邊到最左那尊神尊之間很寬（1280 時還有
