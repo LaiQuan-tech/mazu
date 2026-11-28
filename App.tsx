@@ -5381,11 +5381,12 @@ const App: React.FC = () => {
                     把它留在上一頁等於要他關掉視窗再回去看。送出成功後不再顯示——
                     那一頁要講的是「報名好了」，海報已經沒有作用。 */}
                 {blessingModal.imageUrl && blessingStatus !== 'success' && (
-                  <button type="button" onClick={() => setPosterUrl(blessingModal.imageUrl!)}
+                  <button type="button" onClick={() => openPoster(blessingModal.imageUrl!)}
                     className="block w-full mb-5 rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-temple-red/40"
                     aria-label="看海報大圖">
                     <img src={blessingModal.imageUrl} alt={`${blessingModal.title} 海報`}
-                      className="block mx-auto w-auto h-auto max-w-full max-h-[22rem] rounded-xl border border-temple-gold/20" />
+                      /* 哀悼灰階期間保留原色：開得了報名視窗的就是還在收報名的活動 */
+                      className="mourning-keep block mx-auto w-auto h-auto max-w-full max-h-[22rem] rounded-xl border border-temple-gold/20" />
                     <span className="block mt-1.5 text-xs text-gray-400">點圖看大圖</span>
                   </button>
                 )}

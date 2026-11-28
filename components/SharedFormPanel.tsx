@@ -202,7 +202,8 @@ const SharedFormPanel: React.FC<SharedFormPanelProps> = ({
             <button type="button" onClick={() => onPoster?.(posterUrl)}
               className="block w-full cursor-zoom-in" aria-label="放大活動海報">
               <img src={posterUrl} alt={blessingEvent?.title ?? serviceLabel}
-                className="block mx-auto w-auto h-auto max-w-full max-h-[24rem] rounded-xl" />
+                /* 哀悼灰階期間保留原色：被揪的人多半不知道發生什麼事，看到一張灰海報只會更困惑（廟方 2026-11-29） */
+                className="mourning-keep block mx-auto w-auto h-auto max-w-full max-h-[24rem] rounded-xl" />
             </button>
             {onPoster && <p className="mt-2 text-center text-xs text-gray-400">點海報可放大看細節</p>}
           </div>
