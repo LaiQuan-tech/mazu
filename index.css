@@ -590,10 +590,21 @@ select:not([multiple]):not([size]) {
    不能直接對 html 或 body 下 filter：濾鏡會一路套到所有子孫，神像就沒辦法例外。
    做法是「從上往下找，第一個裡面沒有神像的元素」整塊灰階；神像的祖先自己不濾，交給它的其他子元素。
    **含 fixed 子孫的元素也不能濾**：filter 會讓 fixed／absolute 子孫改以它為定位基準，
-   頁首、浮動按鈕、彈窗會整個跑位。所以它們也往下一層，fixed 元素本身照樣灰。 */
-html.mourning body > :not(:has(.mourning-keep, .fixed, [style*="position: fixed"])):not(.mourning-keep),
-html.mourning body :is(:has(.mourning-keep), :has(.fixed), :has([style*="position: fixed"])) >
-  :not(:has(.mourning-keep, .fixed, [style*="position: fixed"])):not(.mourning-keep) {
+   頁首、浮動按鈕、彈窗會整個跑位。所以它們也往下一層，fixed 元素本身照樣灰。
+   **直接子元素是 absolute、自己又沒定位的也不能濾**（同一個理由）：首頁書法字是 <picture> 裡的
+   absolute <img>，濾了 picture 之後 img 改以 0×0 的 picture 定位，整個不見（2026-11-29）。
+   下面的 :is(...) 就是「要往下一層」的元素，兩條規則要用同一份清單。 */
+html.mourning body > :not(
+    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
+  ):not(.mourning-keep),
+html.mourning body :is(
+    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
+  ) > :not(
+    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
+  ):not(.mourning-keep) {
   filter: grayscale(1);
 }
 /* 上面沒濾到的祖先（神像外框等）自己的底色與框線：改成同亮度的灰 */

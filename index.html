@@ -1009,8 +1009,10 @@
     <script>
       (function () {
         var MOURNING = true;
+        // 台北時間 2027-01-17 00:00 起自動恢復原色（不必重新部署；之後有空再把 MOURNING 改成 false 清掉）
+        var MOURNING_UNTIL = Date.UTC(2027, 0, 16, 16, 0, 0);
         try {
-          if (!MOURNING || /^(www\.)?17bath\.org$/.test(location.hostname)) return;
+          if (!MOURNING || Date.now() >= MOURNING_UNTIL || /^(www\.)?17bath\.org$/.test(location.hostname)) return;
           var d = document.documentElement;
           d.classList.add('mourning');
           d.setAttribute('data-mourning', '1');
