@@ -5197,7 +5197,7 @@ const App: React.FC = () => {
                            襯一塊金色等於把那段留白框成燈箱、整張圖看起來反而更小。
                            卡片是白的，海報置中放在白底上，留白自然看不見。
                            這與公佈欄、神明管理那條「不要框也不要底色」是同一條規則。 */
-                        className="tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40"
+                        className="mourning-keep tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40"
                       >
                         <PosterImage
                           src={ev.imageUrl}
@@ -5336,8 +5336,9 @@ const App: React.FC = () => {
               className="fixed top-4 right-4 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-black/80">
               <X className="w-6 h-6" />
             </button>
+            {/* 放大圖保留原色（2026-11-29 哀悼灰階期間）：只有點燈與祈福活動的圖會開這個視窗 */}
             <img src={posterUrl} alt="活動海報"
-              className="block mx-auto w-full max-w-2xl h-auto rounded-lg" onClick={e => e.stopPropagation()} />
+              className="mourning-keep block mx-auto w-full max-w-2xl h-auto rounded-lg" onClick={e => e.stopPropagation()} />
           </div>
         )}
 
