@@ -1003,6 +1003,22 @@
       沐浴車那兩頁永遠是淺色，維持排除。
       寫錯的代價只是閃錯顏色，不影響功能，所以不值得為它把路由邏輯搬進外殼。
     -->
+    <!-- 哀悼（2026-11-29 壇主過世）：全站灰階，只有首頁三尊神像與祀奉神尊照片保留原色。
+         規則在 index.css 的 html.mourning；要結束時把下面 MOURNING 改成 false 即可。
+         放在外殼、不等 React：等掛載才變灰會先閃一下彩色。17bath.org（協會的沐浴車）與後台不套用。 -->
+    <script>
+      (function () {
+        var MOURNING = true;
+        try {
+          if (!MOURNING || /^(www\.)?17bath\.org$/.test(location.hostname)) return;
+          var d = document.documentElement;
+          d.classList.add('mourning');
+          d.setAttribute('data-mourning', '1');
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#555555');
+        } catch (e) { /* 失敗就維持原色 */ }
+      })();
+    </script>
     <script>
       (function () {
         try {

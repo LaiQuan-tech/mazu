@@ -315,3 +315,5 @@
   沒有任何連結指過去、不在 sitemap、query string 不會產生新的可索引網址，所以不影響 SEO。
   **要換過去的話，連帶要處理三件事**：`index.html` 的 preload 指向的是金箔牆；`og-hero.jpg` 是用金箔底反推暗化比例算出來的（見 `build-og-hero.js`），換底圖等於整支腳本的背景邏輯要重寫、三尊座標也要重量；還有全站配色是廟紅＋金，往下捲一屏就回到紅金，首屏藍金會像兩個網站。
   藍金版用 `tone="flat"`（SilkSheen 新增的模式）：流體畫沒有金屬或緞面光澤，會動的光帶只會像鏡頭髒了。flat 連 pointermove／陀螺儀監聽與 rAF 迴圈都不掛，不是把效果調到看不見。
+
+- **哀悼灰階（2026-11-29 壇主過世）**：開關是 `index.html` 的 `MOURNING`（改 false 就結束），規則在 `index.css` 的 `html.mourning`。全站灰階，只有加了 `mourning-keep` 的首頁三尊神像（`hero-deity`）與 `DeityCard` 神尊照片保留原色；神像外框用 `mourning-bg` 改成灰。**不可以直接對 html／body 下 filter**（子孫無法例外），也不可以濾「含 fixed 子孫」的元素（fixed 會改以它定位、頁首與浮動鈕跑位）。17bath.org 與後台不套用。新增要保留原色的神像圖，加 `mourning-keep`。

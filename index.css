@@ -584,3 +584,18 @@ select:not([multiple]):not([size]) {
   /* 296 不是 297：剛好等於整頁高的東西，印表機差一點點就被擠出第二張空白頁（同收據 90mm 那條） */
   .thx-print .thx-sheet { height: 296mm; break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* ── 哀悼（2026-11-29 壇主過世）──────────────────────────────────────────
+   全站灰階，只有 .mourning-keep（首頁三尊神像、祀奉神尊照片）保留原色。開關在 index.html。
+   不能直接對 html 或 body 下 filter：濾鏡會一路套到所有子孫，神像就沒辦法例外。
+   做法是「從上往下找，第一個裡面沒有神像的元素」整塊灰階；神像的祖先自己不濾，交給它的其他子元素。
+   **含 fixed 子孫的元素也不能濾**：filter 會讓 fixed／absolute 子孫改以它為定位基準，
+   頁首、浮動按鈕、彈窗會整個跑位。所以它們也往下一層，fixed 元素本身照樣灰。 */
+html.mourning body > :not(:has(.mourning-keep, .fixed, [style*="position: fixed"])):not(.mourning-keep),
+html.mourning body :is(:has(.mourning-keep), :has(.fixed), :has([style*="position: fixed"])) >
+  :not(:has(.mourning-keep, .fixed, [style*="position: fixed"])):not(.mourning-keep) {
+  filter: grayscale(1);
+}
+/* 上面沒濾到的祖先（神像外框等）自己的底色與框線：改成同亮度的灰 */
+html.mourning body { background-color: #f1f1f1 !important; }
+html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddddd !important; }

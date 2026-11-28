@@ -583,13 +583,13 @@ const NAV_PRIMARY: NavItem[] = [
  */
 const DeityCard: React.FC<{ deity: DeityRecord; index: number; compact?: boolean }> = ({ deity, index, compact }) => (
   <div className={`sr sr-up ${['', 'sr-d1', 'sr-d2', 'sr-d3'][index % 4]}`}>
-    <div className="h-full bg-temple-bg rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-shadow border border-temple-gold/20 group">
+    <div className="mourning-bg h-full bg-temple-bg rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-shadow border border-temple-gold/20 group">
       {/* 直式 3:4：神尊立像是直的，原本固定高 192px 的橫幅會把頭冠與衣袍下擺切掉。
           與神尊修復卡片、後台縮圖同一個比例，後台看到的裁切結果就是這裡的樣子。 */}
-      <div className="aspect-[3/4] bg-gradient-to-br from-temple-red/10 to-temple-gold/10 flex items-center justify-center overflow-hidden">
+      <div className="mourning-bg aspect-[3/4] bg-gradient-to-br from-temple-red/10 to-temple-gold/10 flex items-center justify-center overflow-hidden">
         {deity.imagePath ? (
           <img src={getSiteImagePublicUrl(deity.imagePath)} alt={deity.name} loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+            className="mourning-keep w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         ) : (
           <div className="text-center">
             <Flame className="w-16 h-16 text-temple-gold/60 mx-auto mb-2" />
@@ -1584,6 +1584,11 @@ const App: React.FC = () => {
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [donationStatus, setDonationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [showAdmin, setShowAdmin] = useState(false);
+  // 哀悼灰階不套到後台：狀態色（待匯款黃、已收款綠）是工作用的資訊。開關在 index.html
+  useEffect(() => {
+    const d = document.documentElement;
+    if (d.getAttribute('data-mourning') === '1') d.classList.toggle('mourning', !showAdmin);
+  }, [showAdmin]);
   /**
    * 後台按重新整理不再被踢回首頁（2026-11-17 廟方：「後台網頁按重新整理後，就會直接導去前端首頁，這其實蠻困擾的」）。
    *
@@ -1676,7 +1681,9 @@ const App: React.FC = () => {
     if (!showScripture) document.body.style.backgroundColor = dark ? INK_PAPER_BG : '';
     const el = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     // 聖母經 2026-11-20 改成古代畫紙（淺色），網址列跟著紙色，不再是靛藍
-    if (el) el.setAttribute('content', showScripture ? SCROLL.paper : dark ? INK_PAPER_BG : '#7C5C1E');
+    // 哀悼期間網址列也是灰的（開關在 index.html）
+    const mourning = document.documentElement.classList.contains('mourning');
+    if (el) el.setAttribute('content', mourning ? '#555555' : showScripture ? SCROLL.paper : dark ? INK_PAPER_BG : '#7C5C1E');
   }, [showShower, showShowerCheckin, showScripture]);
   /**
    * 開發模式的防呆：**Hero 收邊淡進的顏色必須等於它下一個區塊的底色**
@@ -3853,7 +3860,7 @@ const App: React.FC = () => {
                 // <picture>：WebP 省一半流量，舊 Safari 退回調色盤 PNG，兩者只會下載其中一個。
                 <picture
                   key={d.src}
-                  className={`hero-deity hero-deity-${i + 1} ${d.drop} ${d.layer} ${d.gap ?? ''}`}
+                  className={`mourning-keep hero-deity hero-deity-${i + 1} ${d.drop} ${d.layer} ${d.gap ?? ''}`}
                 >
                   <source srcSet={d.src} type="image/webp" />
                   <img
