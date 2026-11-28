@@ -1836,6 +1836,20 @@ const App: React.FC = () => {
   const [bulletinFilter, setBulletinFilter] = useState<string>('all');
   const [expandedBulletin, setExpandedBulletin] = useState<string | null>(null);
   /**
+   * 首頁最新活動點開海報後，把畫面捲到那則內文的開頭（廟方 2026-11-29：「說明文字並不會定位在
+   * 文章最前面，跑掉了」）。內文接在四張海報下面，點開時標題常落在畫面下半，換一則時也停在原處。
+   * 只在「點了海報」時捲，展開狀態因別的原因改變時不動。
+   */
+  const bulletinDetailRef = useRef<HTMLDivElement>(null);
+  const [bulletinScrollTick, setBulletinScrollTick] = useState(0);
+  useEffect(() => {
+    if (!bulletinScrollTick) return;
+    const el = bulletinDetailRef.current;
+    if (!el) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
+  }, [bulletinScrollTick]);
+  /**
    * 祈福活動卡片上，哪一筆的活動說明展開了（null＝都收著）。
    *
    * 廟方寫的說明是整篇 LINE 貼文（實測天赦日那筆 269 字、35 行刻意斷行），
@@ -1961,6 +1975,9 @@ const App: React.FC = () => {
    * 高度自然，超出的部分用捲的——讀海報本來就是由上往下讀。
    */
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  /** 哀悼灰階期間放大圖要不要也灰：已截止的祈福活動海報維持灰色，點燈與報名中的活動保留原色 */
+  const [posterGray, setPosterGray] = useState(false);
+  const openPoster = (url: string) => { setPosterGray(false); setPosterUrl(url); };
 
   // Esc 關掉海報大圖。只在開著時掛監聽，不要整頁常駐一個鍵盤監聽
   useEffect(() => {
@@ -4027,7 +4044,11 @@ const App: React.FC = () => {
               <div className="sr sr-up max-w-4xl lg:max-w-6xl mx-auto">
                 <BulletinBanners
                   items={homeBulletins.filter(b => b.imageUrl)}
-                  onOpen={(b) => setExpandedBulletin(expandedBulletin === b.id ? null : b.id)}
+                  onOpen={(b) => {
+                    const opening = expandedBulletin !== b.id;
+                    setExpandedBulletin(opening ? b.id : null);
+                    if (opening) setBulletinScrollTick(t => t + 1);
+                  }}
                 />
               </div>
               <div className="max-w-4xl mx-auto">
@@ -4038,7 +4059,8 @@ const App: React.FC = () => {
                 const sel = homeBulletins.find(b => b.id === expandedBulletin && b.imageUrl);
                 if (!sel) return null;
                 return (
-                  <div className="mt-5 rounded-2xl border border-temple-gold/30 bg-temple-bg/60 p-5">
+                  // scroll-mt：捲過來時留出固定頁首的高度，標題才不會被頁首蓋住
+                  <div ref={bulletinDetailRef} className="mt-5 scroll-mt-24 rounded-2xl border border-temple-gold/30 bg-temple-bg/60 p-5">
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <h4 className="font-serif font-bold text-lg text-temple-dark leading-snug">{sel.title}</h4>
                       <button
@@ -4495,7 +4517,7 @@ const App: React.FC = () => {
               lampConfigs={lampConfigs} blessingEvent={null}
               memberProfile={memberProfile}
               posterUrl={sharedPoster(sharedSession.serviceType)}
-              onPoster={setPosterUrl}
+              onPoster={openPoster}
               onAddEntries={handleAddSharedEntries}
               onSubmitAll={handleSubmitSharedSession}
               onDelete={() => handleDeleteSharedSession(sharedSession)}
@@ -4852,7 +4874,7 @@ const App: React.FC = () => {
               return (
             <div className={`grid gap-6 mb-16 ${grid}`}>
               {lampConfigs.map(cfg => (
-                <LampCard key={cfg.id} cfg={cfg} onPoster={setPosterUrl} onPick={pickLamp} />
+                <LampCard key={cfg.id} cfg={cfg} onPoster={openPoster} onPick={pickLamp} />
               ))}
             </div>
               );
@@ -4872,7 +4894,7 @@ const App: React.FC = () => {
                 lampConfigs={lampConfigs} lampChoices={lampChoices} lampChoiceCounts={lampChoiceCounts} blessingEvent={null}
                 memberProfile={memberProfile}
                 posterUrl={sharedPoster(sharedSession.serviceType)}
-                onPoster={setPosterUrl}
+                onPoster={openPoster}
                 onAddEntries={handleAddSharedEntries}
                 onSubmitAll={handleSubmitSharedSession}
                 onDelete={() => handleDeleteSharedSession(sharedSession)}
@@ -5191,13 +5213,14 @@ const App: React.FC = () => {
                     {ev.imageUrl && (
                       <button
                         type="button"
-                        onClick={() => setPosterUrl(ev.imageUrl!)}
+                        onClick={() => { setPosterUrl(ev.imageUrl!); setPosterGray(deadlinePassed); }}
                         aria-label={`看 ${ev.title} 的海報大圖`}
                         /* **不要襯底色**（2026-10-30）：直式海報不裁不壓就一定會在兩側留白，
                            襯一塊金色等於把那段留白框成燈箱、整張圖看起來反而更小。
                            卡片是白的，海報置中放在白底上，留白自然看不見。
                            這與公佈欄、神明管理那條「不要框也不要底色」是同一條規則。 */
-                        className="mourning-keep tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40"
+                        /* 哀悼灰階期間只有還在收報名的活動保留原色（廟方 2026-11-29：只留新春祭改、淨車過火） */
+                        className={`${deadlinePassed ? '' : 'mourning-keep '}tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40`}
                       >
                         <PosterImage
                           src={ev.imageUrl}
@@ -5317,7 +5340,7 @@ const App: React.FC = () => {
               onSubmitAll={handleSubmitSharedSession}
               posterUrl={blessingEvents.find(ev => ev.id === sharedSession.config.eventId)?.imageUrl
                 ?? sharedPoster(sharedSession.serviceType)}
-              onPoster={setPosterUrl}
+              onPoster={openPoster}
               onDelete={() => handleDeleteSharedSession(sharedSession)}
               onRefresh={async () => { const u = await getSharedSession(sharedSession.id); if (u) setSharedSession(u); }}
               submitStatus={sharedSubmitStatus}
@@ -5336,9 +5359,9 @@ const App: React.FC = () => {
               className="fixed top-4 right-4 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-black/80">
               <X className="w-6 h-6" />
             </button>
-            {/* 放大圖保留原色（2026-11-29 哀悼灰階期間）：只有點燈與祈福活動的圖會開這個視窗 */}
+            {/* 放大圖保留原色（2026-11-29 哀悼灰階期間），已截止的祈福活動除外 */}
             <img src={posterUrl} alt="活動海報"
-              className="mourning-keep block mx-auto w-full max-w-2xl h-auto rounded-lg" onClick={e => e.stopPropagation()} />
+              className={`${posterGray ? '' : 'mourning-keep '}block mx-auto w-full max-w-2xl h-auto rounded-lg`} onClick={e => e.stopPropagation()} />
           </div>
         )}
 
