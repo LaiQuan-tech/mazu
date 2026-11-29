@@ -115,6 +115,36 @@ export const thanksOwnerOf = (row: ThanksSource, all: ThanksSource[]): ThanksSou
 };
 
 /**
+ * 親友不收款（廟方 2026-11-29：「信眾親友根本不會有收款按鈕，因為我們只對主揪」）。
+ * 找得到報名人的親友列，收款按鈕的位置改寫「隨 某某 收款」；報名人那顆按下去，
+ * 底下的親友一起改狀態（`thanksKinOf`，各 handler 自己呼叫）。
+ * 找不到報名人（同一次送出裡沒有「本人」、或報名人那筆已取消）就照常給按鈕，
+ * 否則那筆永遠收不了款。
+ */
+export const useThanksOwner = (table: ThanksSourceTable, id: string): ThanksSource | null => {
+  const rows = usePool();
+  const row = rows.find(r => r.table === table && r.id === id);
+  return row ? thanksOwnerOf(row, rows) : null;
+};
+
+export const FollowOwner: React.FC<{ table: ThanksSourceTable; id: string; children: React.ReactNode }> = ({ table, id, children }) => {
+  const owner = useThanksOwner(table, id);
+  if (!owner) return <>{children}</>;
+  return (
+    <span className="px-1 text-[11px] text-gray-400 whitespace-nowrap" title={`親友不另收款，跟著 ${owner.name} 那一筆一起標記`}>
+      隨 {owner.name} 收款
+    </span>
+  );
+};
+
+/** 掛在這位報名人底下的親友（同一張表）。報名人改收款狀態時，handler 把他們一起改掉 */
+export const thanksKinOf = (table: ThanksSourceTable, id: string): ThanksSource[] => {
+  const head = pool.find(r => r.table === table && r.id === id);
+  if (!head || isThanksRelative(head.label)) return [];
+  return pool.filter(r => { const o = thanksOwnerOf(r, pool); return !!o && sameRow(o, head); });
+};
+
+/**
  * 一張感謝狀的成員：填了這個編號的報名人（可以跨服務，例如點燈＋捐獻同一號），
  * 加上掛在他們底下的親友。名單還沒傳進來時至少有自己這一筆。
  */

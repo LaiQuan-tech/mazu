@@ -14,7 +14,7 @@ import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
 import { LineName, LineNameOf, reloadLineNames } from './AdminLineName';
-import { ThanksCell, NeedThanksNoHint, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
+import { ThanksCell, NeedThanksNoHint, FollowOwner, thanksKinOf, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
 import { ReceiptRecord, getReceipts, receiptsBySource } from '../services/receipts';
 import AdminFeastsTab from './AdminFeastsTab';
 import { resolveFeastDate, feastRuleLabel, weekdayLabel, solarToLunarLabel } from '../services/lunarCalendar';
@@ -86,11 +86,13 @@ const DateTimeText: React.FC<{ at: string; className?: string }> = ({ at, classN
  * 應收都會把它排除），不能挨著每天要按幾十次的那顆。同揪團刪除鈕的理由。
  * 已取消的那一列給「還原」，按錯才回得來。
  */
-const PaymentActions = <T extends string>({ status, pending, confirmed, cancelled, busy, onChange, needThanksNo }: {
+const PaymentActions = <T extends string>({ status, pending, confirmed, cancelled, busy, onChange, needThanksNo, thanksRow }: {
   status: T; pending: T; confirmed: T; cancelled: T;
   busy: boolean; onChange: (next: T) => void;
   /** 感謝狀編號還沒填：標記已收款鎖住（廟方 2026-11-27，見 AdminThanks.tsx） */
   needThanksNo?: boolean;
+  /** 給了就檢查是不是親友：親友不畫收款按鈕，改寫「隨 某某 收款」（2026-11-29） */
+  thanksRow?: { table: ThanksSource['table']; id: string };
 }) => {
   const isPaid = status === confirmed;
   const isCancelled = status === cancelled;
@@ -104,12 +106,14 @@ const PaymentActions = <T extends string>({ status, pending, confirmed, cancelle
       ) : (
         <>
           {!isPaid && needThanksNo ? <NeedThanksNoHint /> : (
+          <FollowOwner table={thanksRow?.table ?? 'donations'} id={thanksRow?.id ?? ''}>
           <button onClick={() => onChange(isPaid ? pending : confirmed)} disabled={busy}
             className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               isPaid ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-temple-red text-white hover:bg-[#5C4310]'
             }`}>
             {isPaid ? '改回待匯款' : '標記已收款'}
           </button>
+          </FollowOwner>
           )}
           <button onClick={() => onChange(cancelled)} disabled={busy}
             title="標記取消" aria-label="標記取消"
@@ -3827,7 +3831,13 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
     const dn = donations.find(d => d.id === id);
     if (next === DonationStatus.CONFIRMED && !isThanksRelative(dn?.contactLabel) && !dn?.thanksLetter?.trim()) { alert(NEED_THANKS_NO); return; }
     setDonBusyId(id);
-    try { await updateDonationStatus(id, next); onRefresh(); }
+    try {
+      await updateDonationStatus(id, next);
+      // 親友跟著報名人一起改（親友沒有自己的收款按鈕，見 AdminThanks.tsx 的 FollowOwner）
+      if (next !== DonationStatus.CANCELLED) for (const k of thanksKinOf('donations', id))
+        if (k.paid !== (next === DonationStatus.CONFIRMED)) await updateDonationStatus(k.id, next);
+      onRefresh();
+    }
     catch { alert('更新收款狀態失敗，請再試一次'); }
     finally { setDonBusyId(null); }
   };
@@ -4112,7 +4122,8 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                           cancelled={DonationStatus.CANCELLED}
                           busy={donBusyId === d.id}
                           needThanksNo={!isThanksRelative(d.contactLabel) && !d.thanksLetter?.trim()}
-                          onChange={next => handleDonationStatus(d.id, next)}
+                          thanksRow={{ table: 'donations', id: d.id }}
+                    onChange={next => handleDonationStatus(d.id, next)}
                         />
                       </div>
                     </td>
@@ -6452,6 +6463,12 @@ const LampsTab = ({
     setUpdatingRegId(id);
     try {
       await updateLampRegistrationStatus(id, status);
+      // 親友跟著報名人一起改（親友沒有自己的收款按鈕，見 AdminThanks.tsx 的 FollowOwner）
+      if (status !== LampRegistrationStatus.CANCELLED) for (const k of thanksKinOf('lamp_registrations', id))
+        if (k.paid !== (status === LampRegistrationStatus.CONFIRMED)) {
+          await updateLampRegistrationStatus(k.id, status);
+          if (status === LampRegistrationStatus.CONFIRMED) queueConfirmEmail('lamp_registrations', k.id);
+        }
       // 收到款就通知信眾一聲（廟方 2026-10-13）。連著標好幾列會併成一封，
       // 寄過的不再寄——兩件事都在 services/notifyConfirm.ts 與那支端點裡處理。
       // **只有「收到了」那個方向要寄**：改回待匯款不寄，沒有「取消確認信」這種東西，
@@ -6702,6 +6719,7 @@ const LampsTab = ({
                     cancelled={LampRegistrationStatus.CANCELLED}
                     busy={updatingRegId === r.id}
                     needThanksNo={!isThanksRelative(r.contactLabel) && !r.thanksLetter?.trim()}
+                    thanksRow={{ table: 'lamp_registrations', id: r.id }}
                     onChange={next => handleRegStatusChange(r.id, next)}
                   />
                   <button
@@ -7128,6 +7146,11 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
     setUpdatingRegId(id);
     try {
       await updateBlessingRegistrationStatus(id, status);
+      if (status !== BlessingStatus.CANCELLED) for (const k of thanksKinOf('blessing_registrations', id))
+        if (k.paid !== (status === BlessingStatus.CONFIRMED)) {
+          await updateBlessingRegistrationStatus(k.id, status);
+          if (status === BlessingStatus.CONFIRMED) queueConfirmEmail('blessing_registrations', k.id);
+        }
       // 同點燈：收到款才寄，改回待匯款不寄（理由見 LampTab 的 handleRegStatusChange）
       if (status === BlessingStatus.CONFIRMED) queueConfirmEmail('blessing_registrations', id);
       onRefresh();
@@ -7337,6 +7360,7 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                             cancelled={BlessingStatus.CANCELLED}
                             busy={updatingRegId === r.id}
                             needThanksNo={!isThanksRelative(r.contactLabel) && !r.thanksLetter?.trim()}
+                            thanksRow={{ table: 'blessing_registrations', id: r.id }}
                             onChange={next => handleRegStatus(r.id, next)}
                           />
                         </div>
@@ -8326,6 +8350,19 @@ const ReceivablesTab: React.FC<{
           next === 'cancelled' ? DonationStatus.CANCELLED
           : paid ? DonationStatus.CONFIRMED : DonationStatus.PENDING);
       }
+      // 親友跟著報名人一起改（同各名單的 handler；親友在這裡也沒有自己的收款按鈕）
+      if (next !== 'cancelled') for (const k of thanksKinOf(row.thanks.table, row.thanks.id)) {
+        if (k.paid === paid) continue;
+        if (k.table === 'lamp_registrations') {
+          await updateLampRegistrationStatus(k.id, paid ? LampRegistrationStatus.CONFIRMED : LampRegistrationStatus.PENDING);
+          if (paid) queueConfirmEmail('lamp_registrations', k.id);
+        } else if (k.table === 'blessing_registrations') {
+          await updateBlessingRegistrationStatus(k.id, paid ? BlessingStatus.CONFIRMED : BlessingStatus.PENDING);
+          if (paid) queueConfirmEmail('blessing_registrations', k.id);
+        } else if (k.table === 'donations') {
+          await updateDonationStatus(k.id, paid ? DonationStatus.CONFIRMED : DonationStatus.PENDING);
+        }
+      }
       onRefresh();
     } catch {
       alert('更新收款狀態失敗');
@@ -8550,6 +8587,7 @@ const ReceivablesTab: React.FC<{
                             <>
                               <ThanksCell onSaved={onRefresh} src={row.thanks} compact />
                               {row.pay !== 'paid' && !isThanksRelative(row.thanks.label) && !row.thanks.no?.trim() ? <NeedThanksNoHint /> : (
+                              <FollowOwner table={row.thanks.table} id={row.thanks.id}>
                               <button onClick={() => setPayState(row, row.pay === 'paid' ? 'pending' : 'paid')}
                                 disabled={busy}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -8559,6 +8597,7 @@ const ReceivablesTab: React.FC<{
                                 }`}>
                                 {row.pay === 'paid' ? '改回待匯款' : '標記已收款'}
                               </button>
+                              </FollowOwner>
                               )}
                               {/* 法會沒有「取消」這個狀態值，不給那顆（它那套只有 paid／pending） */}
                               {row.typeKey !== 'fahui' && (
