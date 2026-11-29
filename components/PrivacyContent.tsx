@@ -19,7 +19,7 @@ const PrivacyContent: React.FC<{ siteInfo: SiteInfo }> = ({ siteInfo }) => (
 
             <div>
               <h3 className="font-bold text-gray-800 mb-2 flex items-center gap-1.5"><span className="text-temple-red">一、</span>總則</h3>
-              <p>台北古亭和聖壇（以下簡稱「本宮」）重視您的個人資料保護。本政策說明本宮在您使用本網站各項服務（包括點燈登記、祈福報名、捐獻護持、問事預約等）時，如何收集、使用及保護您的個人資料，適用範圍以本網站為限。</p>
+              <p>和聖壇（以下簡稱「本宮」）重視您的個人資料保護。本政策說明本宮在您使用本網站各項服務（包括點燈登記、祈福報名、捐獻護持、問事預約等）時，如何收集、使用及保護您的個人資料，適用範圍以本網站為限。</p>
             </div>
 
             <div>
@@ -72,7 +72,7 @@ const PrivacyContent: React.FC<{ siteInfo: SiteInfo }> = ({ siteInfo }) => (
 
             <div className="bg-temple-bg rounded-xl p-4">
               <h3 className="font-bold text-gray-800 mb-2">聯絡資訊</h3>
-              <p>台北古亭和聖壇　｜　{siteInfo.address}</p>
+              <p>和聖壇　｜　{siteInfo.address}</p>
               <p>電話：{siteInfo.phone}　｜　開放時間：每日 {siteInfo.hoursOpen} – {siteInfo.hoursClose}</p>
             </div>
   </>

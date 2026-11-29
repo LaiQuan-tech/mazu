@@ -152,3 +152,4 @@
   **不必新建資料表**：`blessing_events` 已經有需要的每一個欄位（`title`→name、`start_date`/`end_date`、`registration_deadline`→offers.validThrough、`fee`/`packages`→lowPrice/highPrice、`image_url`→image、`is_active`→要不要輸出），後台也已能編輯。缺的只是「接到 JSON-LD」那一段，照 FAQ 現成的三層機制抄：`App.tsx` 執行期覆寫、`scripts/prerender.js` 建置時快照。過期活動自動不輸出，就永久解決 Search Console 的「過期活動」回報。
   **廟方已決定（2026-09-02）：以後的法會也在「祈福活動」後台建一筆 `blessing_events`。** 所以 Event JSON-LD **只讀這一張表**，不要為了相容而支援兩個來源——多一個來源就多一種「兩邊不一致」的可能。
   這次的普渡法會走的是 `fahui_registrations` 那套獨立流程、不在該表裡，屬於過渡期的特例：9/13 過後把寫死的那段 Event 直接刪掉即可，不需要回頭補建一筆。報名流程本身維持獨立（`blessing_events` 只負責「這場活動是什麼」，不取代法會的報名表）。
+- **全站「台北古亭和聖壇」改成「和聖壇」**（2026-11-29 廟方：先問過「台北古亭」是搜尋地點關鍵字，廟方仍要全站改）：頁尾、各頁標題與說明、隱私權政策、llms.txt、聊天機器人與小幫手的角色句。結構化資料的 name 改「和聖壇」，**alternateName 保留「台北古亭和聖壇」「古亭和聖壇」**，讓搜尋舊名仍對得到同一個實體。

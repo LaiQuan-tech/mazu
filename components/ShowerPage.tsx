@@ -660,7 +660,7 @@ const ShowerPage: React.FC = () => {
 
         {/* 收尾只留主辦單位，而且要大、要置中（廟方 2026-10-16）。
             這一頁是協會的服務，和聖壇做的只是查詢頁——署名權是協會的。
-            原本那行「位置查詢由台北古亭和聖壇提供」依廟方指示移除，
+            原本那行「位置查詢由和聖壇提供」依廟方指示移除，
             連帶拿掉的是這一頁唯一一條回首頁的出口（掃 QR 進來的人沒有導覽列）。 */}
         <div className="mt-14 text-center">
           <span className="inline-flex items-center gap-3" aria-hidden="true">

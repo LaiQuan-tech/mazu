@@ -127,7 +127,7 @@ const MAX = 420;
 
 export const buildIndex = (kb: string): Chunk[] => {
   const chunks: Chunk[] = [];
-  let page = '台北古亭和聖壇';
+  let page = '和聖壇';
   let url = 'https://heshengtan.tw/';
   let buf: string[] = [];
 
@@ -249,7 +249,7 @@ export const WEAK = 1.5;
  */
 const HARD_RULES: [RegExp, string][] = [
   [/沐浴車|洗澡車|17\s?bath|沐浴/,
-    '「17 沐浴車」不是台北古亭和聖壇的服務，是另一個單位在媽祖進香期間提供的免費盥洗服務。\n'
+    '「17 沐浴車」不是和聖壇的服務，是另一個單位在媽祖進香期間提供的免費盥洗服務。\n'
     + '車子的位置、時間與其他問題，請到他們自己的網站查詢：\nhttps://17bath.org'],
 ];
 

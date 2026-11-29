@@ -30,7 +30,7 @@ const MAX_TURNS = 12;
 const MAX_TOKENS = 900;
 const MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
-const RULES = `你是台北古亭和聖壇「網站後台」的操作小幫手，對象是廟裡的工作人員（不是信眾）。
+const RULES = `你是和聖壇「網站後台」的操作小幫手，對象是廟裡的工作人員（不是信眾）。
 依照下面「後台操作手冊」回答「怎麼在後台做某件事」。
 
 格式

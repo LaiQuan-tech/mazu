@@ -1625,17 +1625,17 @@ const App: React.FC = () => {
     const titles: Record<SitePage, string> = {
       home:       '台北和聖壇｜像家就是家｜問事、點燈與法會服務',
       about:      '關於和聖壇｜台北古亭媽祖廟的沿革與壇務',
-      booking:    '台北問事・預約問事｜一對一專人解籤｜台北古亭和聖壇',
+      booking:    '台北問事・預約問事｜一對一專人解籤｜和聖壇',
       lamps:      '新春點燈｜安太歲・太歲祈安燈・光明前程祈福燈・財利燈・本命神明燈',
-      blessing:   '祈福法會報名｜台北古亭和聖壇',
-      urgent:     '緊急祈願燈｜急難代為稟告祈福，不收費｜台北古亭和聖壇',
+      blessing:   '祈福法會報名｜和聖壇',
+      urgent:     '緊急祈願燈｜急難代為稟告祈福，不收費｜和聖壇',
       relocation: '遷址募款｜護持和聖壇道場遷址',
-      donation:   '隨喜捐獻｜護持台北古亭和聖壇壇務',
-      repair:     '神尊修復｜台北古亭和聖壇',
-      deitiesAll: '祀奉神尊｜台北古亭和聖壇的神尊介紹',
-      calendar:   '歲時節慶｜神明聖誕、辦事日與誦經祈福｜台北古亭和聖壇',
-      bulletins:  '最新活動與壇務公告｜台北古亭和聖壇',
-      privacy:    '隱私權政策｜台北古亭和聖壇',
+      donation:   '隨喜捐獻｜護持和聖壇壇務',
+      repair:     '神尊修復｜和聖壇',
+      deitiesAll: '祀奉神尊｜和聖壇的神尊介紹',
+      calendar:   '歲時節慶｜神明聖誕、辦事日與誦經祈福｜和聖壇',
+      bulletins:  '最新活動與壇務公告｜和聖壇',
+      privacy:    '隱私權政策｜和聖壇',
     };
     // 聖母經與志工報名各有網址但不是 PAGE_PATHS 的一員，要各自給標題——
     // 不給的話分享 /scripture 出去，分頁上顯示的會是法會報名的標題。
@@ -1649,10 +1649,10 @@ const App: React.FC = () => {
       // （2026-11-09 廟方把「註解」全面改成「解說」，理由見 prerender.js 的 /scripture）
       // 與 scripts/prerender.js 的 ROUTES 一致
       ? (scriptureFull
-        ? '天上聖母經全文（媽祖經）｜誦讀版｜台北古亭和聖壇'
-        : '天上聖母經｜全文、解說與故事（媽祖經）｜台北古亭和聖壇')
+        ? '天上聖母經全文（媽祖經）｜誦讀版｜和聖壇'
+        : '天上聖母經｜全文、解說與故事（媽祖經）｜和聖壇')
       : showVolunteer
-      ? '志工報名｜台北古亭和聖壇'
+      ? '志工報名｜和聖壇'
       : showFahui
       ? '和聖壇法會線上報名｜太上慈悲普渡禮懺法會'
       : titles[page];
@@ -3619,7 +3619,7 @@ const App: React.FC = () => {
               「和聖壇」與地名之間的分隔，地名沒了它就只是一條懸著的裝飾。）
               **所以現在網站與分享卡 `scripts/assets/og-hero-wordmark.jpg` 不一致**：
               那張卡上仍有短線與地名。這是廟方知情的取捨，不是漏改；地名仍在分頁標題
-              與 og:title 裡（「台北古亭和聖壇」），SEO 不受影響。 */}
+              與 og:title 裡（「和聖壇」），SEO 不受影響。 */}
         </div>
         )}
 
@@ -6546,8 +6546,8 @@ const App: React.FC = () => {
           <div className="grid md:grid-cols-3 gap-12 mb-12">
             <div>
               <div className="flex items-center space-x-3 mb-6">
-                <img src="/logo.png" alt="台北古亭和聖壇 Logo" className="mourning-keep w-10 h-10 object-contain" referrerPolicy="no-referrer" />
-                <span className="text-xl font-bold font-serif tracking-widest">台北古亭和聖壇</span>
+                <img src="/logo.png" alt="和聖壇 Logo" className="mourning-keep w-10 h-10 object-contain" referrerPolicy="no-referrer" />
+                <span className="text-xl font-bold font-serif tracking-widest">和聖壇</span>
               </div>
               <p className="text-gray-400 leading-relaxed mb-6">
                 神明慈悲為懷，庇佑十方善信。<br />
@@ -6644,7 +6644,7 @@ const App: React.FC = () => {
           </div>
 
           <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm gap-4">
-            <p>&copy; {new Date().getFullYear()} 台北古亭和聖壇. All rights reserved. 網站設計：和聖壇管理委員會</p>
+            <p>&copy; {new Date().getFullYear()} 和聖壇. All rights reserved. 網站設計：和聖壇管理委員會</p>
             <div className="flex items-center gap-4">
               {/* py-2 把點擊區從 20px 撐到 36px：WCAG 的最小目標是 24px，
                   而頁尾是長者最常誤點的地方。文字色也從 gray-500 提到 gray-300——
