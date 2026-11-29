@@ -219,6 +219,8 @@
   .admin-table.reg-list td[data-label="感謝狀"] { grid-column: 1 / -1; justify-self: end; padding-top: 0; }
   /* 「感謝狀」標籤跟編號格放同一行，不要自己佔一行 */
   .admin-table td[data-label="感謝狀"] { display: flex; align-items: center; gap: .375rem; }
+  /* 欄名不留固定寬：靠右的一整行裡，4.25rem 的空白會讓「感謝狀」浮在卡片中間、跟編號格分家（2026-11-29） */
+  .admin-table tr td[data-label="感謝狀"]::before { min-width: 0; margin-right: 0; }
   .admin-table.reg-list td[data-more],
   .admin-table.reg-list td.admin-more-toggle,
   .admin-table.reg-list td[colspan] { grid-column: 1 / -1; }
@@ -281,6 +283,7 @@
   .admin-table td[data-label="服務名稱"]::before,
   .admin-table td[data-label="尊稱"]::before,
   .admin-table td[data-label="捐款金額"]::before,
+  .admin-table td[data-label="項目"]::before,
   .admin-table td[data-label="金額"]::before,
   .admin-table td[data-label="費用"]::before,
   .admin-table td[data-label="編號"]::before,

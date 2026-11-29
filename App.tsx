@@ -4529,7 +4529,7 @@ const App: React.FC = () => {
           {/* 主揪自己的預約表。被邀請者要遮掉：那張的送出會開一筆與揪團無關的獨立預約 */}
           {!isSharedGuest('booking') && (
           <div className="bg-white text-gray-800 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="p-8 md:p-12">
+            <div className="p-5 sm:p-8 md:p-12">
               {bookingStatus === 'success' ? (
                 <div className="text-center py-12">
                   <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -4615,12 +4615,12 @@ const App: React.FC = () => {
 
                   {/* 人員卡片列表 */}
                   {bookingPersons.map((p, idx) => (
-                    <div key={p.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                    <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-gray-600">第 {idx + 1} 位問事者</span>
                         <div className="flex items-center gap-2">
                           <button type="button" onClick={() => handleOpenContactPicker('booking', p.id)}
-                            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
+                            className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
                             <BookUser className="w-3 h-3 text-temple-red" /> 通訊錄
                           </button>
                           {bookingPersons.length > 1 && (
@@ -4909,7 +4909,7 @@ const App: React.FC = () => {
                 </h4>
                 <p className="text-red-100 text-sm mt-1">填妥資料後送出，廟方人員將主動聯繫確認。</p>
               </div>
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 {lampStatus === 'success' ? (
                   <div className="text-center py-10">
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -4943,12 +4943,12 @@ const App: React.FC = () => {
                   <form onSubmit={handleLampSubmit} className="space-y-4">
                     {/* 人員卡片列表 */}
                     {lampPersons.map((p, idx) => (
-                      <div key={p.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                      <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-semibold text-gray-600">第 {idx + 1} 位燈主</span>
                           <div className="flex items-center gap-2">
                             <button type="button" onClick={() => handleOpenContactPicker('lamp', p.id)}
-                              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
+                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
                               <BookUser className="w-3 h-3 text-temple-red" /> 通訊錄
                             </button>
                             {lampPersons.length > 1 && (
@@ -5085,7 +5085,7 @@ const App: React.FC = () => {
                       <label className="block">
                         <span className="block text-xs font-medium text-gray-600 mb-1">匯款帳號後五碼（選填）</span>
                         <input value={lampNotes} onChange={e => setLampNotes(e.target.value)}
-                        placeholder="完成匯款後請填寫帳號後五碼，以利核對"
+                        placeholder="匯款後填寫，方便核對"
                         className="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red outline-none" />
                       </label>
                     </div>
@@ -5410,14 +5410,14 @@ const App: React.FC = () => {
                   <form onSubmit={handleBlessingSubmit} className="space-y-4">
                     {/* 人員卡片列表 */}
                     {blessingPersons.map((p, idx) => (
-                      <div key={p.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                      <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-semibold text-gray-600">
                             第 {idx + 1} 位報名者{p.contactLabel ? <span className="ml-1.5 text-xs text-temple-red font-normal bg-temple-red/10 px-1.5 py-0.5 rounded-full">{p.contactLabel}</span> : null}
                           </span>
                           <div className="flex items-center gap-2">
                             <button type="button" onClick={() => handleOpenContactPicker('blessing', p.id)}
-                              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
+                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
                               <BookUser className="w-3 h-3 text-temple-red" /> 通訊錄
                             </button>
                             {blessingPersons.length > 1 && (
@@ -5760,7 +5760,7 @@ const App: React.FC = () => {
                       <label className="block">
                         <span className="block text-xs font-medium text-gray-600 mb-1">匯款帳號後五碼（選填）</span>
                         <input value={blessingNotes} onChange={e => setBlessingNotes(e.target.value)}
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red outline-none" placeholder="完成匯款後請填寫帳號後五碼，以利核對" />
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red outline-none" placeholder="匯款後填寫，方便核對" />
                       </label>
                     </div>
 
@@ -6259,7 +6259,7 @@ const App: React.FC = () => {
           </div>
 
           <div className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 overflow-hidden">
-            <div className="p-8 md:p-12">
+            <div className="p-5 sm:p-8 md:p-12">
               {donationStatus === 'success' ? (
                 <div className="text-center py-12">
                   <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -6295,12 +6295,12 @@ const App: React.FC = () => {
                 <form onSubmit={handleDonationSubmit} className="space-y-4">
                   {/* ── 人員卡片 ── */}
                   {donationPersons.map((p, idx) => (
-                    <div key={p.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                    <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-gray-600">第 {idx + 1} 位大德</span>
                         <div className="flex items-center gap-2">
                           <button type="button" onClick={() => handleOpenContactPicker('donation', p.id)}
-                            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
+                            className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-full bg-temple-gold/20 border border-temple-gold text-temple-dark hover:bg-temple-gold/40 transition-all">
                             <BookUser className="w-3 h-3 text-temple-red" /> 通訊錄
                           </button>
                           {donationPersons.length > 1 && (
@@ -6435,7 +6435,7 @@ const App: React.FC = () => {
                       value={donationNotes}
                       onChange={e => setDonationNotes(e.target.value)}
                       className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red transition-all outline-none"
-                      placeholder="完成匯款後請填寫帳號後五碼，以利核對"
+                      placeholder="匯款後填寫，方便核對"
                     />
                   </div>
 

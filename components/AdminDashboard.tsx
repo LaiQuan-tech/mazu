@@ -1731,7 +1731,7 @@ const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { source
                       <div>
                     <button type="button" aria-expanded={rosterInfo.isOpen(r.name)}
                       onClick={e => { e.stopPropagation(); rosterInfo.toggle(r.name); }}
-                      className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
+                      className="mt-1 py-1 -my-0.5 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
                       {rosterInfo.isOpen(r.name) ? '收合資料' : '個人資料'}
                       <ChevronDown className={`w-3.5 h-3.5 transition-transform ${rosterInfo.isOpen(r.name) ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
@@ -3696,7 +3696,7 @@ const BookingsTab = ({ bookings, onStatusChange, updatingId, memberProfiles }: {
                           </div>
                           <button type="button" aria-expanded={openInfo.has(b.id)}
                             onClick={e => { e.stopPropagation(); toggleIn(setOpenInfo, b.id); }}
-                            className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
+                            className="mt-1 py-1 -my-0.5 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
                             {openInfo.has(b.id) ? '收合資料' : '個人資料'}
                             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openInfo.has(b.id) ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>
@@ -6666,7 +6666,7 @@ const LampsTab = ({
           <div className="space-y-3">
             {pagedRegs.map(r => (
               <div key={r.id}
-                className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-start gap-4 cursor-pointer hover:border-orange-200 hover:bg-orange-50/30 transition-colors"
+                className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 cursor-pointer hover:border-orange-200 hover:bg-orange-50/30 transition-colors"
                 onClick={() => setQuickView({ name: r.name, phone: r.phone, gender: r.gender || undefined, birthDate: r.birthDate || undefined, zodiac: r.zodiac || undefined, address: r.address || undefined, notes: r.notes || undefined, status: r.status, serviceLabel: `點燈 · ${getServiceName(r.serviceId)}`, createdAt: r.createdAt, contactLabel: r.contactLabel, source: r.source, email: r.email, confirmSentAt: r.confirmSentAt, mailKind: 'paid' })}
               >
                 {/* 每張卡前面原本都有同一個火焰圖示，拿掉（2026-11-17，理由同問事清單的人像） */}
@@ -6681,12 +6681,13 @@ const LampsTab = ({
                         {readChoiceTag(r.notes)!.value}
                       </span>
                     )}
-                    {statusBadge(r.status)}
+                    {/* 同捐獻、祈福：待匯款時旁邊的「標記已收款」已經說了，不另掛徽章（2026-11-29） */}
+                    {r.status !== LampRegistrationStatus.PENDING && statusBadge(r.status)}
                   </div>
                   {(r.phone || r.birthDate || r.address || r.gender || r.notes) && (
                     <button type="button" aria-expanded={lampInfo.isOpen(r.id)}
                   onClick={e => { e.stopPropagation(); lampInfo.toggle(r.id); }}
-                  className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
+                  className="mt-1 py-1 -my-0.5 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
                   {lampInfo.isOpen(r.id) ? '收合資料' : '個人資料'}
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${lampInfo.isOpen(r.id) ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
@@ -6707,7 +6708,7 @@ const LampsTab = ({
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end" onClick={e => e.stopPropagation()}>
+                <div className="w-full sm:w-auto flex items-center gap-2 shrink-0 flex-wrap justify-end" onClick={e => e.stopPropagation()}>
                   <ThanksCell onSaved={onRefresh} src={{ table: 'lamp_registrations', id: r.id, no: r.thanksLetter,
                     name: r.name, item: [getServiceName(r.serviceId), readChoiceTag(r.notes)?.value].filter(Boolean).join('・'),
                     amount: lampAmount(r, configs), paid: r.status === LampRegistrationStatus.CONFIRMED,
@@ -7297,7 +7298,7 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                         {<div>
                           <button type="button" aria-expanded={blessingRegInfo.isOpen(r.id)}
                             onClick={e => { e.stopPropagation(); blessingRegInfo.toggle(r.id); }}
-                            className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
+                            className="mt-1 py-1 -my-0.5 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
                             {blessingRegInfo.isOpen(r.id) ? '收合資料' : '個人資料'}
                             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${blessingRegInfo.isOpen(r.id) ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>
@@ -8571,7 +8572,8 @@ const ReceivablesTab: React.FC<{
                         </div>
                       </td>
                       <td data-label="金額" className="px-5 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">NT$ {row.amount.toLocaleString()}</td>
-                      <td data-label="狀態" className="px-5 py-3 whitespace-nowrap">{payBadge(row.pay)}</td>
+                      {/* 待匯款不掛徽章：同一列的「標記已收款」已經說了（同捐獻、祈福、點燈，2026-11-29） */}
+                      <td data-label="狀態" className="px-5 py-3 whitespace-nowrap">{row.pay !== 'pending' && payBadge(row.pay)}</td>
                       <td data-label="操作" className="px-5 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           {/* 三種狀態都能在這裡改，**取消的也回得來**——

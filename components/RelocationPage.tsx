@@ -321,7 +321,7 @@ const RelocationDonationForm: React.FC<{
         方案中的誦經祈福與遷址功德簿都要用到您的姓名與生辰，請一併填寫。
       </p>
 
-      <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 p-6 sm:p-10 space-y-5">
+      <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 p-5 sm:p-10 space-y-5">
         {/* **方案選在最前面**（廟方 2026-10-24）。先決定「要哪一個方案」再填「我是誰」
             才是信眾腦中的順序；而且金額是跟著方案走的，填完一整頁姓名生辰才發現
             這一級不是自己要的，等於白填。同問事表單把場次移到人員卡片之前那一次
@@ -410,7 +410,7 @@ const RelocationDonationForm: React.FC<{
         <label className="block">
           <span className={labelCls}>備註 / 匯款帳號後五碼（選填）</span>
           <input value={notes} onChange={e => setNotes(e.target.value)}
-            placeholder="已完成匯款請填寫帳號後五碼，以利核對" className={inputCls} />
+            placeholder="匯款後填寫，方便核對" className={inputCls} />
         </label>
 
         {status === 'error' && (

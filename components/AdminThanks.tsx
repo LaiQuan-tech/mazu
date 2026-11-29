@@ -107,7 +107,7 @@ export const thanksOwnerOf = (row: ThanksSource, all: ThanksSource[]): ThanksSou
   const t = timeOf(row.createdAt);
   let best: ThanksSource | null = null; let gap = Infinity;
   for (const r of all) {
-    if (r.table !== row.table || isThanksRelative(r.label) || r.phone !== row.phone) continue;
+    if (sameRow(r, row) || r.table !== row.table || isThanksRelative(r.label) || r.phone !== row.phone) continue;
     const d = Math.abs(timeOf(r.createdAt) - t);
     if (d <= SAME_SUBMIT_MS && d < gap) { best = r; gap = d; }
   }
