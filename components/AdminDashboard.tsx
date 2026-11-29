@@ -14,7 +14,7 @@ import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
 import { LineName, LineNameOf, reloadLineNames } from './AdminLineName';
-import { ThanksCell, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
+import { ThanksCell, NeedThanksNoHint, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
 import { ReceiptRecord, getReceipts, receiptsBySource } from '../services/receipts';
 import AdminFeastsTab from './AdminFeastsTab';
 import { resolveFeastDate, feastRuleLabel, weekdayLabel, solarToLunarLabel } from '../services/lunarCalendar';
@@ -103,13 +103,14 @@ const PaymentActions = <T extends string>({ status, pending, confirmed, cancelle
         </button>
       ) : (
         <>
-          <button onClick={() => onChange(isPaid ? pending : confirmed)} disabled={busy || (!isPaid && needThanksNo)}
-            title={!isPaid && needThanksNo ? '先填感謝狀編號' : undefined}
+          {!isPaid && needThanksNo ? <NeedThanksNoHint /> : (
+          <button onClick={() => onChange(isPaid ? pending : confirmed)} disabled={busy}
             className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               isPaid ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-temple-red text-white hover:bg-[#5C4310]'
             }`}>
             {isPaid ? '改回待匯款' : '標記已收款'}
           </button>
+          )}
           <button onClick={() => onChange(cancelled)} disabled={busy}
             title="標記取消" aria-label="標記取消"
             className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50">
@@ -2388,13 +2389,14 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
                   <ThanksCell onSaved={onRefresh} src={{ table: 'blessing_registrations', id: r.id, no: r.thanksLetter,
                     name: r.name, item: title && !title.startsWith('未歸屬') ? title : '法會', amount: r.totalAmount, paid: r.status === 'paid' }} />
                   <div className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => handleStatusToggle(r)} disabled={busyId === r.id || (r.status !== 'paid' && !r.thanksLetter?.trim())}
-                      title={r.status !== 'paid' && !r.thanksLetter?.trim() ? '先填感謝狀編號' : undefined}
+                    {r.status !== 'paid' && !r.thanksLetter?.trim() ? <NeedThanksNoHint /> : (
+                    <button onClick={() => handleStatusToggle(r)} disabled={busyId === r.id}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                         r.status === 'paid' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-temple-red text-white hover:bg-[#5C4310]'
                       }`}>
                       {r.status === 'paid' ? '改回待匯款' : '標記已收款'}
                     </button>
+                    )}
                     <button onClick={() => handleDelete(r)} disabled={busyId === r.id}
                       className="p-1.5 text-gray-400 hover:text-red-600 transition-colors disabled:opacity-50">
                       <Trash2 className="w-4 h-4" />
@@ -8547,9 +8549,9 @@ const ReceivablesTab: React.FC<{
                           ) : (
                             <>
                               <ThanksCell onSaved={onRefresh} src={row.thanks} compact />
+                              {row.pay !== 'paid' && !isThanksRelative(row.thanks.label) && !row.thanks.no?.trim() ? <NeedThanksNoHint /> : (
                               <button onClick={() => setPayState(row, row.pay === 'paid' ? 'pending' : 'paid')}
-                                disabled={busy || (row.pay !== 'paid' && !isThanksRelative(row.thanks.label) && !row.thanks.no?.trim())}
-                                title={row.pay !== 'paid' && !isThanksRelative(row.thanks.label) && !row.thanks.no?.trim() ? '先填感謝狀編號' : undefined}
+                                disabled={busy}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                   row.pay === 'paid'
                                     ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -8557,6 +8559,7 @@ const ReceivablesTab: React.FC<{
                                 }`}>
                                 {row.pay === 'paid' ? '改回待匯款' : '標記已收款'}
                               </button>
+                              )}
                               {/* 法會沒有「取消」這個狀態值，不給那顆（它那套只有 paid／pending） */}
                               {row.typeKey !== 'fahui' && (
                                 <button onClick={() => setPayState(row, 'cancelled')} disabled={busy}

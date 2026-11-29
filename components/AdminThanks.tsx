@@ -6,6 +6,8 @@
  * - **編號是財務自填**（不自動配號：廟方紙本感謝狀本來就有自己的流水號）。
  * - **編號沒填不能標記已收款**——擋在 `PaymentActions` 的 `needThanksNo`，
  *   各處的 handler 也再檢查一次（應收管理那顆按鈕不經過 PaymentActions）。
+ * - **逐步顯示**（廟方 2026-11-29）：沒編號時收款按鈕不畫（留「先填編號」灰字）；
+ *   沒收款時「感謝狀」按鈕不畫。一列上只看得到「現在該做的那一步」。
  * - **沒收款不能發送**：感謝狀是謝「已經護持」，錢還沒到就寄，等於先開了收據。
  * - 預覽、列印、發送都在同一個視窗，看到的就是會印出／寄出的那一張。
  *
@@ -41,6 +43,15 @@ export const thanksUrl = (id: string) => `${THANKS_ORIGIN}/thanks/${id}`;
 
 /** 「先填感謝狀編號」：四處 handler 共用同一句 */
 export const NEED_THANKS_NO = '請先填寫感謝狀編號，才能標記已收款。';
+
+/**
+ * 逐步顯示（廟方 2026-11-29）：①填編號 → ②標記已收款 → ③感謝狀。
+ * 還沒走到的那一步不畫按鈕，只在原位留一句灰字，告訴財務下一步在哪。
+ * 收款按鈕還沒出現時用這個佔位，四份名單＋應收管理共用。
+ */
+export const NeedThanksNoHint: React.FC = () => (
+  <span className="px-1 text-[11px] text-gray-400 whitespace-nowrap" title={NEED_THANKS_NO}>先填編號</span>
+);
 
 // ── 已存的感謝狀：整個後台共用一份，任何一處存了，其他名單也立刻看得到 ──
 let certs = new Map<string, ThanksCertificateRecord>();
@@ -218,7 +229,7 @@ const ThanksCellInner: React.FC<{ src: ThanksSource; onSaved?: () => void; compa
           className={`w-16 px-1.5 py-1 rounded border text-xs text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-temple-gold disabled:opacity-50 ${
             missing ? 'border-amber-400' : 'border-gray-200'}`} />
       </label>
-      {no && isPrimary && (
+      {no && isPrimary && src.paid && (
         <button type="button" onClick={() => setOpen(true)}
           title={cert?.sentAt ? `已發送 ${fmtSent(cert.sentAt)}` : '預覽、列印、發送感謝狀'}
           className="inline-flex items-center gap-0.5 px-2 py-1 rounded border border-temple-red/40 text-temple-red text-xs font-medium hover:bg-temple-red/5 whitespace-nowrap">
@@ -226,7 +237,7 @@ const ThanksCellInner: React.FC<{ src: ThanksSource; onSaved?: () => void; compa
           {cert?.sentAt ? <>已發送<Check className="w-3 h-3" aria-hidden="true" /></> : '感謝狀'}
         </button>
       )}
-      {merged && isPrimary && (
+      {merged && isPrimary && src.paid && (
         <span className="text-[11px] text-temple-dark/70 whitespace-nowrap" title={group.members.map(m => m.name).join('、')}>
           合開 {group.members.length} 筆
         </span>
