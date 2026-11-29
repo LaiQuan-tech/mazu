@@ -121,26 +121,28 @@ export const SUTRA = {
  * 版面、字級、動畫一個字都不必動；哪天要換回青花紙也只是把 import 改回來。
  * `INK`／`SUTRA` 沒有刪：全站 `?ink=1` 主題還在用。
  *
- * 對比量在 paper（#EFE4C9）上：經文 14.1:1、註解 10.2:1、主要字 12.3:1（都過 AAA 7:1）；
+ * 對比原本量在 #EFE4C9；2026-11-29 底色沉到 #E2CEA6 後：經文 9.2:1、主要字 10.1:1、faint 5.5:1；
  * soft 6.7、faint 5.4（過 AA 4.5）。gold（赭色）只有 4.1，**只拿來畫線與裝飾點，不要拿來寫字**。
  */
 export const SCROLL = {
-  paper:     '#EFE4C9',                    // 古紙
-  paperDeep: '#E4D5B1',                    // 漸層的深處（紙邊泛黃）
-  panel:     '#F6EDD8',
-  navBar:    'rgba(239,228,201,0.96)',
+  // 2026-11-29 廟方「再古樸一點，請參考故宮的古畫」：從 #EFE4C9 沉到 #E2CEA6（舊絹的茶黃）。
+  // **改這個要同步 index.html 的聖母經防閃 script**；經文 9.2:1、最淡的 faint 5.5:1（泛黃的四邊約 4.5）
+  paper:     '#E2CEA6',                    // 古紙
+  paperDeep: '#D4BC8E',                    // 漸層的深處（紙邊泛黃）
+  panel:     '#EADBB9',
+  navBar:    'rgba(226,206,166,0.96)',
   ink:       '#2B2219',                    // 大標、按鈕字
   inkBody:   '#3B3023',                    // 長段內文
-  inkSoft:   '#5B4A34',
-  inkFaint:  '#6B573D',
-  gold:      '#8A6634',                    // 赭：線條、裝飾點
+  inkSoft:   '#52422E',
+  inkFaint:  '#5C4A33',                    // 紙變深後跟著加深，泛黃的邊上仍有 4.5:1
+  gold:      '#7A5A2C',                    // 赭：線條、裝飾點
   goldLine:  'rgba(122,92,50,.35)',
   rule:      'rgba(122,92,50,.16)',
   frame:     'rgba(122,92,50,.30)',
   fieldFace: 'rgba(255,255,255,.45)',
   btnFace:   'rgba(122,92,50,.08)',
   btnEdge:   'rgba(122,92,50,.42)',
-  glow:      'rgba(255,250,236,.55)',      // 淺色的光暈：紙上要的是「亮一塊」不是金光
+  glow:      'rgba(250,238,210,.40)',      // 淺色的光暈：紙上要的是「亮一塊」不是金光
   shadow:    'rgba(70,45,15,.16)',
 } as const;
 
@@ -411,8 +413,9 @@ export const INK_PAPER_CSS = `
 `;
 
 /**
- * 古紙的紋理（2026-11-29 廟方：「天上聖母經的古代宣紙，可以更古樸一點嗎？」）。
- * 原本整頁是一塊平的 #EFE4C9，看起來像新的米色卡紙。這裡加三層，**底色不動**
+ * 古紙的紋理（2026-11-29 廟方：「天上聖母經的古代宣紙，可以更古樸一點嗎？」，
+ * 同日再要求「再古樸一點，請參考故宮的古畫」→ 加了茶漬、摺痕、絹紋，底色也沉到舊絹的茶黃）。
+ * 原本整頁是一塊平的 #EFE4C9，看起來像新的米色卡紙。這裡疊紋理（底色另外在 SCROLL.paper 沉成 #E2CEA6）；**底色**
  * （SCROLL.paper 與 index.html 防閃、theme-color 三處要一致，見 docs/handbook/scripture.md）：
  *
  * 1. `AGED_PAPER_TEXTURE`：細紙紋＋短而亂的纖維（太長太順會像木紋）（SVG feTurbulence，一張 360px 的圖重複鋪）。
@@ -427,19 +430,27 @@ export const AGED_PAPER_TEXTURE = [
   // 細紙紋：高頻雜訊，染成褐色、極低不透明度
   svg(`<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .30  0 0 0 0 .16  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`),
   // 纖維：橫向拉長的低頻雜訊，像宣紙裡的草料纖維
-  svg(`<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.035 .06' numOctaves='4' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .17  0 0 0 -3 1.55'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='.09'/></svg>`),
+  svg(`<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.05 .065' numOctaves='4' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .17  0 0 0 -3 1.55'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='.09'/></svg>`),
+  // 茶漬：很低頻的大塊深淺（古畫的絹與紙不會均勻變黃，是一片一片的）
+  svg(`<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.0035' numOctaves='3' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .40  0 0 0 0 .27  0 0 0 0 .10  0 0 0 -1.6 .95'/></filter><rect width='100%' height='100%' filter='url(#m)' opacity='.16'/></svg>`),
+  // 摺痕：掛軸收捲久了的橫向折線，一深一淺兩條（暗面＋受光面），隔很遠才一道
+  `repeating-linear-gradient(to bottom, transparent 0, transparent 1180px, rgba(110,75,30,.10) 1180px, rgba(110,75,30,.10) 1181px, rgba(255,246,225,.22) 1181px, rgba(255,246,225,.22) 1183px, transparent 1183px, transparent 1200px)`,
+  // 絹紋：極細的經緯交織，故宮的絹本畫近看就是這個
+  // 經緯同強度：只有橫向較深的話，縮小顯示時會變成一條條橫紋
+  'repeating-linear-gradient(0deg, rgba(90,62,25,.018) 0 1px, transparent 1px 3px)',
+  'repeating-linear-gradient(90deg, rgba(90,62,25,.018) 0 1px, transparent 1px 3px)',
 ].join(', ');
 
 export const AGED_PAPER_EDGES: CSSProperties = {
   position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 45, mixBlendMode: 'multiply',
   background: [
     // 霉斑：幾點不規則的淡褐，位置刻意避開正中央的經文
-    'radial-gradient(circle at 8% 18%, rgba(140,98,45,.10) 0, transparent 7%)',
-    'radial-gradient(circle at 93% 72%, rgba(140,98,45,.09) 0, transparent 6%)',
+    'radial-gradient(circle at 8% 18%, rgba(130,88,38,.14) 0, transparent 8%)',
+    'radial-gradient(circle at 93% 72%, rgba(130,88,38,.13) 0, transparent 7%)',
     'radial-gradient(circle at 86% 9%, rgba(140,98,45,.07) 0, transparent 4%)',
     'radial-gradient(circle at 12% 88%, rgba(140,98,45,.08) 0, transparent 5%)',
     // 四邊泛黃：中間留白，越靠邊越深
-    'radial-gradient(ellipse 120% 95% at 50% 45%, transparent 52%, rgba(150,105,48,.22) 85%, rgba(120,82,35,.34) 100%)',
+    'radial-gradient(ellipse 120% 95% at 50% 45%, transparent 48%, rgba(140,95,40,.26) 84%, rgba(105,70,28,.42) 100%)',
     // 整張紙再壓一層很淡的舊黃：新紙偏白，放久的紙整體都會沉一點
     'linear-gradient(rgba(190,150,90,.07), rgba(190,150,90,.07))',
   ].join(', '),
