@@ -4,7 +4,7 @@ import BankInfoBox, { BANK_RELOCATION } from './BankInfoBox';
 import LineLinkCard from './LineLinkCard';
 import StoryPage, { StoryBlock, splitParagraphs, renderInline } from './StoryPage';
 import BirthDatePicker from './BirthDatePicker';
-import { getAboutSections, getRelocationPlans, getSiteImagePublicUrl, submitDonation } from '../services/supabase';
+import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImagePublicUrl, submitDonation, RelocationReport } from '../services/supabase';
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';
 
@@ -453,6 +453,71 @@ const RemittanceNotice: React.FC = () => (
   </section>
 );
 
+/** 數字欄：容許廟方打「12,000」「12000 元」，只取數字；空白或打不出數字的回 null（不顯示，而不是顯示 0） */
+const num = (s: string): number | null => {
+  const d = s.replace(/[^\d.]/g, '');
+  return d ? Number(d) : null;
+};
+const fmtNT = (n: number | null) => (n == null ? '—' : `NT$ ${n.toLocaleString()}`);
+const fmtN = (n: number | null, unit: string) => (n == null ? '—' : `${n.toLocaleString()} ${unit}`);
+
+/**
+ * 遷址募款明細公告（2026-11-29 廟方）：後台「遷址募款」手填的八個數字。
+ * 本月合計留空就用單次＋月供養加總。八格全空就整塊不畫（還沒公告的月份不要出現一張全是「—」的卡）。
+ */
+const RelocationReportCard: React.FC<{ r: RelocationReport }> = ({ r }) => {
+  const sc = num(r.singleCount), sa = num(r.singleAmount), mc = num(r.monthlyCount), ma = num(r.monthlyAmount);
+  const sum = (a: number | null, b: number | null) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+  const tc = num(r.totalCount) ?? sum(sc, mc), ta = num(r.totalAmount) ?? sum(sa, ma);
+  const cd = num(r.cumulativeDonors), ca = num(r.cumulativeAmount);
+  if ([sc, sa, mc, ma, tc, ta, cd, ca].every(v => v == null)) return null;
+  const [y, m] = r.month.split('-').map(Number);
+  const monthLabel = y && m ? `${y - 1911 > 0 ? `民國${y - 1911}年` : `${y}年`}${m}月` : '本月';
+  const rows: Array<{ label: string; count: string; amount: string; strong?: boolean }> = [
+    { label: '單次募款', count: fmtN(sc, '筆'), amount: fmtNT(sa) },
+    { label: '月供養募款', count: fmtN(mc, '筆'), amount: fmtNT(ma) },
+    { label: '本月合計', count: fmtN(tc, '筆'), amount: fmtNT(ta), strong: true },
+  ];
+  return (
+    <section className="mt-12 sr sr-up">
+      <h3 className="balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif text-center">遷址募款明細公告</h3>
+      <div className="flex items-center justify-center gap-3 mt-3 mb-6" aria-hidden="true">
+        <span className="w-12 h-px bg-temple-gold/70" />
+        <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
+        <span className="w-12 h-px bg-temple-gold/70" />
+      </div>
+      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-md border border-temple-gold/30 overflow-hidden">
+        {/* 累計放最上面最大：信眾最想知道的是「一共募到多少、多少人一起護持」 */}
+        <div className="grid grid-cols-2 divide-x divide-temple-gold/20 bg-temple-gold/10">
+          <div className="px-4 py-5 sm:py-6 text-center">
+            <p className="text-xs sm:text-sm text-gray-600">累計護持人數</p>
+            <p className="mt-1 text-xl sm:text-3xl whitespace-nowrap font-bold text-temple-dark font-serif">{fmtN(cd, '人')}</p>
+          </div>
+          <div className="px-4 py-5 sm:py-6 text-center">
+            <p className="text-xs sm:text-sm text-gray-600">累計募款金額</p>
+            <p className="mt-1 text-xl sm:text-3xl whitespace-nowrap font-bold text-temple-red font-serif">{fmtNT(ca)}</p>
+          </div>
+        </div>
+        <div className="px-4 sm:px-6 pt-4 pb-2">
+          <p className="text-sm font-semibold text-temple-dark">{monthLabel}</p>
+        </div>
+        <table className="w-full text-sm sm:text-base">
+          <thead className="sr-only"><tr><th>項目</th><th>筆數</th><th>金額</th></tr></thead>
+          <tbody>
+            {rows.map(x => (
+              <tr key={x.label} className={x.strong ? 'border-t-2 border-temple-gold/40 bg-temple-gold/5' : 'border-t border-gray-100'}>
+                <th scope="row" className={`text-left px-4 sm:px-6 py-3 ${x.strong ? 'font-bold text-temple-dark' : 'font-medium text-gray-700'}`}>{x.label}</th>
+                <td className={`px-2 py-3 text-right whitespace-nowrap ${x.strong ? 'font-bold text-temple-dark' : 'text-gray-600'}`}>{x.count}</td>
+                <td className={`px-4 sm:px-6 py-3 text-right whitespace-nowrap ${x.strong ? 'font-bold text-temple-red' : 'text-gray-800'}`}>{x.amount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
 const RelocationPage: React.FC<{
   onBack: () => void;
   /** 已登入會員填過的資料，用來自動帶入登記表（只補空欄位） */
@@ -460,6 +525,7 @@ const RelocationPage: React.FC<{
 }> = ({ onBack, donorDefaults }) => {
   const [blocks, setBlocks] = useState<StoryBlock[]>([]);
   const [plans, setPlans] = useState<RelocationPlan[]>([]);
+  const [report, setReport] = useState<RelocationReport | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -469,11 +535,14 @@ const RelocationPage: React.FC<{
     getRelocationPlans()
       .then(p => { if (alive) setPlans(p); })
       .catch(e => console.warn('讀取捐款方案失敗:', e));
+    getRelocationReport().then(r => { if (alive) setReport(r); });
     return () => { alive = false; };
   }, []);
 
   return (
     <StoryPage eyebrow="護持遷址" title="遷址募款" blocks={blocks} onBack={onBack} medallion="dragon">
+      {/* 明細公告排在方案前面：先讓信眾看到「已經有多少人一起護持」，再看要怎麼加入 */}
+      {report && <RelocationReportCard r={report} />}
       {plans.map(p => <PlanTable key={p.id} plan={p} />)}
       {/* 順序是：看方案 → 填登記 → 匯款。
           登記表排在匯款資訊之前，因為要先知道選哪一級才知道要匯多少；

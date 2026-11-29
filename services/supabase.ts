@@ -3407,3 +3407,46 @@ export const getDeletedRegistrations = async (): Promise<DeletedRegistration[]> 
     deletedAt: r.deleted_at, deletedBy: r.deleted_by ?? undefined,
   }));
 };
+
+// ─── 遷址募款明細公告（2026-11-29）──────────────────────────────────────────
+/**
+ * 廟方每月手填的八個數字，顯示在 /relocation（RelocationPage 的 RelocationReportCard）。
+ * **刻意手填、不從 donations 自動算**：月供養（定期定額）不走網站登記，
+ * 很多單次捐款也是現場或直接匯款，網站資料只是其中一部分，自動算出來的數字會比實際少。
+ * 存在 site_settings 一個 key（JSON），anon 讀得到——本來就是要公開的數字，不含個資。
+ * 本月合計兩欄留空＝前台自動用單次＋月供養加總。
+ */
+export interface RelocationReport {
+  /** 公告的月份，yyyy-mm */
+  month: string;
+  singleCount: string; singleAmount: string;
+  monthlyCount: string; monthlyAmount: string;
+  totalCount: string; totalAmount: string;
+  cumulativeDonors: string; cumulativeAmount: string;
+}
+export const EMPTY_RELOCATION_REPORT: RelocationReport = {
+  month: '', singleCount: '', singleAmount: '', monthlyCount: '', monthlyAmount: '',
+  totalCount: '', totalAmount: '', cumulativeDonors: '', cumulativeAmount: '',
+};
+const RELOCATION_REPORT_KEY = 'relocation_report';
+
+export const getRelocationReport = async (): Promise<RelocationReport> => {
+  try {
+    const { data, error } = await supabase.from('site_settings').select('value').eq('key', RELOCATION_REPORT_KEY).maybeSingle();
+    if (error) throw error;
+    if (!data?.value) return EMPTY_RELOCATION_REPORT;
+    const v = JSON.parse(String(data.value));
+    const out = { ...EMPTY_RELOCATION_REPORT };
+    (Object.keys(out) as (keyof RelocationReport)[]).forEach(k => { if (v[k] != null) out[k] = String(v[k]); });
+    return out;
+  } catch (e) {
+    console.warn('讀取遷址募款明細失敗:', e);
+    return EMPTY_RELOCATION_REPORT;
+  }
+};
+
+export const saveRelocationReport = async (r: RelocationReport): Promise<void> => {
+  const { error } = await supabase.from('site_settings').upsert(
+    [{ key: RELOCATION_REPORT_KEY, value: JSON.stringify(r), updated_at: new Date().toISOString() }], { onConflict: 'key' });
+  if (error) { console.error('Error saving relocation report:', error); throw error; }
+};

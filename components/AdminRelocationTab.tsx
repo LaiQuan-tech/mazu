@@ -4,6 +4,7 @@ import AdminAboutTab from './AdminAboutTab';
 import {
   getRelocationPlans, createRelocationPlan, updateRelocationPlan, deleteRelocationPlan,
   getRelocationHome, saveRelocationHome,
+  getRelocationReport, saveRelocationReport, EMPTY_RELOCATION_REPORT, type RelocationReport,
 } from '../services/supabase';
 import { RelocationPlan, RelocationPlanRow, RelocationHome } from '../types';
 
@@ -304,12 +305,80 @@ const HomeSummaryEditor = () => {
   );
 };
 
+/**
+ * 遷址募款明細公告（2026-11-29 廟方）：每月手填八個數字，顯示在 /relocation 的方案表上方。
+ * 離開欄位就存（同首頁摘要）。本月合計留空＝前台自動用單次＋月供養加總，這裡把算出來的數字當提示顯示。
+ */
+const ReportEditor = () => {
+  const [v, setV] = useState<RelocationReport>(EMPTY_RELOCATION_REPORT);
+  const [saved, setSaved] = useState<RelocationReport>(EMPTY_RELOCATION_REPORT);
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState('');
+  useEffect(() => {
+    getRelocationReport().then(x => {
+      // 第一次用、還沒填過月份：預設這個月
+      const now = new Date();
+      const r = x.month ? x : { ...x, month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` };
+      setV(r); setSaved(x);
+    }).finally(() => setLoading(false));
+  }, []);
+  const save = async () => {
+    if (JSON.stringify(v) === JSON.stringify(saved)) return;
+    setStatus('儲存中…');
+    try { await saveRelocationReport(v); setSaved(v); setStatus('已儲存，前台已更新'); }
+    catch { setStatus(''); alert('明細公告儲存失敗，請再試一次'); }
+  };
+  if (loading) return null;
+  const n = (s: string) => { const d = s.replace(/[^\d.]/g, ''); return d ? Number(d) : null; };
+  const autoSum = (a: string, b: string) => {
+    const x = n(a), y = n(b);
+    return x == null && y == null ? '' : String((x ?? 0) + (y ?? 0));
+  };
+  const field = (k: keyof RelocationReport, label: string, unit: string, hint?: string) => (
+    <label key={k} className="block text-xs text-gray-500">{label}
+      <span className="mt-1 flex items-center gap-1.5">
+        <input value={v[k]} inputMode="numeric" placeholder={hint === undefined ? '' : hint ? `留空自動加總：${hint}` : '留空自動加總'}
+          onChange={e => setV({ ...v, [k]: e.target.value })} onBlur={save}
+          className={`${inputClass} w-full text-right`} />
+        <span className="text-gray-400 shrink-0 w-6">{unit}</span>
+      </span>
+    </label>
+  );
+  return (
+    <div className="mt-10 pt-6 border-t border-gray-200">
+      <h3 className="text-lg font-bold text-gray-800 mb-1">遷址募款明細公告</h3>
+      <p className="text-sm text-gray-500 mb-4">
+        顯示在「遷址募款」頁、方案表的上面。每月更新一次，<strong>離開欄位就自動儲存</strong>。
+        八格全部留空，前台就不顯示這一塊。數字可以打逗號。
+      </p>
+      <div className="max-w-3xl space-y-5">
+        <label className="block text-xs text-gray-500 max-w-[12rem]">公告月份
+          <input type="month" value={v.month} onChange={e => setV({ ...v, month: e.target.value })} onBlur={save}
+            className={`${inputClass} w-full mt-1`} />
+        </label>
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-3">
+          {field('singleCount', '本月單次募款筆數', '筆')}
+          {field('singleAmount', '本月單次募款合計', '元')}
+          {field('monthlyCount', '本月月供養募款筆數', '筆')}
+          {field('monthlyAmount', '本月月供養募款合計', '元')}
+          {field('totalCount', '本月募款總筆數', '筆', autoSum(v.singleCount, v.monthlyCount))}
+          {field('totalAmount', '本月募款合計', '元', autoSum(v.singleAmount, v.monthlyAmount))}
+          {field('cumulativeDonors', '累計募款總人數', '人')}
+          {field('cumulativeAmount', '累計募款總金額', '元')}
+        </div>
+        {status && <p className="text-xs text-green-700">{status}</p>}
+      </div>
+    </div>
+  );
+};
+
 const AdminRelocationTab = () => (
   <AdminAboutTab
     page="relocation"
     title="遷址募款"
     description={<>這裡的段落會顯示在「遷址募款」頁；方案表格排在段落之後。</>}
   >
+    <ReportEditor />
     <HomeSummaryEditor />
     <PlansEditor />
   </AdminAboutTab>
