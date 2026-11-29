@@ -4029,7 +4029,7 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                   {/* 一整欄都空的不畫：一般捐獻幾乎沒有「指定項目」，備註也多半沒寫（2026-11-17） */}
                   {/* 「類型」欄拿掉：整份名單都是同一類 */}
                   {['信眾資訊', '捐款金額',
-                    ...(showDesignated ? ['指定項目'] : []), ...(showDonNotes ? ['備註'] : []), '時間', '感謝狀', '收款'].map(h => (
+                    ...(showDesignated ? ['指定項目'] : []), ...(showDonNotes ? ['備註'] : []), '感謝狀', '收款'].map(h => (
                     <th key={h} className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -4048,7 +4048,8 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                             {d.contactLabel && <span className="text-xs bg-temple-gold/20 text-temple-dark px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap">#{d.contactLabel}</span>}
                             <LineName table="donations" id={d.id} />
                           </div>
-                          {(d.phone || d.gender || d.birthDate || d.address) && (
+                          {/* 登記時間 2026-11-28 收進這裡（廟方：「時間收折好了」），所以這顆鈕一定有 */}
+                          {(
                             <button type="button" aria-expanded={donationInfo.isOpen(d.id)}
                               onClick={e => { e.stopPropagation(); donationInfo.toggle(d.id); }}
                               className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5 whitespace-nowrap">
@@ -4063,6 +4064,7 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                               {d.gender && <p>{d.gender}</p>}
                               {d.birthDate && <p>{d.birthDate}</p>}
                               {d.address && <p>{d.address}</p>}
+                              <p className="text-gray-400">登記 <DateTimeText at={d.createdAt} /></p>
                             </div>
                           )}
                         </div>
@@ -4087,9 +4089,6 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                     {showDonNotes && <td data-label="備註" data-more className="px-3 py-4 max-w-[180px]">
                       <p className="text-sm text-gray-700 truncate">{d.notes || <Dash />}</p>
                     </td>}
-                    <td data-label="時間" className="px-3 py-4">
-                      <DateTimeText at={d.createdAt} className="text-xs text-gray-500" />
-                    </td>
                     {/* 感謝狀自己一欄、放在收款左邊（2026-11-27 廟方：原本疊在收款格裡變三層，每列很高）。
                         順序就是作業順序：先填編號，才按得了收款 */}
                     <td data-label="感謝狀" className="px-3 py-4" onClick={e => e.stopPropagation()}>
@@ -7257,7 +7256,6 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                     {regCols.notes && <th className="px-4 py-3 text-left">備註</th>}
                     <th className="px-4 py-3 text-left">感謝狀</th>
                     <th className="px-4 py-3 text-left">狀態</th>
-                    <th className="px-4 py-3 text-left">報名時間</th>
                     <th className="px-4 py-3 text-center">操作</th>
                   </tr>
                 </thead>
@@ -7270,7 +7268,8 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                       <td data-label="姓名" className="px-4 py-3">
                         <p className="text-sm font-semibold text-gray-800">{r.name}</p>
                         <LineName table="blessing_registrations" id={r.id} className="mt-0.5" />
-                        {(r.phone || r.gender || r.birthDate || r.zodiac || r.address) && <div>
+                        {/* 報名時間 2026-11-28 收進「個人資料」（同捐獻名單），所以這顆鈕一定有 */}
+                        {<div>
                           <button type="button" aria-expanded={blessingRegInfo.isOpen(r.id)}
                             onClick={e => { e.stopPropagation(); blessingRegInfo.toggle(r.id); }}
                             className="mt-1 text-xs text-gray-500 hover:text-temple-red inline-flex items-center gap-0.5">
@@ -7284,6 +7283,7 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                             {r.gender && <p>{r.gender}</p>}
                             {(r.birthDate || r.zodiac) && <p>{r.birthDate}{r.zodiac ? `　${r.zodiac}年` : ''}</p>}
                             {r.address && <p>{r.address}</p>}
+                            <p className="text-gray-400">報名 <DateTimeText at={r.createdAt} /></p>
                           </div>
                         )}
                       </td>
@@ -7339,14 +7339,14 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
                           />
                         </div>
                       </td>
-                      <td data-label="報名時間" data-more className="px-4 py-3 text-xs text-gray-400"><DateTimeText at={r.createdAt} /></td>
+                      
                       <td data-label="操作" className="px-4 py-3 text-center" onClick={e => e.stopPropagation()}>
                         <button onClick={() => handleDeleteReg(r.id)} disabled={deletingRegId === r.id}
                           className="text-gray-400 hover:text-red-600 transition-colors disabled:opacity-40">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </td>
-                      <RowMoreCell open={blessingRegRows.isOpen(r.id)} onToggle={() => blessingRegRows.toggle(r.id)} hint="加購、備註、報名時間" />
+                      <RowMoreCell open={blessingRegRows.isOpen(r.id)} onToggle={() => blessingRegRows.toggle(r.id)} hint="加購、備註" />
                     </tr>
                   ))}
                 </tbody>
