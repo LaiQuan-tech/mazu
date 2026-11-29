@@ -131,8 +131,8 @@ export const SCROLL = {
   paperDeep: '#D4BC8E',                    // 漸層的深處（紙邊泛黃）
   panel:     '#EADBB9',
   navBar:    'rgba(226,206,166,0.96)',
-  ink:       '#2B2219',                    // 大標、按鈕字
-  inkBody:   '#3B3023',                    // 長段內文
+  ink:       '#2A1D12',                    // 大標、按鈕字（同經文的古墨，2026-11-29）
+  inkBody:   '#38291A',                    // 長段內文
   inkSoft:   '#52422E',
   inkFaint:  '#5C4A33',                    // 紙變深後跟著加深，泛黃的邊上仍有 4.5:1
   gold:      '#7A5A2C',                    // 赭：線條、裝飾點
@@ -153,8 +153,10 @@ export const SCROLL = {
  * 註解比經文淡一階（8.4:1 左右），兩者才分得出主從；不加光暈，紙上的墨字不發光。
  */
 export const SCROLL_SUTRA = {
-  gold: '#33291E',
-  text: '#4A3E2F',
+  // 2026-11-29 紙沉成舊絹茶黃後，廟方：「經文的顏色，也調整對應一下」→ 改成古墨：
+  // 帶茶褐的深墨（不是純黑，也不往灰褐），在 #E2CEA6 上 10.1:1；註解 8.3:1（原本 #4A3E2F 只剩 6.7）
+  gold: '#2E2114',
+  text: '#3E2F1F',
   glow: 'transparent',
 } as const;
 
