@@ -376,18 +376,8 @@ export const updateDonationStatus = async (id: string, status: DonationStatus): 
   }
 };
 
-export const getDonations = async (): Promise<DonationRecord[]> => {
-  const { data, error } = await supabase
-    .from('donations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching donations:', error);
-    throw error;
-  }
-
-  return (data || []).map((row) => ({
+/** 資料表的一列 → DonationRecord。刪除紀錄（deleted_registrations.data）也用這一支還原 */
+export const mapDonationRow = (row: any): DonationRecord => ({
     id: row.id,
     name: row.name,
     phone: row.phone,
@@ -410,7 +400,20 @@ export const getDonations = async (): Promise<DonationRecord[]> => {
     email: row.email || undefined,
     confirmSentAt: row.confirm_sent_at || undefined,
     thanksLetter: typeof row.thanks_letter === 'string' ? (row.thanks_letter || undefined) : undefined,
-  }));
+});
+
+export const getDonations = async (): Promise<DonationRecord[]> => {
+  const { data, error } = await supabase
+    .from('donations')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching donations:', error);
+    throw error;
+  }
+
+  return (data || []).map(mapDonationRow);
 };
 
 // ─── 感謝狀（thanks_certificates.sql，見 components/ThanksCertificate.tsx） ─────
@@ -1211,18 +1214,8 @@ export const submitLampRegistration = async (data: LampRegistrationData, opts?: 
   return id;
 };
 
-export const getLampRegistrations = async (): Promise<LampRegistrationRecord[]> => {
-  const { data, error } = await supabase
-    .from('lamp_registrations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching lamp registrations:', error);
-    throw error;
-  }
-
-  return (data || []).map((row) => ({
+/** 資料表的一列 → LampRegistrationRecord。刪除紀錄（deleted_registrations.data）也用這一支還原 */
+export const mapLampRow = (row: any): LampRegistrationRecord => ({
     id: row.id,
     serviceId: row.service_id,
     name: row.name,
@@ -1239,7 +1232,20 @@ export const getLampRegistrations = async (): Promise<LampRegistrationRecord[]> 
     email: row.email || undefined,
     confirmSentAt: row.confirm_sent_at || undefined,
     thanksLetter: typeof row.thanks_letter === 'string' ? (row.thanks_letter || undefined) : undefined,
-  }));
+});
+
+export const getLampRegistrations = async (): Promise<LampRegistrationRecord[]> => {
+  const { data, error } = await supabase
+    .from('lamp_registrations')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching lamp registrations:', error);
+    throw error;
+  }
+
+  return (data || []).map(mapLampRow);
 };
 
 export const updateLampRegistrationStatus = async (id: string, status: LampRegistrationStatus): Promise<boolean> => {
@@ -1598,7 +1604,7 @@ const mapBlessingEvent = (row: any): BlessingEventRecord => ({
   updatedAt: row.updated_at,
 });
 
-const mapBlessingReg = (row: any): BlessingRegistrationRecord => ({
+export const mapBlessingReg = (row: any): BlessingRegistrationRecord => ({
   id: row.id,
   eventId: row.event_id,
   name: row.name,
@@ -2304,10 +2310,8 @@ export const submitFahuiRegistration = async (data: FahuiRegistrationData): Prom
   return { id };
 };
 
-export const getFahuiRegistrations = async (): Promise<FahuiRegistrationRecord[]> => {
-  const data = await fahuiRows();
-
-  return data.map((row) => ({
+/** 資料表的一列 → FahuiRegistrationRecord。刪除紀錄（deleted_registrations.data）也用這一支還原 */
+export const mapFahuiRow = (row: any): FahuiRegistrationRecord => ({
     id: row.id,
     eventId: row.event_id || undefined,
     createdAt: row.created_at,
@@ -2336,7 +2340,12 @@ export const getFahuiRegistrations = async (): Promise<FahuiRegistrationRecord[]
     accountingCheck: row.accounting_check ?? false,
     adminNote: row.admin_note || undefined,
     confirmSentAt: row.confirm_sent_at || undefined,
-  }));
+});
+
+export const getFahuiRegistrations = async (): Promise<FahuiRegistrationRecord[]> => {
+  const data = await fahuiRows();
+
+  return data.map(mapFahuiRow);
 };
 
 /** 更新後台對帳欄位（只更新有帶到的欄位） */
@@ -3364,4 +3373,37 @@ export const updateShowerTruck = async (
 export const deleteShowerTruck = async (id: string): Promise<void> => {
   const { error } = await supabase.from('shower_trucks').delete().eq('id', id);
   if (error) { console.error('Error deleting shower truck:', error); throw error; }
+};
+
+// ─── 刪除紀錄（deleted_registrations.sql，2026-11-29）──────────────────────
+/**
+ * 捐款刪除。點燈／祈福／法會各有自己的刪除，捐款原本沒有（只能進 SQL Editor 刪）。
+ * 資料庫的 BEFORE DELETE 觸發器會先把整列存進 deleted_registrations、開過收據的直接擋下，
+ * 所以這裡不必自己備份或檢查收據——**也不可以繞過觸發器**（例如改成 RPC 用 service role 刪）。
+ */
+export const deleteDonation = async (id: string): Promise<void> => {
+  const { data, error } = await supabase.from('donations').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if ((data?.length ?? 0) === 0) throw new Error('找不到這筆捐款，可能已經被刪除');
+};
+
+export interface DeletedRegistration {
+  id: string;
+  sourceTable: 'lamp_registrations' | 'blessing_registrations' | 'fahui_registrations' | 'donations' | string;
+  sourceId: string;
+  /** 刪除前那一列的原樣（snake_case），用 mapLampRow／mapBlessingReg／mapFahuiRow／mapDonationRow 還原 */
+  data: Record<string, any>;
+  deletedAt: string;
+  /** 刪除者的 auth uid；在 SQL Editor 刪的是 NULL */
+  deletedBy?: string;
+}
+
+/** 應收管理的「已刪除」。表還沒建（SQL 還沒跑）時回空陣列，不讓整個後台壞掉 */
+export const getDeletedRegistrations = async (): Promise<DeletedRegistration[]> => {
+  const { data, error } = await supabase.from('deleted_registrations').select('*').order('deleted_at', { ascending: false }).limit(500);
+  if (error) { if (isMissing(error)) return []; console.error(error); return []; }
+  return (data ?? []).map(r => ({
+    id: r.id, sourceTable: r.source_table, sourceId: r.source_id, data: r.data ?? {},
+    deletedAt: r.deleted_at, deletedBy: r.deleted_by ?? undefined,
+  }));
 };

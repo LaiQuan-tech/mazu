@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { isValidGa4, isValidGtm, isValidPixel } from './Analytics';
 import { queueConfirmEmail, sendProxyNotice, type ProxyNoticeResult } from '../services/notifyConfirm';
 import { lampAmount, blessingAmount } from '../services/serviceAmount';
-import { getBookings, updateBookingStatus, updateBookingDivineMessage, getDonations, getBulletins, createBulletin, updateBulletin, deleteBulletin, getRegistrations, deleteRegistration, uploadBulletinImage, getAnalyticsSettings, saveAnalyticsSettings, getSocialSettings, saveSocialSettings, getDevoteeOverrides, saveDevoteeOverride, deleteDevoteeOverride, getSiteImages, uploadSiteImage, getSiteImagePublicUrl, getDeities, createDeity, updateDeity, deleteDeity, uploadDeityImage, getDeityHalls, createDeityHall, updateDeityHall, deleteDeityHall, getHeroSlides, uploadHeroSlide, deleteHeroSlide, getScriptureVerses, updateScriptureVerse, uploadScriptureImage, deleteScriptureImage, getLampServiceConfigs, createLampServiceConfig, updateLampServiceConfig, deleteLampServiceConfig, getLampRegistrations, updateLampRegistrationStatus, deleteLampRegistration, getAllMemberProfiles, getMemberContactsByUserId, getMemberContacts, getUsersLastLogin, getBlessingEvents, createBlessingEvent, updateBlessingEvent, deleteBlessingEvent, getBlessingRegistrations, updateBlessingRegistrationStatus, deleteBlessingRegistration, uploadBlessingImage, uploadLampImage, getLampChoices, saveLampChoices, getLampChoiceCounts, getRepairProjects, getRepairProjectTotals, createRepairProject, updateRepairProject, deleteRepairProject, uploadRepairProjectImage, getLineClickStats, getBookingSessions, getDeityFeasts, createBookingSession, updateBookingSession, deleteBookingSession, getBookingCountsBySession, getUrgentPrayers, getFahuiRegistrations, updateFahuiStatus, updateFahuiReconcile, updateFahuiEntries, updateFahuiContact, deleteFahuiRegistration, getVolunteerRegistrations, updateVolunteerStatus, deleteVolunteerRegistration, getAllMemberContactsAdmin, createBlessingRegistration, submitBooking, submitLampRegistration, updateDonationStatus, supabase } from '../services/supabase';
+import { getBookings, updateBookingStatus, updateBookingDivineMessage, getDonations, getBulletins, createBulletin, updateBulletin, deleteBulletin, getRegistrations, deleteRegistration, uploadBulletinImage, getAnalyticsSettings, saveAnalyticsSettings, getSocialSettings, saveSocialSettings, getDevoteeOverrides, saveDevoteeOverride, deleteDevoteeOverride, getSiteImages, uploadSiteImage, getSiteImagePublicUrl, getDeities, createDeity, updateDeity, deleteDeity, uploadDeityImage, getDeityHalls, createDeityHall, updateDeityHall, deleteDeityHall, getHeroSlides, uploadHeroSlide, deleteHeroSlide, getScriptureVerses, updateScriptureVerse, uploadScriptureImage, deleteScriptureImage, getLampServiceConfigs, createLampServiceConfig, updateLampServiceConfig, deleteLampServiceConfig, getLampRegistrations, updateLampRegistrationStatus, deleteLampRegistration, getAllMemberProfiles, getMemberContactsByUserId, getMemberContacts, getUsersLastLogin, getBlessingEvents, createBlessingEvent, updateBlessingEvent, deleteBlessingEvent, getBlessingRegistrations, updateBlessingRegistrationStatus, deleteBlessingRegistration, uploadBlessingImage, uploadLampImage, getLampChoices, saveLampChoices, getLampChoiceCounts, getRepairProjects, getRepairProjectTotals, createRepairProject, updateRepairProject, deleteRepairProject, uploadRepairProjectImage, getLineClickStats, getBookingSessions, getDeityFeasts, createBookingSession, updateBookingSession, deleteBookingSession, getBookingCountsBySession, getUrgentPrayers, getFahuiRegistrations, updateFahuiStatus, updateFahuiReconcile, updateFahuiEntries, updateFahuiContact, deleteFahuiRegistration, getVolunteerRegistrations, updateVolunteerStatus, deleteVolunteerRegistration, getAllMemberContactsAdmin, createBlessingRegistration, submitBooking, submitLampRegistration, updateDonationStatus, deleteDonation, getDeletedRegistrations, mapLampRow, mapDonationRow, mapFahuiRow, mapBlessingReg, type DeletedRegistration, supabase } from '../services/supabase';
 import AdminAboutTab from './AdminAboutTab';
 import AdminRelocationTab from './AdminRelocationTab';
 import AdminFaqTab from './AdminFaqTab';
@@ -86,13 +86,15 @@ const DateTimeText: React.FC<{ at: string; className?: string }> = ({ at, classN
  * 應收都會把它排除），不能挨著每天要按幾十次的那顆。同揪團刪除鈕的理由。
  * 已取消的那一列給「還原」，按錯才回得來。
  */
-const PaymentActions = <T extends string>({ status, pending, confirmed, cancelled, busy, onChange, needThanksNo, thanksRow }: {
+const PaymentActions = <T extends string>({ status, pending, confirmed, cancelled, busy, onChange, needThanksNo, thanksRow, onDelete }: {
   status: T; pending: T; confirmed: T; cancelled: T;
   busy: boolean; onChange: (next: T) => void;
   /** 感謝狀編號還沒填：標記已收款鎖住（廟方 2026-11-27，見 AdminThanks.tsx） */
   needThanksNo?: boolean;
   /** 給了就檢查是不是親友：親友不畫收款按鈕，改寫「隨 某某 收款」（2026-11-29） */
   thanksRow?: { table: ThanksSource['table']; id: string };
+  /** 給了就在取消圖示旁邊多一顆刪除（目前只有捐款用；其他名單的刪除鈕本來就在別處） */
+  onDelete?: () => void;
 }) => {
   const isPaid = status === confirmed;
   const isCancelled = status === cancelled;
@@ -121,6 +123,13 @@ const PaymentActions = <T extends string>({ status, pending, confirmed, cancelle
             <XCircle className="w-4 h-4" />
           </button>
         </>
+      )}
+      {/* 刪除在已取消的列也要有：取消之後確定不要了，才是最常刪的時候 */}
+      {onDelete && (
+        <button onClick={onDelete} disabled={busy} title="刪除這一筆" aria-label="刪除這一筆"
+          className="p-1.5 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50">
+          <Trash2 className="w-4 h-4" />
+        </button>
       )}
     </div>
   );
@@ -2250,10 +2259,10 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
   };
 
   const handleDelete = async (r: FahuiRegistrationRecord) => {
-    if (!confirm(`確定刪除 ${r.name} 的報名？此動作無法復原。`)) return;
+    if (!confirmDeleteRecord(`${r.name}・法會報名・NT$ ${(r.totalAmount ?? 0).toLocaleString()}`, r.status === 'paid')) return;
     setBusyId(r.id);
     try { await deleteFahuiRegistration(r.id); onRefresh(); }
-    catch { alert('刪除失敗'); } finally { setBusyId(null); }
+    catch (e) { alert(deleteErrorText(e)); } finally { setBusyId(null); }
   };
 
   /** 匯出：每個牌位/戶一列，方便製作牌位與對帳 */
@@ -3864,6 +3873,14 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
     catch { alert('更新收款狀態失敗，請再試一次'); }
     finally { setDonBusyId(null); }
   };
+  /** 捐款原本沒有刪除鈕（只能進 SQL Editor）；2026-11-29 廟方要能刪、要先確認 */
+  const handleDeleteDonation = async (d: DonationRecord) => {
+    if (!confirmDeleteRecord(`${d.name}・${d.type}・NT$ ${Number(d.amount || 0).toLocaleString()}`, d.status === DonationStatus.CONFIRMED)) return;
+    setDonBusyId(d.id);
+    try { await deleteDonation(d.id); onRefresh(); }
+    catch (e) { alert(deleteErrorText(e)); }
+    finally { setDonBusyId(null); }
+  };
   /**
    * 年度捐獻明細：把某一年的捐獻整理成一則寄給每一位捐款人。
    * **先預覽再寄**是刻意的——這是一次寄給幾十個人的動作，按下去才發現年份選錯
@@ -4147,6 +4164,7 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                           needThanksNo={!isThanksRelative(d.contactLabel) && !d.thanksLetter?.trim()}
                           thanksRow={{ table: 'donations', id: d.id }}
                     onChange={next => handleDonationStatus(d.id, next)}
+                          onDelete={() => handleDeleteDonation(d)}
                         />
                       </div>
                     </td>
@@ -6386,12 +6404,14 @@ const LampsTab = ({
   };
 
   const handleDeleteReg = async (id: string) => {
-    if (!confirm('確定刪除此登記紀錄？')) return;
+    const lr = registrations.find(r => r.id === id);
+    if (!lr || !confirmDeleteRecord(`${lr.name}・${getServiceName(lr.serviceId)}・NT$ ${lampAmount(lr, configs).toLocaleString()}`,
+      lr.status === LampRegistrationStatus.CONFIRMED)) return;
     try {
       await deleteLampRegistration(id);
       onRefresh();
-    } catch {
-      alert('刪除失敗');
+    } catch (e) {
+      alert(deleteErrorText(e));
     }
   };
 
@@ -7064,10 +7084,12 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
   };
 
   const handleDeleteReg = async (id: string) => {
-    if (!confirm('確定刪除此報名？')) return;
+    const br = registrations.find(r => r.id === id);
+    if (!br || !confirmDeleteRecord(`${br.name}・${events.find(e => e.id === br.eventId)?.title || '祈福'}・NT$ ${blessingAmount(br, events).toLocaleString()}`,
+      br.status === BlessingStatus.CONFIRMED)) return;
     setDeletingRegId(id);
     try { await deleteBlessingRegistration(id); onRefresh(); }
-    catch { alert('刪除失敗'); }
+    catch (e) { alert(deleteErrorText(e)); }
     finally { setDeletingRegId(null); }
   };
 
@@ -7982,6 +8004,21 @@ type IncomeRow = {
 };
 
 
+/**
+ * 刪除報名或捐款前的確認（2026-11-29 廟方：「如果要刪除報名、捐款，要有提示確認」）。
+ * 原本只有「確定刪除此報名？」，看不出刪的是誰、多少錢；已收款的更要多問一句。
+ * 刪掉的會由資料庫觸發器存進 deleted_registrations（應收管理 →「已刪除」看得到），開過收據的觸發器直接擋。
+ */
+const confirmDeleteRecord = (what: string, paid?: boolean): boolean => confirm(
+  `確定要刪除這一筆？\n\n${what}\n\n`
+  + (paid ? '⚠ 這筆已經標記「已收款」，刪除前請確認是否要退款。\n\n' : '')
+  + '刪除後名單、應收與統計都不再算它，但「應收管理 → 已刪除」會留一份紀錄可查。\n已開過收據的不能刪（收據只能作廢）。');
+/** 觸發器擋下（開過收據）時把它的說明原樣給人看，其他錯誤給通用訊息 */
+const deleteErrorText = (e: unknown): string => {
+  const m = (e as { message?: string } | null)?.message ?? '';
+  return /收據/.test(m) ? m : '刪除失敗，請再試一次';
+};
+
 /** 服務類型徽章與收款徽章：應收管理與「報名與捐款紀錄」（PersonHistory）共用 */
 const typeBadge = (typeKey: IncomeRow['typeKey'] | 'booking', label: string) => {
   const cls =
@@ -8183,6 +8220,47 @@ function buildIncomeRows(src: {
  * 核對這件事；把它顯示成「待匯款」等於系統在宣稱那些錢沒收到。畫面上分開，
  * 而且**未核對的不進待辦清單**——那會是一整頁假的待辦。
  */
+/**
+ * 應收管理的「已刪除」（2026-11-29）。資料庫在刪除前把整列存進 deleted_registrations（觸發器），
+ * 這裡只讀、不能還原——要還原請走 SQL。**刪除前已收款的特別標紅**：那是錢收了、名單卻不見了，財務最要看的一種。
+ */
+const DeletedIncomeList = ({ items }: { items: Array<{ row: IncomeRow; d: DeletedRegistration }> }) => {
+  if (items.length === 0) return <p className="text-center text-gray-400 py-16 text-sm">沒有被刪除的報名或捐款</p>;
+  const paidSum = items.filter(x => x.row.pay === 'paid').reduce((t, x) => t + x.row.amount, 0);
+  return (
+    <div>
+      <p className="px-4 py-2 bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
+        這些已經從名單刪除，不算進應收與統計，只留紀錄備查。
+        {paidSum > 0 && <span className="text-red-700 font-medium">　其中刪除前已收款的合計 NT$ {paidSum.toLocaleString()}，請確認是否已退款。</span>}
+      </p>
+      <ul className="divide-y divide-gray-100">
+        {items.map(({ row, d }) => (
+          <li key={d.id} className="px-4 py-3 flex items-start gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                {typeBadge(row.typeKey, row.type)}
+                <span className="text-sm text-gray-800 truncate" title={row.thanks.item || row.detail}>{row.thanks.item || row.detail}</span>
+              </div>
+              <p className="mt-0.5 text-sm font-medium text-gray-800">{row.name}
+                {row.phone && <span className="ml-2 text-xs font-normal text-gray-400">{row.phone}</span>}</p>
+              <p className="mt-0.5 text-xs flex flex-wrap gap-x-3">
+                <span className="text-gray-600 whitespace-nowrap">刪除 {fmtDate(d.deletedAt)}</span>
+                <span className="text-gray-400 whitespace-nowrap">報名 {fmtDate(row.date)}</span>
+              </p>
+            </div>
+            <div className="shrink-0 flex flex-col items-end gap-1">
+              <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">NT$ {row.amount.toLocaleString()}</span>
+              {row.pay === 'paid'
+                ? <span className="px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-red-100 text-red-800">刪除前已收款</span>
+                : <span className="text-[11px] text-gray-400 whitespace-nowrap">刪除前{row.pay === 'cancelled' ? '已取消' : row.pay === 'unchecked' ? '未核對' : '待匯款'}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const ReceivablesTab: React.FC<{
   lampRegistrations:     LampRegistrationRecord[];
   lampConfigs:           LampServiceConfig[];
@@ -8196,7 +8274,11 @@ const ReceivablesTab: React.FC<{
   const [filter, setFilter] = useState<'all' | 'lamp' | 'blessing' | 'fahui' | 'donation'>('all');
   const receivableRows = useOpenRows();
   /** 預設只看待收款——這是工作清單，不是報表 */
-  const [payFilter, setPayFilter] = useState<'pending' | 'paid' | 'all'>('pending');
+  const [payFilter, setPayFilter] = useState<'pending' | 'paid' | 'all' | 'deleted'>('pending');
+  /** 被刪掉的報名與捐款（deleted_registrations，2026-11-29 廟方：「應收帳款要能看到哪些是被刪除的」）。
+   *  名單一變就重抓：剛在別的分頁刪掉的，切過來要看得到 */
+  const [deleted, setDeleted] = useState<DeletedRegistration[]>([]);
+  useEffect(() => { getDeletedRegistrations().then(setDeleted); }, [lampRegistrations, blessingRegistrations, fahuiRegistrations, donations]);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   /** 法會展開對帳欄位的那一列 */
@@ -8253,7 +8335,27 @@ const ReceivablesTab: React.FC<{
     () => buildIncomeRows({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations }),
     [lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations]);
 
+  /** 刪除前那一列還原成 IncomeRow：金額、項目跟還在的時候算法一樣（buildIncomeRows），不另寫 */
+  const deletedRows = useMemo(() => deleted.flatMap(d => {
+    const t = d.sourceTable, data = d.data;
+    const src = { lampRegistrations: [] as LampRegistrationRecord[], lampConfigs, blessingRegistrations: [] as BlessingRegistrationRecord[],
+      blessingEvents, fahuiRegistrations: [] as FahuiRegistrationRecord[], donations: [] as DonationRecord[] };
+    if (t === 'lamp_registrations') src.lampRegistrations = [mapLampRow(data)];
+    else if (t === 'donations') src.donations = [mapDonationRow(data)];
+    // 法會跟祈福同一張表，差在 entries 有沒有值（同 getBlessingRegistrations 的篩法）
+    else if (t === 'fahui_registrations' || (t === 'blessing_registrations' && data.entries != null)) src.fahuiRegistrations = [mapFahuiRow(data)];
+    else if (t === 'blessing_registrations') src.blessingRegistrations = [mapBlessingReg(data)];
+    else return [];
+    const row = buildIncomeRows(src)[0];
+    if (!row) return [];
+    if (filter !== 'all' && row.typeKey !== filter) return [];
+    const q = search.trim().toLowerCase();
+    if (q && !row.name.toLowerCase().includes(q) && !row.phone.includes(q)) return [];
+    return [{ row, d }];
+  }), [deleted, lampConfigs, blessingEvents, filter, search]);
+
   const filtered = useMemo(() => {
+    if (payFilter === 'deleted') return [] as IncomeRow[];
     let r = rows;
     if (filter !== 'all') r = r.filter(row => row.typeKey === filter);
     // 「待收款」刻意不含 unchecked：那些是舊資料，不是今天要做的事
@@ -8431,12 +8533,12 @@ const ReceivablesTab: React.FC<{
         <div style={{ top: stickyTop }}
           className="sticky z-20 bg-white rounded-t-2xl p-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
           <div className="flex gap-1">
-            {(['pending', 'paid', 'all'] as const).map(key => (
+            {(['pending', 'paid', 'all', 'deleted'] as const).map(key => (
               <button key={key} onClick={() => setPayFilter(key)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
                   payFilter === key ? 'bg-temple-red text-white' : 'text-gray-500 hover:bg-gray-100'
                 }`}>
-                {key === 'pending' ? `待收款 ${pendingRows.length}` : key === 'paid' ? '已收款' : '全部'}
+                {key === 'pending' ? `待收款 ${pendingRows.length}` : key === 'paid' ? '已收款' : key === 'all' ? '全部' : `已刪除 ${deleted.length}`}
               </button>
             ))}
           </div>
@@ -8473,6 +8575,7 @@ const ReceivablesTab: React.FC<{
                 className="ml-2 text-xs text-gray-400 hover:text-gray-700 underline">清除</button>
             </span>
           )}
+          {payFilter !== 'deleted' && (
           <button onClick={() => pickedRows.length > 0 && setIssuing(true)}
             disabled={pickedRows.length === 0}
             title={pickedRows.length === 0 ? '先勾選左邊的方框選取要開收據的項目' : ''}
@@ -8484,6 +8587,7 @@ const ReceivablesTab: React.FC<{
             開立收據{pickedGroups.length > 1 ? ` ${pickedGroups.length} 張`
               : pickedRows.length > 0 ? ` (${pickedRows.length})` : ''}
           </button>
+          )}
         </div>
 
         {/* 沒勾選時講一句，不要讓人對著一顆灰掉的按鈕猜 */}
@@ -8493,6 +8597,7 @@ const ReceivablesTab: React.FC<{
           </p>
         )}
 
+        {payFilter === 'deleted' ? <DeletedIncomeList items={deletedRows} /> : (
         <div className="overflow-x-auto">
           <table className="admin-table w-full text-sm">
             {/* **表頭不做 sticky**：它在 `overflow-x-auto` 容器裡，而
@@ -8634,6 +8739,7 @@ const ReceivablesTab: React.FC<{
             </tbody>
           </table>
         </div>
+        )}
 
         {filtered.length > 0 && (
           <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50/40">
