@@ -1402,7 +1402,7 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
   );
 };
 
-const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { sources: RosterSources; onDone: () => void; initialSearch?: string;
+const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: { sources: RosterSources; income: IncomeRow[]; onDone: () => void; initialSearch?: string;
   /** 看得到志工報名的角色才點得開「志工」徽章（財務組不行，與志工報名頁同一個權限） */
   canSeeVolunteer: boolean }) => {
   // initialSearch：從操作小幫手「找 某某」跳過來時，搜尋框直接帶好（2026-11-18）
@@ -1436,6 +1436,8 @@ const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { source
   const [showRules, setShowRules] = useState(false);
   /** 檢視／拆分視窗：把該姓名底下的紀錄依生日並列 */
   const [inspect, setInspect] = useState<DevoteeRow | null>(null);
+  /** 從「參與管道」的徽章點進來時，紀錄先篩成那一類 */
+  const [inspectKind, setInspectKind] = useState<HistoryKind | undefined>(undefined);
   /** 已判定是同一人時，使用者仍可手動要求「依生日拆開比對」。
    *  每次開新的檢視視窗都要歸零，否則上一個人的選擇會帶到下一個人身上。 */
   const [forceSplit, setForceSplit] = useState(false);
@@ -1755,6 +1757,14 @@ const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { source
                           {b.label}{b.total > 1 ? ` ${b.total}` : ''}
                           <ChevronDown className={`w-3 h-3 transition-transform ${rosterVol.isOpen(r.name) ? 'rotate-180' : ''}`} aria-hidden="true" />
                         </button>
+                      ) : ROSTER_BADGE_KIND[b.label] ? (
+                        /* 點了直接看是哪幾場、哪一盞（廟方 2026-11-29：「只顯示點燈2、法會4，時間久了根本不知道是參加什麼」） */
+                        <button key={b.label} type="button"
+                          onClick={e => { e.stopPropagation(); setInspectKind(ROSTER_BADGE_KIND[b.label]); setInspect(r); setForceSplit(false); }}
+                          title={`看${b.label}的每一筆（${b.hint}）`}
+                          className="text-[11px] px-2 py-0.5 rounded-full bg-[#C49820]/10 text-[#7C5C1E] hover:bg-[#C49820]/25 underline decoration-dotted underline-offset-2 whitespace-nowrap">
+                          {b.label}{b.total > 1 ? ` ${b.total}` : ''}
+                        </button>
                       ) : (
                         <span key={b.label} className="text-[11px] px-2 py-0.5 rounded-full bg-[#C49820]/10 text-[#7C5C1E] whitespace-nowrap"
                           title={`${b.label}：${b.hint}`}>
@@ -1810,7 +1820,7 @@ const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { source
                             <UserPlus className="w-4 h-4" aria-hidden="true" />代為報名
                           </button>
                           {/* 一律提供「檢視」：不看原始紀錄無從判斷該拆還是該併 */}
-                          <button onClick={() => { setInspect(r); setForceSplit(false); }} disabled={busy} title="查看這個人的每一筆原始紀錄"
+                          <button onClick={() => { setInspectKind(undefined); setInspect(r); setForceSplit(false); }} disabled={busy} title="查看這個人的報名、捐款紀錄與每一筆原始資料"
                             className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40">
                             檢視 {r.records.length}
                           </button>
@@ -1872,7 +1882,20 @@ const RosterTab = ({ sources, onDone, initialSearch, canSeeVolunteer }: { source
                   <button onClick={() => setInspect(null)} className="p-1 rounded-lg hover:bg-gray-100"><X className="w-5 h-5" /></button>
                 </div>
 
-                <div className="px-6 py-5 space-y-5">
+                <div className="px-4 sm:px-6 py-5 space-y-5">
+                  {/* 報名與捐款紀錄（2026-11-29）：放最上面——廟方點進來多半是想看他參加過什麼、捐過多少；
+                      下面的原始紀錄比對是偶爾校正名冊才用。用每一筆的 ref 對，不用電話猜 */}
+                  {(() => {
+                    const refs = new Set(inspect.records.map(x => x.ref).filter(Boolean));
+                    return (
+                      <section>
+                        <h4 className="text-sm font-semibold text-gray-700 mb-2">報名與捐款紀錄</h4>
+                        <PersonHistory initialKind={inspectKind} income={income.filter(r => refs.has(`${r.thanks.table}:${r.thanks.id}`))}
+                          bookings={(sources.bookings ?? []).filter(b => refs.has(`bookings:${b.id}`))} />
+                      </section>
+                    );
+                  })()}
+                  <h4 className="text-sm font-semibold text-gray-700 -mb-3">原始紀錄比對</h4>
                   {/* **只有真的拆得開才要求比對**（2026-10-30 修）。
                       原本的條件是 `groups.length > 1`，而「未填生日」也算一組——
                       於是一個只有單一生日、外加幾筆沒填生日的人，會看到
@@ -4240,9 +4263,11 @@ const laterOf = (a?: string | null, b?: string | null): string | null =>
   !a ? (b ?? null) : !b ? a : (new Date(a) > new Date(b) ? a : b);
 type MemberSortDir = 'asc' | 'desc';
 
-const MembersTab = ({ contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch }: {
+const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch }: {
   /** 全部會員的通訊錄（父層 fetchAll 抓好的），只用來數每位會員的親友人數 */
   contacts: MemberContact[];
+  /** 四種收款服務攤平的列（buildIncomeRows），「報名與捐款紀錄」用 */
+  income: IncomeRow[];
   /** 從操作小幫手「找 某某」跳過來時，搜尋框直接帶好 */
   initialSearch?: string;
   bookings: BookingRecord[];
@@ -4264,8 +4289,6 @@ const MembersTab = ({ contacts, bookings, donations, lampRegistrations, blessing
   const [contactsLoading, setContactsLoading] = useState(false);
   // 親友詳情 modal
   const [selectedContact, setSelectedContact] = useState<MemberContact | null>(null);
-  // 歷史紀錄 tab
-  const [historyTab, setHistoryTab] = useState<'lamp' | 'booking' | 'blessing' | 'donation'>('lamp');
   // 搜尋
   const [search, setSearch] = useState(initialSearch ?? '');
   // hook 一律放在「會員詳情」那個提早 return 之前：放後面的話點任一會員整頁崩潰成空白（2026-11-26）
@@ -4527,142 +4550,22 @@ const MembersTab = ({ contacts, bookings, donations, lampRegistrations, blessing
           )}
         </div>
 
-        {/* ── 歷史紀錄 ── */}
-        {(() => {
-          const phone = selectedProfile.phone ?? '';
-          // 空電話一律不對（見 samePhone）：沒留電話的會員不該看到一堆別人的紀錄
-          const myLamps      = lampRegistrations.filter(l => samePhone(l.phone, phone));
-          const myBookings   = bookings.filter(b => samePhone(b.phone, phone));
-          const myBlessings  = blessingRegistrations.filter(br => samePhone(br.phone, phone));
-          const myDonations  = donations.filter(d => samePhone(d.phone, phone));
-
-          const tabs: { key: typeof historyTab; label: string; count: number; icon: React.ReactNode }[] = [
-            { key: 'lamp',     label: '點燈',   count: myLamps.length,     icon: <Flame className="w-3.5 h-3.5" /> },
-            { key: 'blessing', label: '祈福',   count: myBlessings.length, icon: <Sparkles className="w-3.5 h-3.5" /> },
-            { key: 'donation', label: '捐獻',   count: myDonations.length, icon: <HeartHandshake className="w-3.5 h-3.5" /> },
-            { key: 'booking',  label: '問事',   count: myBookings.length,  icon: <BookOpen className="w-3.5 h-3.5" /> },
-          ];
-
-          return (
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-5">
-              <div className="px-5 py-4 border-b border-gray-50 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-temple-red" />
-                <h3 className="font-semibold text-gray-700">服務歷史紀錄</h3>
-              </div>
-
-              {/* Tab Bar */}
-              <div className="flex border-b border-gray-100 bg-gray-50/60">
-                {tabs.map(t => (
-                  <button key={t.key} type="button"
-                    onClick={() => setHistoryTab(t.key)}
-                    className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold transition-all border-b-2 ${
-                      historyTab === t.key
-                        ? 'border-temple-red text-temple-red bg-white'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}>
-                    {t.icon}{t.label}
-                    <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] ${historyTab === t.key ? 'bg-temple-red/10 text-temple-red' : 'bg-gray-200 text-gray-500'}`}>{t.count}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* 點燈 */}
-              {historyTab === 'lamp' && (
-                myLamps.length === 0
-                  ? <p className="px-5 py-6 text-sm text-gray-400">尚無點燈紀錄</p>
-                  : <div className="divide-y divide-gray-50">
-                      {myLamps.map(l => {
-                        const svcName = lampConfigs.find(c => c.id === l.serviceId)?.name ?? '（服務項目）';
-                        return (
-                          <div key={l.id} className="px-5 py-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
-                            <div>
-                              <p className="text-sm font-semibold text-gray-800">{l.name}{l.contactLabel && <span className="ml-1.5 text-xs font-normal text-temple-red bg-temple-red/10 px-1.5 py-0.5 rounded-full">{l.contactLabel}</span>}</p>
-                              <p className="text-xs text-gray-500 mt-0.5">{svcName}{l.zodiac && ` ・ ${l.zodiac}年`}{l.address && ` ・ ${l.address}`}</p>
-                              {l.notes && <p className="text-xs text-gray-400 mt-0.5">備註：{l.notes}</p>}
-                              <p className="text-xs text-gray-300 mt-0.5">{fmtDate(l.createdAt)}</p>
-                            </div>
-                            <div className="flex flex-col items-end gap-1 pt-0.5">
-                              {statusBadge(l.status)}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-              )}
-
-              {/* 問事 */}
-              {historyTab === 'booking' && (
-                myBookings.length === 0
-                  ? <p className="px-5 py-6 text-sm text-gray-400">尚無問事紀錄</p>
-                  : <div className="divide-y divide-gray-50">
-                      {myBookings.map(b => (
-                        <div key={b.id} className="px-5 py-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
-                          <div>
-                            <p className="text-sm font-semibold text-gray-800">{b.name}{b.contactLabel && <span className="ml-1.5 text-xs font-normal text-temple-red bg-temple-red/10 px-1.5 py-0.5 rounded-full">{b.contactLabel}</span>}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">{b.type} ・ 預約 {b.bookingDate} {b.bookingTime === 'evening' ? '晚上' : b.bookingTime}</p>
-                            {b.zodiac && <p className="text-xs text-gray-400 mt-0.5">{b.zodiac}年{b.address && ` ・ ${b.address}`}</p>}
-                            {b.notes && <p className="text-xs text-gray-400 mt-0.5">備註：{b.notes}</p>}
-                            <p className="text-xs text-gray-300 mt-0.5">{fmtDate(b.createdAt)}</p>
-                          </div>
-                          <div className="flex flex-col items-end gap-1 pt-0.5">
-                            {statusBadge(b.status)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-              )}
-
-              {/* 法會 */}
-              {historyTab === 'blessing' && (
-                myBlessings.length === 0
-                  ? <p className="px-5 py-6 text-sm text-gray-400">尚無法會報名紀錄</p>
-                  : <div className="divide-y divide-gray-50">
-                      {myBlessings.map(br => {
-                        const evtTitle = blessingEvents.find(e => e.id === br.eventId)?.title ?? '（活動）';
-                        return (
-                          <div key={br.id} className="px-5 py-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
-                            <div>
-                              <p className="text-sm font-semibold text-gray-800">{br.name}</p>
-                              <p className="text-xs text-amber-700 font-medium mt-0.5">{evtTitle}</p>
-                              {br.packageName && <p className="text-xs text-gray-500 mt-0.5">方案：{br.packageName}{br.packageFee != null ? ` NT$${br.packageFee.toLocaleString()}` : ''}</p>}
-                              {br.zodiac && <p className="text-xs text-gray-400 mt-0.5">{br.zodiac}年{br.address && ` ・ ${br.address}`}</p>}
-                              {br.notes && <p className="text-xs text-gray-400 mt-0.5">備註：{br.notes}</p>}
-                              <p className="text-xs text-gray-300 mt-0.5">{fmtDate(br.createdAt)}</p>
-                            </div>
-                            <div className="flex flex-col items-end gap-1 pt-0.5">
-                              {statusBadge(br.status)}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-              )}
-
-              {/* 捐獻 */}
-              {historyTab === 'donation' && (
-                myDonations.length === 0
-                  ? <p className="px-5 py-6 text-sm text-gray-400">尚無捐獻紀錄</p>
-                  : <div className="divide-y divide-gray-50">
-                      {myDonations.map(d => (
-                        <div key={d.id} className="px-5 py-3 flex items-start justify-between gap-4">
-                          <div>
-                            <p className="text-sm font-semibold text-gray-800">{d.name}{d.contactLabel && <span className="ml-1.5 text-xs font-normal text-temple-red bg-temple-red/10 px-1.5 py-0.5 rounded-full">{d.contactLabel}</span>}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">{d.type}</p>
-                            {d.notes && <p className="text-xs text-gray-400 mt-0.5">備註：{d.notes}</p>}
-                            <p className="text-xs text-gray-300 mt-0.5">{fmtDate(d.createdAt)}</p>
-                          </div>
-                          <p className="text-base font-bold text-green-700 shrink-0">NT${Number(d.amount).toLocaleString()}</p>
-                        </div>
-                      ))}
-                      <div className="px-5 py-3 bg-green-50 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-green-700">總捐獻金額</span>
-                        <span className="text-lg font-bold text-green-700">NT${myDonations.reduce((s, d) => s + Number(d.amount), 0).toLocaleString()}</span>
-                      </div>
-                    </div>
-              )}
-            </div>
-          );
-        })()}
+        {/* ── 報名與捐款紀錄（PersonHistory，與信眾資訊共用；2026-11-29 取代原本的四個分頁） ── */}
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-5">
+          <div className="px-5 py-4 border-b border-gray-50 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <ClipboardList className="w-4 h-4 text-temple-red" />
+            <h3 className="font-semibold text-gray-700 whitespace-nowrap">報名與捐款紀錄</h3>
+            <span className="text-xs text-gray-400">同一支電話的報名都算進來（含家人）</span>
+          </div>
+          <div className="p-4 sm:p-5">
+            {(() => {
+              // 空電話一律不對（見 samePhone）：沒留電話的會員不該看到一堆別人的紀錄
+              const phone = selectedProfile.phone ?? '';
+              return <PersonHistory income={income.filter(r => samePhone(r.phone, phone))}
+                bookings={bookings.filter(b => samePhone(b.phone, phone))} />;
+            })()}
+          </div>
+        </div>
 
         {/* 親友通訊錄（列表只顯示統計，點進去看個資） */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -8079,6 +7982,109 @@ type IncomeRow = {
 };
 
 
+/** 服務類型徽章與收款徽章：應收管理與「報名與捐款紀錄」（PersonHistory）共用 */
+const typeBadge = (typeKey: IncomeRow['typeKey'] | 'booking', label: string) => {
+  const cls =
+    typeKey === 'lamp'     ? 'bg-amber-100 text-amber-700' :
+    typeKey === 'blessing' ? 'bg-purple-100 text-purple-700' :
+    typeKey === 'fahui'    ? 'bg-rose-100 text-rose-700' :
+    typeKey === 'booking'  ? 'bg-sky-100 text-sky-700' :
+                             'bg-green-100 text-green-700';
+  // **whitespace-nowrap ＋ shrink-0 兩個都要**：前者擋字本身折行，
+  // 後者擋 flex 容器把它壓窄（壓窄之後照樣會折）。少一個就會看到「祈／福」。
+  return <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${cls}`}>{label}</span>;
+};
+
+const payBadge = (pay: PayState) => {
+  const base = 'px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap inline-block';
+  if (pay === 'paid')      return <span className={`${base} bg-green-100 text-green-800`}>已收款</span>;
+  if (pay === 'cancelled') return <span className={`${base} bg-red-100 text-red-800`}>已取消</span>;
+  if (pay === 'unchecked') return (
+    <span className={`${base} bg-gray-100 text-gray-500`}
+      title="這筆早於收款狀態這個欄位，當初沒有核對過——不等於沒收到">未核對</span>
+  );
+  return <span className={`${base} bg-yellow-100 text-yellow-800`}>待匯款</span>;
+};
+
+
+/**
+ * 報名與捐款紀錄（廟方 2026-11-29：「信眾管理、會員管理，要能看到該信眾與會員的歷史報名、捐款紀錄」）。
+ * 信眾資訊的「檢視」視窗與會員詳情共用這一份。
+ *
+ * - 點燈／祈福／法會／捐獻一律吃 `buildIncomeRows()` 攤平的列：金額、收款狀態跟應收管理是同一套算法
+ *   （紅線：款項彙總不可另寫算法）。問事沒有金額，另外接。
+ * - **誰的紀錄由呼叫端決定**：信眾資訊用名冊每一筆的 `ref`（事實），會員用電話（同一支電話的家人也會進來，
+ *   所以每一列都印報名時的姓名與稱謂，不假設是他本人）。
+ * - 合計只算「已收款」：待匯款還沒進帳，已取消本來就不算。
+ */
+type HistoryKind = IncomeRow['typeKey'] | 'booking';
+/** 信眾資訊「參與管道」的徽章 → 點下去直接篩那一類（志工、會員、通訊錄不在這裡：它們不是報名或捐款） */
+const ROSTER_BADGE_KIND: Record<string, HistoryKind> = { 點燈: 'lamp', 祈福: 'blessing', 活動報名: 'blessing', 法會: 'fahui', 捐款: 'donation', 問事: 'booking' };
+const PersonHistory = ({ income, bookings, initialKind }: { income: IncomeRow[]; bookings: BookingRecord[]; initialKind?: HistoryKind }) => {
+  type Kind = HistoryKind;
+  const [kind, setKind] = useState<Kind | 'all'>(initialKind ?? 'all');
+  type Item = { key: string; date: string; kind: Kind; label: string; detail: string; name: string; relation?: string;
+    amount?: number; badge: React.ReactNode; dim: boolean };
+  const items: Item[] = [
+    ...income.map(r => ({
+      // thanks.item 才有法會場次名（detail 一律寫「法會報名」，久了看不出是哪一場）
+      key: r.id, date: r.date, kind: r.typeKey as Kind, label: r.type, detail: r.thanks.item || r.detail, name: r.name,
+      relation: r.thanks.label, amount: r.amount, badge: payBadge(r.pay), dim: r.pay === 'cancelled',
+    })),
+    ...bookings.map(b => ({
+      key: `booking:${b.id}`, date: String(b.createdAt ?? ''), kind: 'booking' as Kind, label: '問事',
+      detail: [b.type, b.bookingDate && `預約 ${b.bookingDate}`].filter(Boolean).join('・'), name: b.name,
+      relation: b.contactLabel, badge: statusBadge(b.status), dim: b.status === BookingStatus.CANCELLED,
+    })),
+  ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const paid = income.filter(r => r.pay === 'paid').reduce((t, r) => t + r.amount, 0);
+  const pending = income.filter(r => r.pay === 'pending').length;
+  const KINDS: Array<{ k: Kind; label: string }> = [
+    { k: 'lamp', label: '點燈' }, { k: 'blessing', label: '祈福' }, { k: 'fahui', label: '法會' },
+    { k: 'donation', label: '捐獻' }, { k: 'booking', label: '問事' },
+  ];
+  const present = KINDS.map(x => ({ ...x, n: items.filter(i => i.kind === x.k).length })).filter(x => x.n > 0);
+  const shown = kind === 'all' ? items : items.filter(i => i.kind === kind);
+  const chip = (on: boolean) => `px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+    on ? 'bg-temple-red text-white border-temple-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`;
+  if (items.length === 0) return <p className="text-sm text-gray-400">還沒有任何報名或捐款紀錄。</p>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="text-sm text-gray-600">已收款合計 <span className="text-lg font-bold text-temple-red">NT$ {paid.toLocaleString()}</span></p>
+        {pending > 0 && <p className="text-xs text-yellow-800">另有 {pending} 筆待匯款</p>}
+      </div>
+      {present.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setKind('all')} className={chip(kind === 'all')}>全部 {items.length}</button>
+          {present.map(x => (
+            <button key={x.k} type="button" onClick={() => setKind(x.k)} className={chip(kind === x.k)}>{x.label} {x.n}</button>
+          ))}
+        </div>
+      )}
+      <ul className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+        {shown.map(i => (
+          <li key={i.key} className={`px-3 sm:px-4 py-2.5 flex items-start gap-3 ${i.dim ? 'opacity-50' : ''}`}>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                {typeBadge(i.kind, i.label)}
+                <span className="text-sm text-gray-800 truncate" title={i.detail}>{i.detail}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-gray-400">
+                {fmtDate(i.date)}　{i.name}{i.relation && i.relation !== '本人' && <span className="ml-1 text-gray-500">#{i.relation}</span>}
+              </p>
+            </div>
+            <div className="shrink-0 flex flex-col items-end gap-1">
+              {i.amount != null && <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">NT$ {i.amount.toLocaleString()}</span>}
+              {i.badge}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 function buildIncomeRows(src: {
   lampRegistrations:     LampRegistrationRecord[];
   lampConfigs:           LampServiceConfig[];
@@ -8372,27 +8378,6 @@ const ReceivablesTab: React.FC<{
     }
   };
 
-  const typeBadge = (typeKey: IncomeRow['typeKey'], label: string) => {
-    const cls =
-      typeKey === 'lamp'     ? 'bg-amber-100 text-amber-700' :
-      typeKey === 'blessing' ? 'bg-purple-100 text-purple-700' :
-      typeKey === 'fahui'    ? 'bg-rose-100 text-rose-700' :
-                               'bg-green-100 text-green-700';
-    // **whitespace-nowrap ＋ shrink-0 兩個都要**：前者擋字本身折行，
-    // 後者擋 flex 容器把它壓窄（壓窄之後照樣會折）。少一個就會看到「祈／福」。
-    return <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${cls}`}>{label}</span>;
-  };
-
-  const payBadge = (pay: PayState) => {
-    const base = 'px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap inline-block';
-    if (pay === 'paid')      return <span className={`${base} bg-green-100 text-green-800`}>已收款</span>;
-    if (pay === 'cancelled') return <span className={`${base} bg-red-100 text-red-800`}>已取消</span>;
-    if (pay === 'unchecked') return (
-      <span className={`${base} bg-gray-100 text-gray-500`}
-        title="這筆早於收款狀態這個欄位，當初沒有核對過——不等於沒收到">未核對</span>
-    );
-    return <span className={`${base} bg-yellow-100 text-yellow-800`}>待匯款</span>;
-  };
 
   return (
     <div className="space-y-6">
@@ -9037,10 +9022,13 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
   useEffect(() => { fetchAll(true); }, []);
 
   // 感謝狀合開要看得到四種服務的每一筆（同一個編號＝同一張，見 AdminThanks.tsx）
+  // 信眾資訊、會員詳情的「報名與捐款紀錄」（PersonHistory）也吃這一份，金額與狀態跟應收管理同一套
+  const incomeAll = useMemo(
+    () => buildIncomeRows({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations }),
+    [lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations]);
   useEffect(() => {
-    setThanksPool(buildIncomeRows({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations })
-      .filter(r => r.pay !== 'cancelled').map(r => r.thanks));
-  }, [lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations]);
+    setThanksPool(incomeAll.filter(r => r.pay !== 'cancelled').map(r => r.thanks));
+  }, [incomeAll]);
 
   const handleStatusChange = async (id: string, status: BookingStatus) => {
     setUpdatingId(id);
@@ -9352,8 +9340,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'volunteer' && <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
-              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
-              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
+              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
+              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
               {tab === 'bulletins' && <BulletinsTab bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
               {tab === 'photos'   && <PhotosTab siteImages={siteImages} heroSlides={heroSlidesList} onRefresh={fetchAll} />}
