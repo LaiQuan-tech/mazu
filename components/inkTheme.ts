@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 /**
  * 青花紙配色（廟方 2026-10-17 指定，參考泥金寫經本：靛藍紙、泥金字、金欄線）
  *
@@ -408,3 +409,38 @@ export const INK_PAPER_CSS = `
   .ink-paper input::placeholder, .ink-paper textarea::placeholder { color: ${INK.inkFaint} !important; }
   .ink-paper option { background: ${INK.paperDeep}; color: ${INK.ink}; }
 `;
+
+/**
+ * 古紙的紋理（2026-11-29 廟方：「天上聖母經的古代宣紙，可以更古樸一點嗎？」）。
+ * 原本整頁是一塊平的 #EFE4C9，看起來像新的米色卡紙。這裡加三層，**底色不動**
+ * （SCROLL.paper 與 index.html 防閃、theme-color 三處要一致，見 docs/handbook/scripture.md）：
+ *
+ * 1. `AGED_PAPER_TEXTURE`：細紙紋＋短而亂的纖維（太長太順會像木紋）（SVG feTurbulence，一張 360px 的圖重複鋪）。
+ *    鋪在頁面容器的 background-image，**跟著內容捲動**——紋路是紙的一部分，不是貼在螢幕上。
+ * 2. `AGED_PAPER_EDGES`：四邊泛黃＋幾點淡淡的霉斑（foxing），固定在螢幕上、pointer-events:none。
+ *    用 multiply 疊，只會讓底下變深一點、不會蓋掉字；不透明度壓得很低，經文對比度幾乎不變。
+ *
+ * 都是 data URI／CSS 漸層，沒有多載任何檔案；不做動畫，手機上就是兩張靜態圖層。
+ */
+const svg = (s: string) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+export const AGED_PAPER_TEXTURE = [
+  // 細紙紋：高頻雜訊，染成褐色、極低不透明度
+  svg(`<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .30  0 0 0 0 .16  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`),
+  // 纖維：橫向拉長的低頻雜訊，像宣紙裡的草料纖維
+  svg(`<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.035 .06' numOctaves='4' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .17  0 0 0 -3 1.55'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='.09'/></svg>`),
+].join(', ');
+
+export const AGED_PAPER_EDGES: CSSProperties = {
+  position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 45, mixBlendMode: 'multiply',
+  background: [
+    // 霉斑：幾點不規則的淡褐，位置刻意避開正中央的經文
+    'radial-gradient(circle at 8% 18%, rgba(140,98,45,.10) 0, transparent 7%)',
+    'radial-gradient(circle at 93% 72%, rgba(140,98,45,.09) 0, transparent 6%)',
+    'radial-gradient(circle at 86% 9%, rgba(140,98,45,.07) 0, transparent 4%)',
+    'radial-gradient(circle at 12% 88%, rgba(140,98,45,.08) 0, transparent 5%)',
+    // 四邊泛黃：中間留白，越靠邊越深
+    'radial-gradient(ellipse 120% 95% at 50% 45%, transparent 52%, rgba(150,105,48,.22) 85%, rgba(120,82,35,.34) 100%)',
+    // 整張紙再壓一層很淡的舊黃：新紙偏白，放久的紙整體都會沉一點
+    'linear-gradient(rgba(190,150,90,.07), rgba(190,150,90,.07))',
+  ].join(', '),
+};

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { ScriptureVerseRecord } from '../types';
 import { getScriptureVerses } from '../services/supabase';
 // 2026-11-20 起用古代畫紙色票（鍵名同 INK，換回青花紙只要改這一行）
-import { SCROLL as INK, SCROLL_SUTRA as SUTRA } from './inkTheme';
+import { SCROLL as INK, SCROLL_SUTRA as SUTRA, AGED_PAPER_TEXTURE, AGED_PAPER_EDGES } from './inkTheme';
 import { sectionHeading } from '../services/scriptureText';
 
 
@@ -278,7 +278,9 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
     // CSS 規範：overflow-x:hidden 會讓瀏覽器把 overflow-y 自動設為 auto，
     // 使根 div 變成獨立捲動容器，攔截桌機滑鼠滾輪事件，window.scroll 不觸發。
     // 'clip' 同樣截斷水平溢出，但不建立 BFC，不產生捲動容器。
-    <div style={{ background: INK.paper, minHeight: '100vh', fontFamily: '"Noto Serif TC", "思源宋體", Georgia, serif', overflowX: 'clip' }}>
+    <div style={{ backgroundColor: INK.paper, backgroundImage: AGED_PAPER_TEXTURE, minHeight: '100vh', fontFamily: '"Noto Serif TC", "思源宋體", Georgia, serif', overflowX: 'clip' }}>
+      {/* 古紙的四邊泛黃與霉斑（inkTheme 的 AGED_PAPER_EDGES，2026-11-29 廟方：「可以更古樸一點嗎」） */}
+      <div aria-hidden="true" style={AGED_PAPER_EDGES} />
       <style>{`
         /* ── Entrance animations ── */
         .sp-up   { opacity:0; transform:translateY(40px);
@@ -485,8 +487,11 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
         background: atTop ? 'transparent' : INK.navBar,
         backdropFilter: atTop ? 'none' : 'blur(10px)',
-        borderBottom: atTop ? 'none' : `1px solid ${INK.goldLine}`,
-        transition: 'all .4s ease',
+        // **線永遠是 1px，只換顏色**（2026-11-29 廟方：「表頭的細橫線，有時會閃一下，變很粗」）。
+        // 原本是 none ↔ 1px solid 再加 transition:all：none 的線寬算成 medium（3px），
+        // 一切換就先畫出 3px 的粗線再縮回 1px。現在只淡入淡出顏色，粗細不會動。
+        borderBottom: `1px solid ${atTop ? 'transparent' : INK.goldLine}`,
+        transition: 'background-color .4s ease, border-color .4s ease, backdrop-filter .4s ease',
       }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '10px 28px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
           <button onClick={onBack} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK.ink, background: INK.btnFace, border: `1px solid ${INK.btnEdge}`, borderRadius: 999, padding: '6px 8px', cursor: 'pointer', justifySelf: 'start' }} title="返回首頁">

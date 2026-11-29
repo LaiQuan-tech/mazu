@@ -52,3 +52,6 @@
 <!-- 原 L650-650 -->
 - **`ScripturePage.tsx` 的 CSS 寫在 JSX 的樣板字串裡，註解**不能**出現反引號**：會直接把字串截斷，型別檢查噴一長串 `'}' expected`，但錯誤位置指向別處，很難一眼看出是註解害的（2026-09-02 踩過）。
 - **聖母經結尾**（2026-11-29 廟方：「最後應該要有一段文字……加上按鈕導引去其他頁，能幫助 SEO 更好」）：結尾一直都有「台北古亭和聖壇　敬獻」，但捲動顯示只收 [data-intro]／[data-section-idx]，結尾的 sp-up 永遠透明——加 [data-outro]。結尾加延伸閱讀，全文版也加：一律真的 <a href>、文字寫清楚（天上聖母經全文（誦讀版）、新春點燈、祈福活動、預約問事、回和聖壇首頁），檢索器只跟連結不按按鈕。直排四句改 whiteSpace pre＋height 6em，原本固定像素高度在中等寬度把「護佑眾／生」拆開。
+
+- **古紙加紋理與泛黃**（2026-11-29 廟方：「天上聖母經的古代宣紙，可以更古樸一點嗎？」）：`inkTheme.ts` 的 `AGED_PAPER_TEXTURE`（細紙紋＋短纖維，SVG 雜訊 data URI，鋪在頁面容器的 background-image、跟著內容捲）與 `AGED_PAPER_EDGES`（四邊泛黃、幾點霉斑、整張再壓一層淡舊黃，fixed＋multiply、z-index 45 在導覽列底下）。兩頁都套。**底色 #EFE4C9 沒動**，所以防閃 script 與 theme-color 不用改。纖維不要拉得又長又順，會像木紋。
+- **導覽列底線閃粗**（同日廟方：「表頭的細橫線，有時會閃一下，變很粗」）：原本 `borderBottom: atTop ? 'none' : '1px solid …'` 加 `transition: all`，none 的線寬算成 medium（3px），切換時先畫 3px 再縮回 1px。改成線永遠 1px、只換顏色（transparent ↔ goldLine），transition 只列 background-color／border-color／backdrop-filter。**有線條要淡入淡出時不要從 none 切換，也不要用 transition: all**。

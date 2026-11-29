@@ -4,7 +4,7 @@ import { ScriptureVerseRecord } from '../types';
 import { getScriptureVerses, getScriptureFullText } from '../services/supabase';
 import { scriptureLines, fullTextFromVerses, MAX_UNBREAKABLE } from '../services/scriptureText';
 // 2026-11-20 起用古代畫紙色票（鍵名同 INK，換回青花紙只要改這一行）
-import { SCROLL as INK, SCROLL_SUTRA as SUTRA } from './inkTheme';
+import { SCROLL as INK, SCROLL_SUTRA as SUTRA, AGED_PAPER_TEXTURE, AGED_PAPER_EDGES } from './inkTheme';
 import PatternMedallion from './PatternMedallion';
 
 /**
@@ -116,7 +116,9 @@ const ScriptureFullText: React.FC<Props> = ({ onBack, onOpenAnnotated }) => {
   };
 
   return (
-    <div style={{ background: INK.paper, minHeight: '100vh', fontFamily: '"Noto Serif TC", "思源宋體", Georgia, serif', overflowX: 'clip' }}>
+    <div style={{ backgroundColor: INK.paper, backgroundImage: AGED_PAPER_TEXTURE, minHeight: '100vh', fontFamily: '"Noto Serif TC", "思源宋體", Georgia, serif', overflowX: 'clip' }}>
+      {/* 古紙的四邊泛黃與霉斑（inkTheme 的 AGED_PAPER_EDGES，2026-11-29 廟方：「可以更古樸一點嗎」） */}
+      <div aria-hidden="true" style={AGED_PAPER_EDGES} />
       {/* 進度條：手機頂端一條橫的、桌機右側一條直的，與 ScripturePage 同一個樣子與斷點。
           **桌機那條不標「第幾節」**：全文版刻意不分段（見檔頭），標了等於把段號加回來。
           手機用 scaleX 不用 width，理由同 ScripturePage 那條（每次捲動都在變，只跑合成層）。 */}
