@@ -226,7 +226,7 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
           {/* 2026-11-29 廟方：原本說明一段、「不收費」框一段，縮成一段、保留原意。
               「不收取任何費用」仍用紅色粗體——那是信眾看到「點燈」兩個字之後第一個想問的 */}
           <p className="text-gray-600 leading-loose max-w-xl mx-auto">
-            世間急難之時，一念祈願，亦可化作守護的力量。本壇秉持濟世初心，在神明慈悲護佑之下特設《緊急祈願燈》，為有急難之人代為稟告、祈福點燈，願一盞燈火帶來光明與轉機，<strong className="text-temple-red">不收取任何費用</strong>。
+            急難之時，本壇代您向神明稟告、祈福點燈，願一盞燈火帶來光明與轉機，<strong className="text-temple-red">不收取任何費用</strong>。
           </p>
         </div>
 

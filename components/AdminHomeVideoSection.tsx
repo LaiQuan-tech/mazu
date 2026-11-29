@@ -94,7 +94,7 @@ const AdminHomeVideoSection: React.FC = () => {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-6">
       <div className="px-6 py-4 border-b border-gray-100">
         <h4 className="font-semibold text-gray-800">首頁影片</h4>
-        <p className="text-xs text-gray-400 mt-0.5">首頁「影像紀錄」區塊的 YouTube 影片。貼上影片連結，標題與拍攝者會自動帶入。</p>
+        <p className="text-xs text-gray-400 mt-0.5">首頁「遷址預告」區塊的 YouTube 影片。貼上影片連結，標題與拍攝者會自動帶入。</p>
       </div>
       {!saved ? (
         <div className="p-6 text-sm text-gray-400 flex items-center gap-2">

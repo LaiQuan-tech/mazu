@@ -3956,7 +3956,8 @@ const App: React.FC = () => {
           <div className="sr sr-up text-center mb-8">
             <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
               <span className="w-8 h-1 bg-temple-gold" />
-              影像紀錄
+              {/* 2026-11-29 廟方：「影像紀錄」改「遷址預告」（這一支現在放的是遷址的影片） */}
+              遷址預告
               <span className="w-8 h-1 bg-temple-gold" />
             </h2>
             {/* 還沒載入時留一個不換行空白撐住高度，大標出現時版面不跳 */}
@@ -4841,8 +4842,8 @@ const App: React.FC = () => {
                 {/* 2026-11-29 廟方：說明原本兩段，縮成一段、保留原意。
                     「單場次點燈去祈福活動」那句還在：找天赦日點燈的人仍可能先點進這一頁，兩頁互相指路（另一半在 /blessing 同位置） */}
                 <p className="text-gray-500 max-w-xl mx-auto">
-                  一年一期的點燈，為本人或家人點燃平安燈，祈求諸事順遂、光明護佑；線上登記後，廟方人員將與您確認細節。天赦日、神明聖誕等<button type="button" onClick={() => goToPage('blessing')}
-                    className="text-temple-red font-medium hover:underline">單場次的祈福點燈</button>，請至祈福活動頁。
+                  一年一期，為本人或家人點燈祈求平安順遂，線上登記後廟方將與您確認。<button type="button" onClick={() => goToPage('blessing')}
+                    className="text-temple-red font-medium hover:underline">單場次的祈福點燈</button>請至祈福活動。
                 </p>
               </>
             )}
@@ -5150,8 +5151,8 @@ const App: React.FC = () => {
             </div>
             {/* 2026-11-29 廟方：兩段縮成一段、保留原意。與 /lamps 那段互相指路，理由見該處註解 */}
             <p className="text-gray-500 max-w-xl mx-auto">
-              法會、進香、祭典，以及天赦日、神明聖誕等單場次的祈福點燈，誠摯邀請善男信女共同參與，祈求神明護佑平安吉祥。太歲祈安燈、光明燈這類<button type="button" onClick={() => goToPage('lamps')}
-                className="text-temple-red font-medium hover:underline">一年一期的點燈</button>，請至新春點燈頁。
+              法會、進香、祭典與單場次的祈福點燈，誠邀善信共同參與，祈求神明護佑。<button type="button" onClick={() => goToPage('lamps')}
+                className="text-temple-red font-medium hover:underline">一年一期的點燈</button>請至新春點燈。
             </p>
             </>)}
           </div>
