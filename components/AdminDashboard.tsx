@@ -14,6 +14,7 @@ import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
 import { LineName, LineNameOf, reloadLineNames } from './AdminLineName';
+import { birthLunarFirst } from '../services/birthFormat';
 import { ThanksCell, NeedThanksNoHint, FollowOwner, thanksKinOf, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
 import { ReceiptRecord, getReceipts, receiptsBySource } from '../services/receipts';
 import AdminFeastsTab from './AdminFeastsTab';
@@ -607,15 +608,6 @@ const fahuiStatusBadge = (status: string) => {
       {cfg.icon} {cfg.label}
     </span>
   );
-};
-
-/** 生日字串拆成國曆／農曆兩欄。新格式「民國72年6月20日（農曆正月廿六）」→ {國曆, 農曆}；
- *  舊格式（只有農曆）→ 國曆留空、農曆放全部。 */
-const splitBirthday = (s?: string): { solar: string; lunar: string } => {
-  if (!s) return { solar: '', lunar: '' };
-  const m = s.match(/^(.*?)（(.+)）$/);
-  if (m) return { solar: m[1], lunar: m[2] };
-  return { solar: '', lunar: s };
 };
 
 /** 報名日期（本地時區）落在 [from, to] 內；from/to 為 yyyy-mm-dd，可留空 */
@@ -1570,7 +1562,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
       r.genders.join('／'),
       r.phones.join('、'),
       r.addresses.join('；'),
-      r.birthDates.join('；'),
+      r.birthDates.map(birthLunarFirst).join('；'),
       r.zodiacs.join('／'),
       r.lineIds.join('、'),
       r.emails.join('、'),
@@ -2271,12 +2263,11 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
     filtered.forEach(r => {
       FAHUI_SERVICE_META.forEach(meta => {
         (r.entries[meta.key] || []).forEach((entry, idx) => {
-          const bd = splitBirthday(entry.birthdate);
           rows.push([
             r.name, r.phone, r.lineId || '',
             meta.title, `第${idx + 1}${meta.unitsField ? '筆' : meta.unit}`,
             entry.donor || entry.penitent || '', entry.object || [entry.petType, entry.petName].filter(Boolean).join('／') || '',
-            entry.units || '', entry.position || '', entry.address || '', bd.solar, bd.lunar, entry.zodiac || '',
+            entry.units || '', entry.position || '', entry.address || '', birthLunarFirst(entry.birthdate), entry.zodiac || '',
             fahuiEntryAmount(meta, entry), r.status === 'paid' ? '已收款' : '待匯款', fmtDate(r.createdAt),
             r.source || '',
           ]);
@@ -2284,7 +2275,7 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
       });
     });
     exportExcel('法會報名明細.xlsx', rows,
-      ['報名人', '電話', 'LINE', '項目', '序', '陽上姓名/捐贈人', '超薦對象/寵物（類別與名）', '單位數', '牌位地址', '地址', '出生日期(國曆)', '出生日期(農曆)', '生肖', '金額', '狀態', '報名時間', '報名來源']);
+      ['報名人', '電話', 'LINE', '項目', '序', '陽上姓名/捐贈人', '超薦對象/寵物（類別與名）', '單位數', '牌位地址', '地址', '出生日期', '生肖', '金額', '狀態', '報名時間', '報名來源']);
   };
 
   /** 匯出：依範本產生的多分頁活頁簿（每個項目一頁 ＋ 平安餐 ＋ 收入計算表） */
@@ -2301,8 +2292,8 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
       { key: 'ancestor', fill: (row, e) => { row[8] = e.donor || ''; row[9] = e.object || ''; row[10] = e.position || ''; } },
       { key: 'person',   fill: (row, e) => { row[11] = e.donor || ''; row[12] = e.object || ''; row[13] = e.position || ''; } },
       { key: 'dizhu',    fill: (row, e) => { row[14] = e.donor || ''; row[15] = e.address || ''; } },
-      { key: 'debt',     fill: (row, e) => { const b = splitBirthday(e.birthdate); row[16] = e.donor || ''; row[17] = b.solar; row[18] = b.lunar; row[19] = e.zodiac || ''; row[20] = e.address || ''; } },
-      { key: 'baby',     fill: (row, e) => { const b = splitBirthday(e.birthdate); row[21] = e.donor || ''; row[22] = b.solar; row[23] = b.lunar; row[24] = e.zodiac || ''; row[25] = e.address || ''; } },
+      { key: 'debt',     fill: (row, e) => { row[16] = e.donor || ''; row[17] = birthLunarFirst(e.birthdate); row[19] = e.zodiac || ''; row[20] = e.address || ''; } },
+      { key: 'baby',     fill: (row, e) => { row[21] = e.donor || ''; row[22] = birthLunarFirst(e.birthdate); row[24] = e.zodiac || ''; row[25] = e.address || ''; } },
       { key: 'animal',   fill: (row, e) => { row[26] = e.donor || e.penitent || ''; row[27] = e.petType || ''; row[28] = e.petName || ''; row[29] = e.position || ''; } },
       { key: 'donation', fill: (row, e) => { row[30] = e.donor || ''; row[31] = e.units || ''; row[32] = e.address || ''; } },
     ];
@@ -2319,9 +2310,8 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
       if (regRows.length === 0) regRows.push(Array(35).fill(''));   // 只贊助平安餐、無項目時仍出一列
 
       // 聯絡人資料每一列都填（方便搜尋、排序）；報名層級欄位（供品處理/平安餐/留言）只放第一列避免加總重複
-      const cbd = splitBirthday(r.contactBirthDate);
       regRows.forEach(row => {
-        row[0] = r.name; row[1] = r.phone; row[2] = r.address; row[3] = cbd.solar; row[4] = cbd.lunar;
+        row[0] = r.name; row[1] = r.phone; row[2] = r.address; row[3] = birthLunarFirst(r.contactBirthDate);
       });
       const first = regRows[0];
       first[7] = r.zanpuOffering || '';
@@ -2330,15 +2320,19 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
 
       regRows.forEach(row => rows.push(row));
     });
+    // 生日原本國曆、農曆各一欄（第 4、18、23 欄），2026-11-29 併成一欄「農曆（西元）」：
+    // 填的時候只填前一欄，這裡把後一欄整欄拿掉（由後往前刪，前面的欄位位置才不會跑掉）
+    const DROP = [23, 18, 4];
+    rows.forEach(row => DROP.forEach(i => row.splice(i, 1)));
 
     exportExcel('法會報名完整表.xlsx', rows, [
-      '聯絡人資料-姓名', '聯絡人資料-電話', '聯絡人資料-住家地址', '聯絡人資料-生日(國曆)', '聯絡人資料-生日(農曆)',
+      '聯絡人資料-姓名', '聯絡人資料-電話', '聯絡人資料-住家地址', '聯絡人資料-生日',
       '中元贊普-陽上姓名', '中元贊普-地址', '中元贊普-供品處理方式',
       '超渡歷代祖先-陽上姓名', '超渡歷代祖先-超薦對象', '超渡歷代祖先-牌位地址',
       '超渡先人-陽上姓名', '超渡先人-超薦對象', '超渡先人-牌位地址',
       '超薦地基主-陽上姓名', '超薦地基主-地址',
-      '解冤親債主-陽上姓名', '解冤親債主-生日(國曆)', '解冤親債主-生日(農曆)', '解冤親債主-生肖', '解冤親債主-陽上地址',
-      '超渡嬰靈-陽上姓名', '超渡嬰靈-生日(國曆)', '超渡嬰靈-生日(農曆)', '超渡嬰靈-生肖', '超渡嬰靈-地址',
+      '解冤親債主-陽上姓名', '解冤親債主-生日', '解冤親債主-生肖', '解冤親債主-陽上地址',
+      '超渡嬰靈-陽上姓名', '超渡嬰靈-生日', '超渡嬰靈-生肖', '超渡嬰靈-地址',
       '超渡動物靈-陽上姓名', '超渡動物靈-寵物類別', '超渡動物靈-寵物名', '超渡動物靈-寵物的牌位地址',
       '物資捐贈做功德-捐贈人', '物資捐贈做功德-捐贈單位數量', '物資捐贈做功德-地址',
       '平安餐與茶飲贊助', '其他需求與留言',
@@ -2348,15 +2342,14 @@ const FahuiTab = ({ registrations, onRefresh, title }: { registrations: FahuiReg
   /** 匯出：每筆報名一列（含合計金額），方便對帳 */
   const handleExportSummary = () => {
     exportExcel('法會報名總表.xlsx', filtered.map(r => {
-      const cbd = splitBirthday(r.contactBirthDate);
       return [
         r.name, r.phone, r.lineId || '', r.email || '', r.address,
-        cbd.solar, cbd.lunar, r.contactZodiac || '',
+        birthLunarFirst(r.contactBirthDate), r.contactZodiac || '',
         countEntries(r), r.mealSponsor || 0, r.totalAmount,
         r.accountLast5 || '', r.zanpuOffering || '', r.notes || '',
         r.status === 'paid' ? '已收款' : '待匯款', fmtDate(r.createdAt), r.source || '',
       ];
-    }), ['報名人', '電話', 'LINE', '電子郵件', '地址', '聯絡人生日(國曆)', '聯絡人生日(農曆)', '聯絡人生肖', '項目數', '平安餐贊助', '應匯金額', '帳號後五碼', '贊普供品', '留言', '狀態', '報名時間', '報名來源']);
+    }), ['報名人', '電話', 'LINE', '電子郵件', '地址', '聯絡人生日', '聯絡人生肖', '項目數', '平安餐贊助', '應匯金額', '帳號後五碼', '贊普供品', '留言', '狀態', '報名時間', '報名來源']);
   };
 
   useEffect(() => { setFPage(0); }, [search, filterStatus, dateFrom, dateTo]);
@@ -2566,13 +2559,12 @@ const VolunteerTab = ({ registrations, onRefresh }: { registrations: VolunteerRe
 
   const handleExport = () => {
     exportExcel('志工報名名單.xlsx', filtered.map(r => {
-      const bd = splitBirthday(r.birthDate);
       return [
-        r.name, r.phone, r.address, r.diet || '', bd.solar, bd.lunar, r.zodiac || '', r.lineId || '',
+        r.name, r.phone, r.address, r.diet || '', birthLunarFirst(r.birthDate), r.zodiac || '', r.lineId || '',
         fmtAvailability(r.availability), r.availabilityNote || '',
         r.status === 'contacted' ? '已聯絡' : '待聯絡', fmtDate(r.createdAt), r.source || '',
       ];
-    }), ['姓名', '電話', '通訊地址', '用餐習慣', '生日(國曆)', '生日(農曆)', '生肖', 'LINE', '可出勤時段', '其他時段說明', '狀態', '報名時間', '報名來源']);
+    }), ['姓名', '電話', '通訊地址', '用餐習慣', '生日', '生肖', 'LINE', '可出勤時段', '其他時段說明', '狀態', '報名時間', '報名來源']);
   };
 
   /**
@@ -3487,10 +3479,10 @@ const BookingsTab = ({ bookings, onStatusChange, updatingId, memberProfiles }: {
 
   const handleExport = () => {
     exportExcel(`預約資料_${sessionTitle(filterSession).slice(0, 20)}.xlsx`, filtered.map(b => [
-      b.name, b.phone, b.gender || '', b.birthDate, b.zodiac || '', b.address || '', b.bookingDate,
+      b.name, b.phone, b.gender || '', birthLunarFirst(b.birthDate), b.zodiac || '', b.address || '', b.bookingDate,
       b.bookingTime === 'evening' ? '晚上' : b.bookingTime,
       b.type, b.status || '', b.notes || '', fmtDate(b.createdAt), b.source || ''
-    ]), ['姓名', '電話', '性別', '農曆生日', '生肖', '現居地址', '預約日期', '時段', '問事項目', '狀態', '備註', '建立時間', '報名來源']);
+    ]), ['姓名', '電話', '性別', '生日', '生肖', '現居地址', '預約日期', '時段', '問事項目', '狀態', '備註', '建立時間', '報名來源']);
   };
 
   const types = [...new Set(bookings.map(b => b.type))];
@@ -3960,10 +3952,10 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
     // 生日與遷址方案 2026-10-23 加入：遷址護持的方案含誦經祈福與功德簿，
     // 廟方要拿這份去寫疏文與功德簿，少了生辰就得回頭一個一個問。
     exportExcel(`捐款資料_${filterType}.xlsx`, filtered.map(d => [
-      d.name, d.phone, d.gender || '', d.birthDate || '', d.address || '', Number(d.amount), d.type,
+      d.name, d.phone, d.gender || '', birthLunarFirst(d.birthDate), d.address || '', Number(d.amount), d.type,
       d.repairProjectName || '', d.relocationPlan || '', d.relocationTier || '',
       d.notes || '', fmtDate(d.createdAt), d.source || ''
-    ]), ['姓名', '電話', '性別', '出生年月日', '現居地址', '金額', '捐款類型',
+    ]), ['姓名', '電話', '性別', '生日', '現居地址', '金額', '捐款類型',
       '修復神尊', '遷址方案', '遷址級距', '備註', '建立時間', '報名來源']);
   };
 
@@ -6420,10 +6412,10 @@ const LampsTab = ({
     exportExcel(`點燈登記_${selectedConfig?.name ?? ''}.xlsx`, filteredRegs.map(r => {
       const t = readChoiceTag(r.notes);
       return [
-        getServiceName(r.serviceId), t ? t.value : '', r.name, r.phone, r.gender || '', r.birthDate, r.zodiac || '', r.address || '',
+        getServiceName(r.serviceId), t ? t.value : '', r.name, r.phone, r.gender || '', birthLunarFirst(r.birthDate), r.zodiac || '', r.address || '',
         r.status, t ? t.rest.trim() : (r.notes || ''), fmtDate(r.createdAt), r.source || '',
       ];
-    }), ['服務項目', '指定項目', '姓名', '電話', '性別', '農曆生日', '生肖', '現居地址', '狀態', '備註', '建立時間', '報名來源']);
+    }), ['服務項目', '指定項目', '姓名', '電話', '性別', '生日', '生肖', '現居地址', '狀態', '備註', '建立時間', '報名來源']);
   };
 
   return (
@@ -7110,7 +7102,7 @@ const BlessingsTab = ({ events, registrations, onRefresh, memberProfiles, fahuiR
         r.name, r.phone, r.packageName || '', r.packageFee ?? '',
         (r.selectedAddons || []).map(a => `${a.name}(NT$${a.fee})`).join(' / '),
         (r.selectedAddons || []).reduce((s, a) => s + a.fee, 0) || '',
-        r.gender || '', r.birthDate || '', r.zodiac || '', r.address || '', r.notes || '', r.status, fmtDate(r.createdAt), r.source || ''
+        r.gender || '', birthLunarFirst(r.birthDate), r.zodiac || '', r.address || '', r.notes || '', r.status, fmtDate(r.createdAt), r.source || ''
       ]),
       ['姓名', '電話', '方案', '費用', '加購項目', '加購小計', '性別', '生日', '生肖', '地址', '備註', '狀態', '報名時間', '報名來源']
     );

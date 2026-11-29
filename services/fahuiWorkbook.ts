@@ -1,4 +1,5 @@
 // 法會報名表單（依範本分頁產生）——與 UI 無關的純資料轉換，獨立成模組以便測試
+import { birthLunarFirst } from './birthFormat';
 import type { FahuiRegistrationRecord } from '../types';
 import { FAHUI_SERVICE_META, fahuiEntryAmount } from './fahuiServices';
 
@@ -9,7 +10,8 @@ export type SheetCell = string | number | Date;
 export function fahuiBirth(r: FahuiRegistrationRecord, e: Record<string, string>): { bd: string; zod: string } {
   const isContact = (e.donor || '').trim() === (r.name || '').trim();
   return {
-    bd: e.birthdate || (isContact ? r.contactBirthDate || '' : ''),
+    // 農曆在前、西元在括號（2026-11-29 廟方：後台所有 Excel 的生日）
+    bd: birthLunarFirst(e.birthdate || (isContact ? r.contactBirthDate || '' : '')),
     zod: e.zodiac || (isContact ? r.contactZodiac || '' : ''),
   };
 }
