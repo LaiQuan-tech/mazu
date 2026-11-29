@@ -67,7 +67,15 @@ const ScriptureFullText: React.FC<Props> = ({ onBack, onOpenAnnotated }) => {
   useEffect(() => {
     const prev = document.body.style.backgroundColor;
     document.body.style.backgroundColor = INK.paper;
-    return () => { document.body.style.backgroundColor = prev; };
+    // 哀悼灰階期間這一頁不套用（2026-11-29 廟方：「天上聖母經頁怪怪的，不用灰色濾鏡，維持古紙水墨風格即可」）。
+    // 直接把 html.mourning 拿掉、離開時放回去：只對頁內元素開例外的話，固定導覽列與古紙底色還是會被那套規則影響
+    const root = document.documentElement;
+    const mourning = root.classList.contains('mourning');
+    if (mourning) root.classList.remove('mourning');
+    return () => {
+      document.body.style.backgroundColor = prev;
+      if (mourning) root.classList.add('mourning');
+    };
   }, []);
 
   useEffect(() => {
