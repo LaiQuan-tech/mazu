@@ -586,7 +586,7 @@ select:not([multiple]):not([size]) {
 }
 
 /* ── 哀悼（2026-11-29 壇主過世）──────────────────────────────────────────
-   全站灰階，只有 .mourning-keep（首頁三尊神像、祀奉神尊照片）保留原色。開關在 index.html。
+   全站灰階，只有 .mourning-keep（首頁三尊神像、祀奉神尊照片、和聖壇 logo）保留原色。開關在 index.html。
    不能直接對 html 或 body 下 filter：濾鏡會一路套到所有子孫，神像就沒辦法例外。
    做法是「從上往下找，第一個裡面沒有神像的元素」整塊灰階；神像的祖先自己不濾，交給它的其他子元素。
    **含 fixed 子孫的元素也不能濾**：filter 會讓 fixed／absolute 子孫改以它為定位基準，
@@ -610,3 +610,6 @@ html.mourning body :is(
 /* 上面沒濾到的祖先（神像外框等）自己的底色與框線：改成同亮度的灰 */
 html.mourning body { background-color: #f1f1f1 !important; }
 html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddddd !important; }
+/* 和聖壇 logo 保留原色（2026-11-29 廟方：「和聖壇的 logo 要彩色的」）：頁尾因此成了 logo 的祖先、不會被灰階，
+   深褐底色換成同亮度的深灰（#2E2A22 → #2a2a2a） */
+html.mourning .mourning-dark-bg { background-color: #2a2a2a !important; }

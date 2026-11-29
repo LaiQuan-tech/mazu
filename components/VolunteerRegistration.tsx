@@ -266,9 +266,9 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8] pb-28">
-      {/* Sticky Header */}
-      <div className="sticky top-0 z-20 bg-[#F0E9CE]/98 backdrop-blur-md border-b border-[#C49820]/30">
+    <div className="mourning-bg min-h-screen bg-[#F5F0E8] pb-28">
+      {/* Sticky Header（mourning-bg：logo 保留原色時，這兩層是 logo 的祖先、不會被灰階，底色自己換灰） */}
+      <div className="mourning-bg sticky top-0 z-20 bg-[#F0E9CE]/98 backdrop-blur-md border-b border-[#C49820]/30">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           {onBack && (
             <button
@@ -278,7 +278,7 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
-          <img src="/logo.png" alt="和聖壇" className="w-9 h-9 object-contain shrink-0" />
+          <img src="/logo.png" alt="和聖壇" className="mourning-keep w-9 h-9 object-contain shrink-0" />
           <div className="min-w-0">
             <h1 className="font-bold text-[#2E2A22] text-base leading-tight font-serif">和聖壇志工報名</h1>
             <p className="text-xs text-[#C49820] truncate">太上慈悲普渡禮懺法會</p>

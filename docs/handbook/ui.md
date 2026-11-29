@@ -317,3 +317,4 @@
   藍金版用 `tone="flat"`（SilkSheen 新增的模式）：流體畫沒有金屬或緞面光澤，會動的光帶只會像鏡頭髒了。flat 連 pointermove／陀螺儀監聽與 rAF 迴圈都不掛，不是把效果調到看不見。
 
 - **哀悼灰階（2026-11-29 壇主過世）**：開關是 `index.html` 的 `MOURNING`（改 false 就結束；`MOURNING_UNTIL` 到台北時間 2027-01-17 00:00 自動恢復），規則在 `index.css` 的 `html.mourning`。全站灰階，只有加了 `mourning-keep` 的首頁三尊神像（`hero-deity`）、`DeityCard` 神尊照片、新春點燈頁 `LampCard` 的燈種圖、祈福活動頁**還在收報名**的活動海報（已截止的維持灰色）、報名視窗與揪團頁的海報、海報放大圖保留原色（2026-11-29 加：灰色的燈像熄燈，又正在收報名；首頁最新活動仍是灰的）；神像外框用 `mourning-bg` 改成灰。**不可以直接對 html／body 下 filter**（子孫無法例外），也不可以濾「含 fixed 子孫」或「自己沒定位、直接子元素是 absolute」的元素（子孫會改以它定位；首頁書法字就因此不見過）。17bath.org 與後台不套用。新增要保留原色的神像圖，加 `mourning-keep`。
+- **哀悼期間和聖壇 logo 保留原色**（2026-11-29 廟方：「和聖壇的 logo 要彩色的」）：頁尾、法會報名、志工報名三處 logo 加 `mourning-keep`。logo 的祖先因此不被灰階，底色要自己換：頁尾 `mourning-dark-bg`（深褐→#2a2a2a），法會／志工頁的整頁底與頁首 `mourning-bg`。導覽列左上的「和聖壇」是文字不是圖。

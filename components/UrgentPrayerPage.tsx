@@ -24,7 +24,7 @@
  * 急事不該先叫人去註冊。登記完以同一支電話註冊，紀錄會自己接起來（my_phone()）。
  */
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Hospital, GraduationCap, Flame, Check, AlertCircle, Phone } from 'lucide-react';
+import { Hospital, GraduationCap, Flame, Check, AlertCircle, Phone } from 'lucide-react';
 import BirthDatePicker from './BirthDatePicker';
 import PatternMedallion from './PatternMedallion';
 import { submitUrgentPrayer, urgentPrayersReady } from '../services/supabase';
@@ -223,20 +223,10 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
             <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
             <span className="w-12 h-px bg-temple-gold/70" />
           </div>
+          {/* 2026-11-29 廟方：原本說明一段、「不收費」框一段，縮成一段、保留原意。
+              「不收取任何費用」仍用紅色粗體——那是信眾看到「點燈」兩個字之後第一個想問的 */}
           <p className="text-gray-600 leading-loose max-w-xl mx-auto">
-            世間若有急難之時，一念祈願，亦可化作守護的力量。<br />
-            本壇秉持濟世初心，在神明慈悲護佑之下，特設《緊急祈願燈》，
-            為有急難之人代為稟告、祈福點燈。
-          </p>
-        </div>
-
-        {/* 「不收費」給它自己一塊，不要混在說明段落裡——這是信眾看到「點燈」
-            兩個字之後第一個想問的，答案要擋在問題前面 */}
-        <div className="flex items-start gap-3 rounded-2xl bg-temple-gold/10 border border-temple-gold/40 px-5 py-4 mb-10">
-          <HeartHandshake className="w-5 h-5 text-temple-red shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-[#5C4310] leading-relaxed">
-            <strong>本服務不收取任何費用。</strong>
-            只願以一念誠心，上達神明；願一盞燈火，為祈願者帶來光明與轉機。
+            世間急難之時，一念祈願，亦可化作守護的力量。本壇秉持濟世初心，在神明慈悲護佑之下特設《緊急祈願燈》，為有急難之人代為稟告、祈福點燈，願一盞燈火帶來光明與轉機，<strong className="text-temple-red">不收取任何費用</strong>。
           </p>
         </div>
 

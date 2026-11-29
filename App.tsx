@@ -4838,16 +4838,11 @@ const App: React.FC = () => {
                   <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
                   <span className="w-12 h-px bg-temple-gold/70" />
                 </div>
+                {/* 2026-11-29 廟方：說明原本兩段，縮成一段、保留原意。
+                    「單場次點燈去祈福活動」那句還在：找天赦日點燈的人仍可能先點進這一頁，兩頁互相指路（另一半在 /blessing 同位置） */}
                 <p className="text-gray-500 max-w-xl mx-auto">
-                  為本人或家人點燃平安燈，祈求諸事順遂、光明護佑。歡迎線上登記，廟方人員將與您確認細節。
-                </p>
-                {/* 改名解決了選單上的混淆，但「我要找天赦日點燈」的人仍可能先點進這一頁，
-                    所以兩頁互相指路（另一半在 /blessing 的同位置）。 */}
-                <p className="text-gray-400 text-sm max-w-xl mx-auto mt-3">
-                  本頁為一年一期的點燈。天赦日、神明聖誕等
-                  <button type="button" onClick={() => goToPage('blessing')}
-                    className="text-temple-red font-medium hover:underline">單場次的祈福點燈</button>
-                  請至祈福活動頁。
+                  一年一期的點燈，為本人或家人點燃平安燈，祈求諸事順遂、光明護佑；線上登記後，廟方人員將與您確認細節。天赦日、神明聖誕等<button type="button" onClick={() => goToPage('blessing')}
+                    className="text-temple-red font-medium hover:underline">單場次的祈福點燈</button>，請至祈福活動頁。
                 </p>
               </>
             )}
@@ -5153,15 +5148,10 @@ const App: React.FC = () => {
               <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
               <span className="w-12 h-px bg-temple-gold/70" />
             </div>
+            {/* 2026-11-29 廟方：兩段縮成一段、保留原意。與 /lamps 那段互相指路，理由見該處註解 */}
             <p className="text-gray-500 max-w-xl mx-auto">
-              法會、進香、祭典等各式祈福活動，誠摯邀請善男信女共同參與，祈求神明護佑平安吉祥。
-            </p>
-            {/* 與 /lamps 那段互相指路，理由見該處註解 */}
-            <p className="text-gray-400 text-sm max-w-xl mx-auto mt-3">
-              天赦日、神明聖誕等單場次的祈福點燈也在本頁。太歲祈安燈、光明燈這類
-              <button type="button" onClick={() => goToPage('lamps')}
-                className="text-temple-red font-medium hover:underline">一年一期的點燈</button>
-              請至新春點燈頁。
+              法會、進香、祭典，以及天赦日、神明聖誕等單場次的祈福點燈，誠摯邀請善男信女共同參與，祈求神明護佑平安吉祥。太歲祈安燈、光明燈這類<button type="button" onClick={() => goToPage('lamps')}
+                className="text-temple-red font-medium hover:underline">一年一期的點燈</button>，請至新春點燈頁。
             </p>
             </>)}
           </div>
@@ -6549,12 +6539,13 @@ const App: React.FC = () => {
       )}
 
       {/* Footer（各分頁共用） */}
-      <footer id="contact" className="bg-temple-dark text-white border-t border-white/10 pt-16 pb-8">
+      {/* mourning-dark-bg：logo 要保留原色（2026-11-29 廟方），頁尾就成了 logo 的祖先、不會被灰階，底色要自己換成灰 */}
+      <footer id="contact" className="mourning-dark-bg bg-temple-dark text-white border-t border-white/10 pt-16 pb-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-3 gap-12 mb-12">
             <div>
               <div className="flex items-center space-x-3 mb-6">
-                <img src="/logo.png" alt="台北古亭和聖壇 Logo" className="w-10 h-10 object-contain" referrerPolicy="no-referrer" />
+                <img src="/logo.png" alt="台北古亭和聖壇 Logo" className="mourning-keep w-10 h-10 object-contain" referrerPolicy="no-referrer" />
                 <span className="text-xl font-bold font-serif tracking-widest">台北古亭和聖壇</span>
               </div>
               <p className="text-gray-400 leading-relaxed mb-6">
