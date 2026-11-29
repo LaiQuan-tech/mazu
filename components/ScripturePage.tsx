@@ -24,6 +24,13 @@ const NOTE_PEEK = '4.4em';
 /** 短到兩行就放得下的註解不給展開鈕，按了也不會多出任何字 */
 const NOTE_PEEK_CHARS = 60;
 
+/** 結尾的延伸閱讀連結：跟全文版那幾顆同一個樣子 */
+const outroLink: React.CSSProperties = {
+  color: INK.ink, background: INK.btnFace, border: `1px solid ${INK.btnEdge}`, borderRadius: 999,
+  padding: '10px 20px', fontSize: 15, letterSpacing: '.12em', textDecoration: 'none',
+  display: 'inline-flex', alignItems: 'center',
+};
+
 const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => {
   const [atTop, setAtTop] = useState(true);
   const [verses, setVerses] = useState<ScriptureVerseRecord[]>([]);
@@ -213,7 +220,8 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
     // rAF：確保 React DOM commit 完成後再查 DOM（layout 穩定）
     initRaf = requestAnimationFrame(() => {
       pending = Array.from(
-        document.querySelectorAll('[data-intro], [data-section-idx]')
+        // data-outro：結尾那一塊也要算進來，否則它的 sp-up 永遠拿不到 sp-in、整塊透明（2026-11-29 廟方：「最後應該要有一段文字」——其實有，只是看不見）
+        document.querySelectorAll('[data-intro], [data-section-idx], [data-outro]')
       );
       tick();
     });
@@ -683,18 +691,28 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
 
       {/* ── 結尾 ── */}
       <hr className="brush-line" />
-      <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '72px 32px', background: `linear-gradient(to bottom, ${INK.paper}, ${INK.paperDeep})` }}>
+      <div data-outro style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '72px 32px', background: `linear-gradient(to bottom, ${INK.paper}, ${INK.paperDeep})` }}>
         <div style={{ textAlign: 'center' }}>
-          <div className="vert sp-up" style={{ color: SUTRA.gold, fontSize: 'clamp(16px,2.5vw,28px)', fontWeight: 300, letterSpacing: '.35em', lineHeight: 1.9, height: 'clamp(180px,26vw,320px)', margin: '0 auto' }}>
+          {/* 一句一欄：whiteSpace pre 讓 \n 真的換欄；高度用 em 跟著字級（四個字 × 含字距 1.35em ＋ 餘裕）。
+              原本寫死 clamp(180px,26vw,320px)，桌機中等寬度時放不下四個字，「護佑眾／生」被拆開（2026-11-29） */}
+          <div className="vert sp-up" style={{ color: SUTRA.gold, fontSize: 'clamp(16px,2.5vw,28px)', fontWeight: 300, letterSpacing: '.35em', lineHeight: 1.9, height: '6em', whiteSpace: 'pre', margin: '0 auto' }}>
             {'天上聖母\n護佑眾生\n萬古流芳\n聖恩永沐'}
           </div>
           <hr className="brush-line sp-up sp-d1" style={{ margin: '40px auto' }} />
-          <p className="sp-up sp-d2" style={{ color: INK.inkFaint, fontSize: 13, letterSpacing: '.4em', lineHeight: 2.4 }}>台北古亭和聖壇　敬獻</p>
-          <div className="sp-up sp-d3" style={{ marginTop: 44 }}>
-            <button onClick={onBack} style={{ color: INK.ink, background: INK.btnFace, border: `1px solid ${INK.btnEdge}`, borderRadius: 999, padding: '10px 12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} title="返回首頁">
-              <ChevronLeft size={20} />
-            </button>
-          </div>
+          <p className="sp-up sp-d2" style={{ color: INK.inkFaint, fontSize: 13, letterSpacing: '.4em', lineHeight: 2.4 }}>和聖壇　敬獻</p>
+          {/* 讀完之後往哪裡去（2026-11-29 廟方：「加上按鈕導引去其他頁，如果能幫助 SEO 會更好」）。
+              **一律是真的 <a href>、文字寫清楚是什麼**：檢索器只跟連結、不按按鈕，
+              連結文字就是它理解「那一頁在講什麼」的線索。全文版在同一個 App 裡切換，攔下點擊不重載；
+              其他頁是一般連結（換頁重新載入，這一頁本來就是獨立的分支）。 */}
+          <nav aria-label="延伸閱讀" className="sp-up sp-d3" style={{ marginTop: 40, display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center', maxWidth: 560 }}>
+            <a href="/scripture/full" onClick={e => { e.preventDefault(); onOpenFull(); }} style={outroLink}>天上聖母經全文（誦讀版）</a>
+            <a href="/lamps" style={outroLink}>新春點燈</a>
+            <a href="/blessing" style={outroLink}>祈福活動</a>
+            <a href="/booking" style={outroLink}>預約問事</a>
+            <a href="/" onClick={e => { e.preventDefault(); onBack(); }} style={outroLink}>
+              <ChevronLeft size={16} aria-hidden="true" style={{ marginRight: 2 }} />回和聖壇首頁
+            </a>
+          </nav>
         </div>
       </div>
     </div>

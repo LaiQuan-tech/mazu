@@ -209,8 +209,15 @@ const ScriptureFullText: React.FC<Props> = ({ onBack, onOpenAnnotated }) => {
 
         {!loading && verses.length > 0 && (
           <footer style={{ textAlign: 'center', marginTop: 56 }}>
-            <p style={{ color: INK.inkFaint, fontSize: 13, letterSpacing: '.4em', marginBottom: 24 }}>台北古亭和聖壇　敬獻</p>
-            <button type="button" onClick={onOpenAnnotated} style={linkBtn}>看逐段白話解說</button>
+            <p style={{ color: INK.inkFaint, fontSize: 13, letterSpacing: '.4em', marginBottom: 24 }}>和聖壇　敬獻</p>
+            {/* 延伸閱讀（2026-11-29，同 /scripture 結尾）：真的 <a href>、文字寫清楚，檢索器才跟得到 */}
+            <nav aria-label="延伸閱讀" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
+              <a href="/scripture" onClick={e => { e.preventDefault(); onOpenAnnotated(); }} style={{ ...linkBtn, textDecoration: 'none' }}>天上聖母經逐段白話解說</a>
+              <a href="/lamps" style={{ ...linkBtn, textDecoration: 'none' }}>新春點燈</a>
+              <a href="/blessing" style={{ ...linkBtn, textDecoration: 'none' }}>祈福活動</a>
+              <a href="/booking" style={{ ...linkBtn, textDecoration: 'none' }}>預約問事</a>
+              <a href="/" onClick={e => { e.preventDefault(); onBack(); }} style={{ ...linkBtn, textDecoration: 'none' }}>回和聖壇首頁</a>
+            </nav>
           </footer>
         )}
       </main>
