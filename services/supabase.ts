@@ -3414,7 +3414,7 @@ export const getDeletedRegistrations = async (): Promise<DeletedRegistration[]> 
  * **刻意手填、不從 donations 自動算**：月供養（定期定額）不走網站登記，
  * 很多單次捐款也是現場或直接匯款，網站資料只是其中一部分，自動算出來的數字會比實際少。
  * 存在 site_settings 一個 key（JSON），anon 讀得到——本來就是要公開的數字，不含個資。
- * 本月合計兩欄留空＝前台自動用單次＋月供養加總。
+ * 本月合計兩欄（totalCount／totalAmount）已不使用：一律用單次＋月供養自動加總，欄位留著只為相容舊存的 JSON。
  */
 export interface RelocationReport {
   /** 公告的月份，yyyy-mm */

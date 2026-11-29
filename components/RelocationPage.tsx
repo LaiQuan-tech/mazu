@@ -463,12 +463,13 @@ const fmtN = (n: number | null, unit: string) => (n == null ? '—' : `${n.toLoc
 
 /**
  * 遷址募款明細公告（2026-11-29 廟方）：後台「遷址募款」手填的八個數字。
- * 本月合計留空就用單次＋月供養加總。八格全空就整塊不畫（還沒公告的月份不要出現一張全是「—」的卡）。
+ * 本月合計一律用單次＋月供養加總。八格全空就整塊不畫（還沒公告的月份不要出現一張全是「—」的卡）。
  */
 const RelocationReportCard: React.FC<{ r: RelocationReport }> = ({ r }) => {
   const sc = num(r.singleCount), sa = num(r.singleAmount), mc = num(r.monthlyCount), ma = num(r.monthlyAmount);
   const sum = (a: number | null, b: number | null) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
-  const tc = num(r.totalCount) ?? sum(sc, mc), ta = num(r.totalAmount) ?? sum(sa, ma);
+  // 本月合計一律自動加總，不讀存的值（2026-11-29 廟方：這兩格不用設定）
+  const tc = sum(sc, mc), ta = sum(sa, ma);
   const cd = num(r.cumulativeDonors), ca = num(r.cumulativeAmount);
   if ([sc, sa, mc, ma, tc, ta, cd, ca].every(v => v == null)) return null;
   const [y, m] = r.month.split('-').map(Number);

@@ -307,7 +307,7 @@ const HomeSummaryEditor = () => {
 
 /**
  * 遷址募款明細公告（2026-11-29 廟方）：每月手填八個數字，顯示在 /relocation 的方案表上方。
- * 離開欄位就存（同首頁摘要）。本月合計留空＝前台自動用單次＋月供養加總，這裡把算出來的數字當提示顯示。
+ * 離開欄位就存（同首頁摘要）。本月合計兩格一律自動加總（單次＋月供養），不給填。
  */
 const ReportEditor = () => {
   const [v, setV] = useState<RelocationReport>(EMPTY_RELOCATION_REPORT);
@@ -325,7 +325,7 @@ const ReportEditor = () => {
   const save = async () => {
     if (JSON.stringify(v) === JSON.stringify(saved)) return;
     setStatus('儲存中…');
-    try { await saveRelocationReport(v); setSaved(v); setStatus('已儲存，前台已更新'); }
+    try { await saveRelocationReport({ ...v, totalCount: '', totalAmount: '' }); setSaved(v); setStatus('已儲存，前台已更新'); }
     catch { setStatus(''); alert('明細公告儲存失敗，請再試一次'); }
   };
   if (loading) return null;
@@ -334,10 +334,20 @@ const ReportEditor = () => {
     const x = n(a), y = n(b);
     return x == null && y == null ? '' : String((x ?? 0) + (y ?? 0));
   };
-  const field = (k: keyof RelocationReport, label: string, unit: string, hint?: string) => (
+  const sumBox = (label: string, value: string, unit: string) => (
+    <div className="text-xs text-gray-500">{label}<span className="text-gray-400">（自動加總）</span>
+      <span className="mt-1 flex items-center gap-1.5">
+        <span className="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-right text-sm text-gray-800">
+          {value ? Number(value).toLocaleString() : '—'}
+        </span>
+        <span className="text-gray-400 shrink-0 w-6">{unit}</span>
+      </span>
+    </div>
+  );
+  const field = (k: keyof RelocationReport, label: string, unit: string) => (
     <label key={k} className="block text-xs text-gray-500">{label}
       <span className="mt-1 flex items-center gap-1.5">
-        <input value={v[k]} inputMode="numeric" placeholder={hint === undefined ? '' : hint ? `留空自動加總：${hint}` : '留空自動加總'}
+        <input value={v[k]} inputMode="numeric"
           onChange={e => setV({ ...v, [k]: e.target.value })} onBlur={save}
           className={`${inputClass} w-full text-right`} />
         <span className="text-gray-400 shrink-0 w-6">{unit}</span>
@@ -348,8 +358,8 @@ const ReportEditor = () => {
     <div className="mt-10 pt-6 border-t border-gray-200">
       <h3 className="text-lg font-bold text-gray-800 mb-1">遷址募款明細公告</h3>
       <p className="text-sm text-gray-500 mb-4">
-        顯示在「遷址募款」頁、方案表的上面。每月更新一次，<strong>離開欄位就自動儲存</strong>。
-        八格全部留空，前台就不顯示這一塊。數字可以打逗號。
+        顯示在「遷址募款」頁、方案表的上面。每月更新一次，<strong>離開欄位就自動儲存</strong>。本月合計兩格由單次＋月供養自動加總，不用填。
+        六格全部留空，前台就不顯示這一塊。數字可以打逗號。
       </p>
       <div className="max-w-3xl space-y-5">
         <label className="block text-xs text-gray-500 max-w-[12rem]">公告月份
@@ -361,8 +371,9 @@ const ReportEditor = () => {
           {field('singleAmount', '本月單次募款合計', '元')}
           {field('monthlyCount', '本月月供養募款筆數', '筆')}
           {field('monthlyAmount', '本月月供養募款合計', '元')}
-          {field('totalCount', '本月募款總筆數', '筆', autoSum(v.singleCount, v.monthlyCount))}
-          {field('totalAmount', '本月募款合計', '元', autoSum(v.singleAmount, v.monthlyAmount))}
+          {/* 本月合計兩格不給填（2026-11-29 廟方：「應自動加總，不用設定，但前台要顯示」），只顯示算出來的數字 */}
+          {sumBox('本月募款總筆數', autoSum(v.singleCount, v.monthlyCount), '筆')}
+          {sumBox('本月募款合計', autoSum(v.singleAmount, v.monthlyAmount), '元')}
           {field('cumulativeDonors', '累計募款總人數', '人')}
           {field('cumulativeAmount', '累計募款總金額', '元')}
         </div>
