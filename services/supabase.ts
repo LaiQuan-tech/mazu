@@ -1912,6 +1912,10 @@ export const createSharedSession = async (d: SharedSessionData): Promise<SharedS
  * 換裝置也查得到——這正是主揪要登入的理由。
  */
 export const getMySharedSessions = async (): Promise<SharedSessionRecord[]> => {
+  // 沒登入就不打：RPC 限 authenticated，訪客打下去是 401，結果一樣是空清單，
+  // 卻在每位訪客的 console 留一筆紅字（2026-11-30）。getSession 只讀本機儲存，不發請求。
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return [];
   const { data, error } = await supabase.rpc('get_my_shared_sessions');
   if (error || !Array.isArray(data)) return [];
   return (data as any[]).map(mapSharedSession);
