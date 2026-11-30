@@ -62,8 +62,13 @@ const withCurrency = (tier: string): string => {
  * 手機改成一張金額一張卡：六欄的矩陣在 375px 寬會擠成無法閱讀的字串，
  * 橫向捲動又會讓左邊的項目名稱捲出畫面，看了也不知道在對哪一列。
  */
-const PlanTable: React.FC<{ plan: RelocationPlan }> = ({ plan }) => {
+const PlanTable: React.FC<{ plan: RelocationPlan; onPick: (tierIndex: number) => void; picked?: number }> = ({ plan, onPick, picked }) => {
+  /** 手機：同一時間只展開一級的回饋內容（2026-11-30 改版前是一級一張卡，五級就五張，月供養＋單次供養共十張、約 2,000px） */
+  const [view, setView] = useState(0);
   if (plan.tiers.length === 0 || plan.rows.length === 0) return null;
+  // 表單選了哪一級，上面就跟著跳到那一級；之後仍可自己點別的金額看（顯示一律看 view）
+  useEffect(() => { if (picked != null) setView(picked); }, [picked]);
+  const shown = view;
   return (
     // sr/sr-up 由 StoryPage 的共用捲動處理接手；整頁都會動，表格原地不動會突兀
     <section className="mt-12 sr sr-up">
@@ -83,10 +88,19 @@ const PlanTable: React.FC<{ plan: RelocationPlan }> = ({ plan }) => {
         <p className="mb-6 text-gray-600 leading-loose">{renderInline(plan.intro)}</p>
       )}
 
-      {/* 手機：一個金額一張卡 */}
-      <div className="space-y-4 md:hidden">
-        {plan.tiers.map((tier, ti) => (
-          <div key={ti} className="bg-white rounded-lg shadow-md border-l-4 border-temple-gold p-5">
+      {/* 手機：金額是一排按鈕，下面只列這一級的回饋，按「選這一級」直接帶到登記表並選好 */}
+      <div className="md:hidden">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`${plan.title} 金額`}>
+          {plan.tiers.map((tier, ti) => (
+            <button key={ti} type="button" aria-pressed={shown === ti} onClick={() => setView(ti)}
+              className={`px-4 py-2 rounded-full border text-base font-serif font-bold transition-colors ${shown === ti
+                ? 'bg-temple-red border-temple-red text-white' : 'bg-white border-temple-gold/50 text-temple-red'}`}>
+              {withCurrency(tier)}
+            </button>
+          ))}
+        </div>
+        {plan.tiers.map((tier, ti) => ti !== shown ? null : (
+          <div key={ti} className="mt-4 bg-white rounded-lg shadow-md border-l-4 border-temple-gold p-5">
             <div className="flex items-baseline gap-2 mb-3">
               <span className="text-sm text-gray-500">{plan.amountHeader}</span>
               <span className="text-xl font-bold text-temple-red font-serif">{withCurrency(tier)}</span>
@@ -111,6 +125,10 @@ const PlanTable: React.FC<{ plan: RelocationPlan }> = ({ plan }) => {
                 );
               })}
             </ul>
+            <button type="button" onClick={() => onPick(ti)}
+              className="mt-4 w-full py-3 rounded-lg bg-temple-red text-white font-bold hover:bg-[#5C4310]">
+              選這一級，填寫護持登記
+            </button>
           </div>
         ))}
       </div>
@@ -144,6 +162,18 @@ const PlanTable: React.FC<{ plan: RelocationPlan }> = ({ plan }) => {
                 })}
               </tr>
             ))}
+            {/* 最後一列是每一級的「選這一級」：看完表格就能直接報，不必往下找表單再選一次 */}
+            <tr className="border-t border-temple-gold/30">
+              <th scope="row" className="px-5 py-3"><span className="sr-only">選擇</span></th>
+              {plan.tiers.map((t, ti) => (
+                <td key={ti} className="px-3 py-3">
+                  <button type="button" onClick={() => onPick(ti)} aria-label={`選 ${withCurrency(t)}，填寫護持登記`}
+                    className="px-3 py-1.5 rounded-lg bg-temple-red text-white text-sm font-semibold whitespace-nowrap hover:bg-[#5C4310]">
+                    選這一級
+                  </button>
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
@@ -210,14 +240,15 @@ const tierFloor = (tier: string): number | undefined => {
 const RelocationDonationForm: React.FC<{
   plans: RelocationPlan[];
   defaults?: RelocationDonorDefaults;
-}> = ({ plans, defaults }) => {
+  /** 選到哪一級（`方案索引:級距索引`）由頁面持有：上面的方案表按「選這一級」要能帶進來 */
+  pick: string;
+  setPick: (v: string) => void;
+}> = ({ plans, defaults, pick, setPick }) => {
   const [name, setName]         = useState('');
   const [phone, setPhone]       = useState('');
   const [gender, setGender]     = useState('');
   const [birthDate, setBirth]   = useState('');
   const [address, setAddress]   = useState('');
-  /** 選到哪一級：`方案索引:級距索引`，沒選是空字串 */
-  const [pick, setPick]         = useState('');
   const [openAmount, setOpen]   = useState('');
   const [email, setEmail]       = useState('');
   const [notes, setNotes]       = useState('');
@@ -244,6 +275,9 @@ const RelocationDonationForm: React.FC<{
     setBirth(v => { if (v || !defaults.birthDate) return v; gotBirth = true; return defaults.birthDate; });
     if (gotBirth) setBKey(k => k + 1);
   }, [defaults?.name, defaults?.gender, defaults?.address, defaults?.phone, defaults?.birthDate]);
+
+  // 換級距（不論是表單下拉還是上面方案表的「選這一級」）就清掉自填金額，免得 15 萬殘留到「隨喜」
+  useEffect(() => { setOpen(''); }, [pick]);
 
   const visible = plans.filter(p => p.tiers.length > 0);
   const [pi, ti] = pick.split(':').map(Number);
@@ -287,7 +321,8 @@ const RelocationDonationForm: React.FC<{
 
   if (status === 'success' && done) {
     return (
-      <section className="mt-16 sr sr-up">
+      // 成功畫面也帶表單與帳號的 id：頁首兩顆按鈕送出後照樣捲得過來
+      <section id="relocation-form" className="mt-16 sr sr-up scroll-mt-24">
         <div className="rounded-2xl border-2 border-temple-gold bg-temple-gold/10 px-5 py-9 sm:px-10 sm:py-11 text-center">
           <div className="w-16 h-16 rounded-full bg-temple-gold/25 flex items-center justify-center mx-auto mb-5">
             <CheckCircle2 className="w-9 h-9 text-temple-red" aria-hidden="true" />
@@ -299,7 +334,9 @@ const RelocationDonationForm: React.FC<{
               錢還沒匯——所以金額一定要講；但帳號就在下一塊（RemittanceNotice），
               兩塊緊鄰著各印一次帳號與「請填後五碼」，同一件事講了兩遍。
               要講的是「錢還沒付、往下看」，不是把帳號複製一份。 */}
-          <p className="text-gray-700">請依<span className="font-semibold text-temple-red">下方的遷址募資專屬帳號</span>完成匯款，金額如上。</p>
+          <p className="text-gray-700 mb-5">請匯款至<span className="font-semibold text-temple-red">遷址募資專屬帳號</span>，金額如上。</p>
+          {/* 帳號就放在成功畫面上（2026-11-30 起頁尾不再另放一份），照著抄不必往下找 */}
+          <div id="relocation-bank" className="max-w-sm mx-auto text-left scroll-mt-24"><BankInfoBox account={BANK_RELOCATION} /></div>
         </div>
         {/* 加 LINE 好友（廟方 2026-11-27）：之後的確認與感謝狀用 LINE 通知 */}
         <LineLinkCard table="donations" ids={[done.id]} className="mt-6" />
@@ -308,7 +345,7 @@ const RelocationDonationForm: React.FC<{
   }
 
   return (
-    <section className="mt-16 sr sr-up">
+    <section id="relocation-form" className="mt-16 sr sr-up scroll-mt-24">
       <h3 className="balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif text-center">
         我要護持遷址
       </h3>
@@ -365,6 +402,12 @@ const RelocationDonationForm: React.FC<{
             <span className="text-lg font-bold text-temple-red font-serif whitespace-nowrap">NT$ {amount.toLocaleString()}</span>
           </div>
         )}
+
+        {/* 匯款帳號就在表單裡（2026-11-30 改版：原本在表單之後，填完還要往下找）。
+            遷址專款帳戶，與一般捐獻不是同一個，絕對不可混用 */}
+        <div id="relocation-bank" className="scroll-mt-24">
+          <BankInfoBox account={BANK_RELOCATION} />
+        </div>
 
         <div className="grid sm:grid-cols-2 gap-5">
           <label className="block">
@@ -430,20 +473,10 @@ const RelocationDonationForm: React.FC<{
   );
 };
 
+/** 頁尾的感恩語。匯款帳號 2026-11-30 起移到登記表裡與成功畫面，這裡只留廟方的感謝文案 */
 const RemittanceNotice: React.FC = () => (
   <section className="mt-16 sr sr-up">
     <div className="rounded-2xl border-2 border-temple-gold bg-temple-gold/10 px-5 py-9 sm:px-10 sm:py-11 text-center">
-      {/* 帳號靠左、寬度收住：匯款資訊是要照著抄的，置中的長數字很難對 */}
-      <div className="max-w-sm mx-auto text-left">
-        <BankInfoBox account={BANK_RELOCATION} />
-      </div>
-
-      <div className="flex items-center justify-center gap-3 my-7" aria-hidden="true">
-        <span className="w-12 h-px bg-temple-gold/70" />
-        <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
-        <span className="w-12 h-px bg-temple-gold/70" />
-      </div>
-
       <div className="space-y-1">
         {THANKS_LINES.map(line => (
           <p key={line} className="font-serif text-base sm:text-lg text-gray-700 leading-relaxed [text-wrap:balance]">{line}</p>
@@ -456,7 +489,9 @@ const RemittanceNotice: React.FC = () => (
 /** 數字欄：容許廟方打「12,000」「12000 元」，只取數字；空白或打不出數字的回 null（不顯示，而不是顯示 0） */
 const num = (s: string): number | null => {
   const d = s.replace(/[^\d.]/g, '');
-  return d ? Number(d) : null;
+  const n = Number(d);
+  // 「1.2.3」這種打錯的值會變 NaN，畫面不可以出現 NT$ NaN
+  return d && Number.isFinite(n) ? n : null;
 };
 const fmtNT = (n: number | null) => (n == null ? '—' : `NT$ ${n.toLocaleString()}`);
 const fmtN = (n: number | null, unit: string) => (n == null ? '—' : `${n.toLocaleString()} ${unit}`);
@@ -519,6 +554,59 @@ const RelocationReportCard: React.FC<{ r: RelocationReport }> = ({ r }) => {
   );
 };
 
+/**
+ * 遷址募款目標（廟方 2026-11-30：「目標金額 3000 萬」）。改目標只改這裡。
+ * 已募金額讀後台「遷址募款明細公告」的累計金額，不從報名資料加總——那是廟方核對過的公告數字。
+ */
+const RELOCATION_GOAL = 30_000_000;
+
+/**
+ * 頁首的募款重點（2026-11-30 改版）：原本「已募多少、怎麼護持」在三篇長文之後，
+ * 手機要滑過約 3,000px 才看得到第一個數字、6,700px 才看得到匯款帳號。
+ * **進度條照實畫**：目前不到 1%，條只會是細細一段——寧可這樣也不誇大，
+ * 數字本身（已募、人數、目標）才是重點。最少留一點寬度，否則看起來像沒載入。
+ */
+const RelocationProgress: React.FC<{ r: RelocationReport | null; onDonate?: () => void; onBank?: () => void }> = ({ r, onDonate, onBank }) => {
+  const raised = r ? num(r.cumulativeAmount) : null;
+  const donors = r ? num(r.cumulativeDonors) : null;
+  const pct = raised != null ? Math.min(100, (raised / RELOCATION_GOAL) * 100) : 0;
+  return (
+    <div className="sr sr-up -mt-4 mb-16 max-w-3xl mx-auto bg-white rounded-2xl shadow-lg border border-temple-gold/30 p-5 sm:p-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center">
+        <div className="col-span-2 sm:col-span-1">
+          <p className="text-xs sm:text-sm text-gray-500">已募金額</p>
+          <p className="mt-1 text-2xl sm:text-3xl font-bold text-temple-red font-serif whitespace-nowrap">{fmtNT(raised)}</p>
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-gray-500">護持人數</p>
+          <p className="mt-1 text-xl sm:text-3xl font-bold text-temple-dark font-serif whitespace-nowrap">{fmtN(donors, '人')}</p>
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-gray-500">募款目標</p>
+          <p className="mt-1 text-xl sm:text-3xl font-bold text-temple-dark font-serif whitespace-nowrap">NT$ {RELOCATION_GOAL.toLocaleString()}</p>
+        </div>
+      </div>
+      {raised != null && (
+        <div className="mt-5 h-2.5 rounded-full bg-temple-gold/15 overflow-hidden" role="progressbar"
+          aria-label="募款進度" aria-valuemin={0} aria-valuemax={RELOCATION_GOAL} aria-valuenow={raised}>
+          <div className="h-full rounded-full bg-temple-red" style={{ width: `max(${pct}%, 0.5rem)` }} />
+        </div>
+      )}
+      {/* 方案還沒建好時沒有登記表，兩顆按鈕捲不到任何地方，就不畫 */}
+      {onDonate && onBank && <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+        <button type="button" onClick={onDonate}
+          className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-temple-red text-white text-lg font-bold shadow-md hover:bg-[#5C4310]">
+          <HeartHandshake className="w-5 h-5" aria-hidden="true" />我要護持遷址
+        </button>
+        <button type="button" onClick={onBank}
+          className="px-6 py-3 rounded-lg border border-temple-gold/60 text-temple-red font-semibold hover:bg-temple-gold/10">
+          查看匯款帳號
+        </button>
+      </div>}
+    </div>
+  );
+};
+
 const RelocationPage: React.FC<{
   onBack: () => void;
   /** 已登入會員填過的資料，用來自動帶入登記表（只補空欄位） */
@@ -527,6 +615,12 @@ const RelocationPage: React.FC<{
   const [blocks, setBlocks] = useState<StoryBlock[]>([]);
   const [plans, setPlans] = useState<RelocationPlan[]>([]);
   const [report, setReport] = useState<RelocationReport | null>(null);
+  const [pick, setPick] = useState('');
+  const visiblePlans = plans.filter(p => p.tiers.length > 0);
+  const scrollTo = (id: string) => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -541,14 +635,21 @@ const RelocationPage: React.FC<{
   }, []);
 
   return (
-    <StoryPage eyebrow="護持遷址" title="遷址募款" blocks={blocks} onBack={onBack} medallion="dragon">
+    <StoryPage eyebrow="護持遷址" title="遷址募款" blocks={blocks} onBack={onBack} medallion="dragon" keepPhotoColor
+      top={visiblePlans.length > 0
+        ? <RelocationProgress r={report} onDonate={() => scrollTo('relocation-form')} onBank={() => scrollTo('relocation-bank')} />
+        : <RelocationProgress r={report} />}>
       {/* 明細公告排在方案前面：先讓信眾看到「已經有多少人一起護持」，再看要怎麼加入 */}
       {report && <RelocationReportCard r={report} />}
-      {plans.map(p => <PlanTable key={p.id} plan={p} />)}
+      {visiblePlans.map((p, i) => {
+        const [pi, ti] = pick.split(':').map(Number);
+        return <PlanTable key={p.id} plan={p} picked={pick && pi === i ? ti : undefined}
+          onPick={t => { setPick(`${i}:${t}`); scrollTo('relocation-form'); }} />;
+      })}
       {/* 順序是：看方案 → 填登記 → 匯款。
           登記表排在匯款資訊之前，因為要先知道選哪一級才知道要匯多少；
           成功畫面會把帳號與金額再講一次，不必往回捲。 */}
-      <RelocationDonationForm plans={plans} defaults={donorDefaults} />
+      <RelocationDonationForm plans={plans} defaults={donorDefaults} pick={pick} setPick={setPick} />
       <RemittanceNotice />
     </StoryPage>
   );

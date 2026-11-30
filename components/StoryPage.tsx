@@ -106,7 +106,7 @@ const Rule: React.FC<{ center?: boolean }> = ({ center = false }) => (
 
 /** fromRight：照片在版面右側時從右邊滑入，方向跟著版型走才不會覺得動線亂。
     進場（.sr）與視差（.sr-figure）分屬兩層——兩者都寫 transform，同一層會互相覆蓋。 */
-const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; eager?: boolean; fromRight?: boolean }> = ({ src, alt, caption, eager = false, fromRight = false }) => (
+const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; eager?: boolean; fromRight?: boolean; keepColor?: boolean }> = ({ src, alt, caption, eager = false, fromRight = false, keepColor = false }) => (
   <div className={`sr ${fromRight ? 'sr-right' : 'sr-left'}`}>
     <div className="sr-figure">
       <figure className="relative">
@@ -118,7 +118,7 @@ const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; eager?
           // 第一張圖在首屏，延遲載入只會讓它慢一拍才出現；其餘才 lazy
           loading={eager ? 'eager' : 'lazy'}
           fetchPriority={eager ? 'high' : undefined}
-          className="relative z-10 rounded-lg shadow-xl w-full h-72 sm:h-96 object-cover"
+          className={`${keepColor ? 'mourning-keep ' : ''}relative z-10 rounded-lg shadow-xl w-full h-72 sm:h-96 object-cover`}
         />
         {caption && <figcaption className="relative z-10 mt-3 text-sm text-gray-500 leading-relaxed">{caption}</figcaption>}
       </figure>
@@ -139,6 +139,10 @@ export interface StoryPageProps {
   /** 開場段，排在標題下方、置中，作為整頁的引言 */
   lead?: string[];
   blocks: StoryBlock[];
+  /** 接在標題之後、圖文之前的內容（遷址募款的募款進度與護持按鈕） */
+  top?: React.ReactNode;
+  /** 哀悼灰階期間照片保留原色（遷址募款：灰色照片讓故事少了感染力，2026-11-30） */
+  keepPhotoColor?: boolean;
   /** 接在圖文之後的內容，例如遷址募款的方案表格 */
   children?: React.ReactNode;
   onBack: () => void;
@@ -146,7 +150,7 @@ export interface StoryPageProps {
 
 // 進場與視差的計算搬到全站共用的 hooks/useScrollMotion.ts（App 掛一次），
 // 這裡只負責掛上 .sr / .sr-figure / .sr-counter 這些 class。
-const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], blocks, children, onBack, medallion }) => (
+const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], top, keepPhotoColor = false, blocks, children, onBack, medallion }) => (
   // pt-20 讓出固定導覽列的高度，否則標題會被壓在導覽列底下
   // overflow-hidden 是給底紋的：紋樣往外推四成，不裁掉會撐出水平捲軸
   <div className="relative pt-20 bg-temple-bg overflow-hidden">
@@ -172,6 +176,8 @@ const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], blocks
           )}
         </header>
 
+        {top}
+
         <div className="space-y-16 sm:space-y-20">
           {blocks.map((b, i) => (
             <article key={i}>
@@ -179,7 +185,7 @@ const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], blocks
                 // 有照片：左右交錯。md 以下一律照片在上、文字在下，直式螢幕硬要兩欄會兩邊都太窄
                 <div className="grid md:grid-cols-2 gap-8 sm:gap-12 items-center">
                   <div className={i % 2 === 1 ? 'md:order-2' : ''}>
-                    <StoryFigure src={b.image} alt={b.imageAlt || b.heading || title} caption={b.caption} eager={i === 0} fromRight={i % 2 === 1} />
+                    <StoryFigure src={b.image} alt={b.imageAlt || b.heading || title} caption={b.caption} eager={i === 0} fromRight={i % 2 === 1} keepColor={keepPhotoColor} />
                   </div>
                   <div className={`sr-counter ${i % 2 === 1 ? 'md:order-1' : ''}`}>
                     {b.heading && (
