@@ -3249,6 +3249,67 @@ const App: React.FC = () => {
     </>);
   }
 
+  /* 哀悼期間（index.html 的 MOURNING，到 2027-01-17 自動結束）首頁影片移到「最新活動」之後，
+     讓置頂的訃聞在神像大圖下方第一眼就看到（2026-11-30 廟方）。
+     底色跟著對調：Hero 收邊淡進的是米色（HERO_FADE_RGB），緊接 Hero 的那一區要是米色，
+     之後白、米交錯。class 由 index.html 在載入前就掛好，這裡讀一次即可。 */
+  const mourningOrder = typeof document !== 'undefined' && document.documentElement.classList.contains('mourning');
+  const storyVideoSection = (
+      <section id="story-video" className={`py-12 sm:py-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
+        {/* 團紋：每一段都要有（2026-10-30 廟方：「不是一頁只有一個，要一段就要有」）。
+            左右交錯，相鄰兩段不會落在同一邊。父層的 relative overflow-hidden
+            與內容的 relative z-10 都是必要的，見 PatternMedallion 的檔頭 */}
+        <PatternMedallion motif="phoenix" side="l" />
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="sr sr-up text-center mb-8">
+            <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
+              <span className="w-8 h-1 bg-temple-gold" />
+              {/* 2026-11-29 廟方：「影像紀錄」改「遷址預告」（這一支現在放的是遷址的影片） */}
+              遷址預告
+              <span className="w-8 h-1 bg-temple-gold" />
+            </h2>
+            {/* 還沒載入時留一個不換行空白撐住高度，大標出現時版面不跳 */}
+            <h3 className="text-4xl font-bold text-temple-dark font-serif">{homeVideo ? homeVideo.heading : '\u00a0'}</h3>
+            <div className="flex items-center justify-center gap-3 mt-3" aria-hidden="true">
+              <span className="w-12 h-px bg-temple-gold/70" />
+              <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
+              <span className="w-12 h-px bg-temple-gold/70" />
+            </div>
+          </div>
+          <figure className="sr sr-up sr-d1">
+            {homeVideo ? (
+            <VideoFacade
+              id={homeVideo.id}
+              title={homeVideo.title || homeVideo.heading}
+              {...homeVideoCover(homeVideo)}
+              /* 封面極慢推近（只在有滑鼠的裝置）。全站只有這一支開，
+                 理由與作法見 VideoFacade 的 `livePreview` 與 index.html 的 vfDrift。 */
+              livePreview
+              /* **播放鈕的兩個顏色都要用方括號寫死，不能用 temple 色票。**
+                 青花紙主題會把 .bg-white 壓成 rgba(255,255,255,.07)（鈕會消失），
+                 也會把 text-temple-red 映成泥金 #C9A86A——泥金壓在米白的鈕上
+                 實測只有 2.17:1，三角形幾乎看不見。
+                 #FDFBF7／#6B4A14 都不在 inkTheme 的名單上，兩套主題長得一樣。 */
+              accent={{ box: 'bg-temple-red', btn: 'bg-[#FDFBF7]', icon: 'text-[#6B4A14]' }}
+            />
+            ) : (
+              <div className="aspect-video rounded-2xl bg-temple-red" aria-hidden="true" />
+            )}
+            {/* 拍攝者要標出來（同沐浴車那幾則新聞的 `source`）：這不是我們自己拍的。
+                標題不再印一次——封面上自己就寫著「薪火相傳　承前啟後」，
+                上面的大標是這一區的名字，兩者不是同一件事（同 ShowerPage 那條）。 */}
+            {homeVideo?.author && (
+              <figcaption className="mt-3 text-center text-sm text-gray-500">
+                影片：{homeVideo.author}
+              </figcaption>
+            )}
+          </figure>
+          {/* IG 最新四則（2026-11-09）。帳號網址沿用後台「社群」那一欄，清空就整排不顯示 */}
+          <InstagramStrip profileUrl={social.instagramUrl} />
+        </div>
+      </section>
+  );
+
   return (
     <div className={`min-h-screen flex flex-col text-temple-dark selection:bg-temple-red selection:text-white${INK_MODE ? ' ink-paper' : ''}`}>
       {INK_MODE && <style>{INK_PAPER_CSS}</style>}
@@ -3946,65 +4007,11 @@ const App: React.FC = () => {
           所以改放在 Hero 正下方：捲一下就看到，是「首頁最上面」的誠實版本，
           而且不必動 Hero 那層已經調好的疊放順序。
           手機量到整區約 430px（0.53 屏），首頁 7,605 → 8,035px。 */}
-      {page === 'home' && (
-      <section id="story-video" className="py-12 sm:py-20 bg-temple-bg relative overflow-hidden">
-        {/* 團紋：每一段都要有（2026-10-30 廟方：「不是一頁只有一個，要一段就要有」）。
-            左右交錯，相鄰兩段不會落在同一邊。父層的 relative overflow-hidden
-            與內容的 relative z-10 都是必要的，見 PatternMedallion 的檔頭 */}
-        <PatternMedallion motif="phoenix" side="l" />
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="sr sr-up text-center mb-8">
-            <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
-              <span className="w-8 h-1 bg-temple-gold" />
-              {/* 2026-11-29 廟方：「影像紀錄」改「遷址預告」（這一支現在放的是遷址的影片） */}
-              遷址預告
-              <span className="w-8 h-1 bg-temple-gold" />
-            </h2>
-            {/* 還沒載入時留一個不換行空白撐住高度，大標出現時版面不跳 */}
-            <h3 className="text-4xl font-bold text-temple-dark font-serif">{homeVideo ? homeVideo.heading : '\u00a0'}</h3>
-            <div className="flex items-center justify-center gap-3 mt-3" aria-hidden="true">
-              <span className="w-12 h-px bg-temple-gold/70" />
-              <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
-              <span className="w-12 h-px bg-temple-gold/70" />
-            </div>
-          </div>
-          <figure className="sr sr-up sr-d1">
-            {homeVideo ? (
-            <VideoFacade
-              id={homeVideo.id}
-              title={homeVideo.title || homeVideo.heading}
-              {...homeVideoCover(homeVideo)}
-              /* 封面極慢推近（只在有滑鼠的裝置）。全站只有這一支開，
-                 理由與作法見 VideoFacade 的 `livePreview` 與 index.html 的 vfDrift。 */
-              livePreview
-              /* **播放鈕的兩個顏色都要用方括號寫死，不能用 temple 色票。**
-                 青花紙主題會把 .bg-white 壓成 rgba(255,255,255,.07)（鈕會消失），
-                 也會把 text-temple-red 映成泥金 #C9A86A——泥金壓在米白的鈕上
-                 實測只有 2.17:1，三角形幾乎看不見。
-                 #FDFBF7／#6B4A14 都不在 inkTheme 的名單上，兩套主題長得一樣。 */
-              accent={{ box: 'bg-temple-red', btn: 'bg-[#FDFBF7]', icon: 'text-[#6B4A14]' }}
-            />
-            ) : (
-              <div className="aspect-video rounded-2xl bg-temple-red" aria-hidden="true" />
-            )}
-            {/* 拍攝者要標出來（同沐浴車那幾則新聞的 `source`）：這不是我們自己拍的。
-                標題不再印一次——封面上自己就寫著「薪火相傳　承前啟後」，
-                上面的大標是這一區的名字，兩者不是同一件事（同 ShowerPage 那條）。 */}
-            {homeVideo?.author && (
-              <figcaption className="mt-3 text-center text-sm text-gray-500">
-                影片：{homeVideo.author}
-              </figcaption>
-            )}
-          </figure>
-          {/* IG 最新四則（2026-11-09）。帳號網址沿用後台「社群」那一欄，清空就整排不顯示 */}
-          <InstagramStrip profileUrl={social.instagramUrl} />
-        </div>
-      </section>
-      )}
+      {page === 'home' && !mourningOrder && storyVideoSection}
 
       {/* Bulletin Section (公佈欄)。ENABLE_BULLETIN 關閉時整區不渲染 */}
       {ENABLE_BULLETIN && (
-      <section id="bulletin" className="py-12 sm:py-20 bg-white relative overflow-hidden">
+      <section id="bulletin" className={`py-12 sm:py-20 ${mourningOrder ? 'bg-temple-bg' : 'bg-white'} relative overflow-hidden`}>
         {/* 龍在鳳之上——這是首頁 Hero 之後的第一個區塊 */}
         <PatternMedallion motif="dragon" side="r" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -4129,6 +4136,8 @@ const App: React.FC = () => {
         </div>
       </section>
       )}
+      {/* 哀悼期間影片排在最新活動之後（見 mourningOrder） */}
+      {page === 'home' && mourningOrder && storyVideoSection}
 
 {/* About Section */}
       <section id="about" className="py-12 sm:py-20 bg-temple-bg relative overflow-hidden">
