@@ -830,7 +830,7 @@ const fetchScriptureFullText = async () => {
 const scriptureFullStored = await fetchScriptureFullText();
 /**
  * 全文字數與「十五大誓願」澄清（2026-11-30 廟方）。算法同 services/scriptureText.ts 的 scriptureCharCount，
- * 改了兩邊要一起改：不計標點、括號內的唸誦提示、☯ 開頭的校註、暫代缺字的注音。
+ * 改了兩邊要一起改：不計標點、括號內的唸誦提示、☯ 開頭的校註。
  * 讀不到後台全文就不寫字數（由 136 段接起來的版本沒有神咒與讚，數字會不一樣）。
  */
 const SCRIPTURE_VOW_NOTE = '常見的「媽祖十五大誓願」出自《太上老君說天妃救苦靈驗經》，並非本經內容。';
