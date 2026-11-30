@@ -84,9 +84,10 @@ const LampCard: React.FC<Props> = ({ cfg, onPoster, onPick }) => {
                對句就斷在半句上。每一句 nowrap，寬度夠時兩句自然排在同一行 */
             /* **並排時一律留兩行高、垂直置中**（2026-11-30 廟方：「小標題，跑版」）：長的標語折成兩行、
                短的一行，同一排卡片下面的分隔線與內文就上下錯開。手機一欄一張，不必留 */
-            <p className="mt-1.5 text-sm font-serif font-semibold text-temple-red leading-relaxed sm:min-h-[3.25em] sm:flex sm:flex-wrap sm:items-center sm:justify-center">
+            <p className="mt-1.5 text-sm font-serif font-semibold text-temple-red leading-relaxed sm:min-h-[3.25em]">
               {tagline.split(/(?<=[，,、；])/).map((part, i) => (
-                <span key={i} className="inline-block whitespace-nowrap">{part}</span>
+                // 並排時每一句各佔一行：四張卡的標語都是上下兩句，形狀一致才看得出對齊
+                <span key={i} className="inline-block whitespace-nowrap sm:block">{part}</span>
               ))}
             </p>
           )}
