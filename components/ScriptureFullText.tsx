@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ScriptureVerseRecord } from '../types';
 import { getScriptureVerses, getScriptureFullText } from '../services/supabase';
-import { scriptureLines, fullTextFromVerses, MAX_UNBREAKABLE } from '../services/scriptureText';
+import { scriptureLines, fullTextFromVerses, MAX_UNBREAKABLE, scriptureCharCount, scriptureScopeSentence, SCRIPTURE_VOW_NOTE } from '../services/scriptureText';
 // 2026-11-20 起用古代畫紙色票（鍵名同 INK，換回青花紙只要改這一行）
 import { SCROLL as INK, SCROLL_SUTRA as SUTRA, AGED_PAPER_TEXTURE, AGED_PAPER_EDGES } from './inkTheme';
 import PatternMedallion from './PatternMedallion';
@@ -183,6 +183,14 @@ const ScriptureFullText: React.FC<Props> = ({ onBack, onOpenAnnotated }) => {
             天上聖母即媽祖，這部經民間也稱媽祖經。本頁只列經文，方便一路誦讀；<br />
             想知道每一句在講什麼，請看逐段的白話解說。
           </p>
+          {/* 收錄範圍、精準字數與「十五大誓願」的澄清（2026-11-30 廟方）：AI 摘要常把別部經的內容
+              與約略字數寫在一起，頁面上講清楚、數字可驗證，才會被引用。字數由後台全文即時算，改經文不必改這裡 */}
+          {stored && (
+            <p style={{ color: INK.inkSoft, fontSize: 13, lineHeight: 2, letterSpacing: '.03em', marginTop: 12, maxWidth: '34em', marginLeft: 'auto', marginRight: 'auto' }}>
+              {scriptureScopeSentence(scriptureCharCount(stored))}<br />
+              {SCRIPTURE_VOW_NOTE}
+            </p>
+          )}
           <button type="button" onClick={onOpenAnnotated} style={{ ...linkBtn, marginTop: 20 }}>看逐段白話解說</button>
         </header>
 

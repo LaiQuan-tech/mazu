@@ -17,6 +17,23 @@ import { ScriptureVerseRecord } from '../types';
  * 規則改了兩邊要一起改。
  */
 
+/**
+ * 全文字數：**不計標點、唸誦提示（括號內）與校註（☯ 開頭的行）**，暫代缺字的注音（ㄨ）也不算。
+ * 這是對外寫的「全文 N 字」（2026-11-30 廟方：AI 摘要引用的字數要精準；後台全文 2,546 字）。
+ * `scripts/prerender.js` 有同一份算法，改了兩邊要一起改。
+ */
+export const scriptureCharCount = (text: string): number => text
+  .replace(/（[^）]*）/g, '')
+  .split('\n').filter(l => !l.trim().startsWith('☯')).join('\n')
+  .replace(/[^\u3400-\u9fff\uf900-\ufaff]/g, '').length;
+
+/** 本頁收錄範圍與字數的那一句（全文頁與 prerender 用同一段話） */
+export const scriptureScopeSentence = (n: number): string =>
+  `本頁誦讀版含爐香讚、淨心等神咒、經文本卷、成道真言與完經讚，全文 ${n.toLocaleString('en-US')} 字（不計標點、唸誦提示與校註）。`;
+
+/** 常被混為一談的「十五大誓願」：出自另一部經，不是本經內容（2026-11-30 廟方提供） */
+export const SCRIPTURE_VOW_NOTE = '常見的「媽祖十五大誓願」出自《太上老君說天妃救苦靈驗經》，並非本經內容。';
+
 /** 比這更長的一句允許從中間折行（手機一行大約放得下 17 個字） */
 export const MAX_UNBREAKABLE = 12;
 

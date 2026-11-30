@@ -829,6 +829,27 @@ const fetchScriptureFullText = async () => {
 };
 const scriptureFullStored = await fetchScriptureFullText();
 /**
+ * 全文字數與「十五大誓願」澄清（2026-11-30 廟方）。算法同 services/scriptureText.ts 的 scriptureCharCount，
+ * 改了兩邊要一起改：不計標點、括號內的唸誦提示、☯ 開頭的校註、暫代缺字的注音。
+ * 讀不到後台全文就不寫字數（由 136 段接起來的版本沒有神咒與讚，數字會不一樣）。
+ */
+const SCRIPTURE_VOW_NOTE = '常見的「媽祖十五大誓願」出自《太上老君說天妃救苦靈驗經》，並非本經內容。';
+const scriptureChars = scriptureFullStored
+  ? scriptureFullStored.replace(/（[^）]*）/g, '').split('\n').filter((l) => !l.trim().startsWith('☯')).join('\n')
+    .replace(/[^\u3400-\u9fff\uf900-\ufaff]/g, '').length
+  : 0;
+const scriptureScope = scriptureChars
+  ? `本頁誦讀版含爐香讚、淨心等神咒、經文本卷、成道真言與完經讚，全文 ${scriptureChars.toLocaleString('en-US')} 字（不計標點、唸誦提示與校註）。`
+  : '';
+{
+  const full = ROUTES.find((r) => r.path === '/scripture/full');
+  if (full) {
+    full.body = [...full.body, ...(scriptureScope ? [scriptureScope] : []), SCRIPTURE_VOW_NOTE];
+    if (scriptureChars) full.desc = full.desc.replace('方便一路誦讀。', `方便一路誦讀，全文 ${scriptureChars.toLocaleString('en-US')} 字。`);
+  }
+  console.log(`prerender  聖母經字數：${scriptureChars || '（讀不到後台全文，不寫）'}`);
+}
+/**
  * 全文的 noscript：**照後台打的換行排**（與 services/scriptureText.ts 同規則，這裡 import 不了那支 TS）。
  * 一行一個 `<br />`、空行收成一個段落間隔。沒存過全文時，由 136 段接起來、四句一行。
  */
@@ -1219,7 +1240,9 @@ const scriptureWorkNode = () => ({
   // 別名只放網站上本來就寫著的「媽祖經」，沒把握的稱呼與分類一律不寫進機器讀的資料
   alternateName: ['媽祖經'],
   inLanguage: 'zh-Hant',
-  description: '頌讚天上聖母（媽祖）的經文，記述其降世緣由、勸世教誨與歷代忠孝節義事蹟，民間也稱媽祖經。',
+  description: '頌讚天上聖母（媽祖）的經文，記述其降世緣由、勸世教誨與歷代忠孝節義事蹟，民間也稱媽祖經。'
+    + (scriptureChars ? `和聖壇誦讀版全文 ${scriptureChars.toLocaleString('en-US')} 字（含爐香讚、神咒、經文本卷、成道真言與完經讚，不計標點、唸誦提示與校註）。` : '')
+    + SCRIPTURE_VOW_NOTE,
   about: {
     '@type': 'Person',
     name: '天上聖母',
