@@ -1656,8 +1656,8 @@ const App: React.FC = () => {
       // （2026-11-09 廟方把「註解」全面改成「解說」，理由見 prerender.js 的 /scripture）
       // 與 scripts/prerender.js 的 ROUTES 一致
       ? (scriptureFull
-        ? '天上聖母經全文（媽祖經）｜誦讀版｜和聖壇'
-        : '天上聖母經｜全文、解說與故事（媽祖經）｜和聖壇')
+        ? '天上聖母經全文（台北版）｜經文誦讀版・媽祖經｜和聖壇'
+        : '天上聖母經（台北版）｜全文、解說與故事（媽祖經）｜和聖壇')
       : showVolunteer
       ? '志工報名｜和聖壇'
       : showFahui
