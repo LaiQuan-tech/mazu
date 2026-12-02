@@ -87,6 +87,40 @@ const BATH_ORIGIN = 'https://17bath.org';
  * `/` 不在這裡：根路徑用原本的 index.html，那份的標題與分享預覽是法會收件版，
  * 由 index.html 直接維護（收件結束後換回官網版，見該檔開頭的註解）。
  */
+/**
+ * 認識媽祖（/mazu）的內容。**與 components/MazuPage.tsx 讀同一份 content/mazu.json**，
+ * 畫面、noscript、FAQPage 三處同一份文字。{{nextBirthday}}／{{nextAscension}} 依建置當天
+ * 算「下一次」——與前台 fillMazuDates 同一套句子，改一邊要改另一邊。
+ * 建置是快照：跨過聖誕後 noscript 仍是舊的那一次，直到下一次部署或後台「重新發布」。
+ */
+const MAZU = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'mazu.json'), 'utf8'));
+const fillMazuDates = (text) => {
+  const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  const next = (month, day) => {
+    try {
+      const { Lunar } = require('lunar-javascript');
+      const now = new Date(Date.now() + 8 * 3600e3);   // 台北日期，建置機在 UTC
+      const today = now.toISOString().slice(0, 10);
+      for (const y of [now.getUTCFullYear(), now.getUTCFullYear() + 1]) {
+        const sol = Lunar.fromYmd(y, month, day).getSolar();
+        const back = sol.getLunar();
+        if (back.getMonth() !== month || back.getDay() !== day) continue;
+        const ymd = sol.toYmd();
+        if (ymd >= today) return { y: sol.getYear(), m: sol.getMonth(), d: sol.getDay(), w: WEEK[new Date(Date.UTC(sol.getYear(), sol.getMonth() - 1, sol.getDay())).getUTCDay()] };
+      }
+    } catch { /* 算不出來就不寫日期，不要讓建置掛掉 */ }
+    return null;
+  };
+  const b = next(3, 23);
+  const a = next(9, 9);
+  return String(text)
+    .replace('{{nextBirthday}}', b ? `下一次媽祖聖誕是 ${b.y} 年 ${b.m} 月 ${b.d} 日（星期${b.w}）。` : '')
+    .replace('{{nextAscension}}', a ? `下一次是 ${a.y} 年 ${a.m} 月 ${a.d} 日（星期${a.w}）。` : '')
+    .trim();
+};
+// 答案若寫了 **粗體**／[連結](…) 要變純文字（同下方 unMd；這裡在它定義之前執行，所以就地寫）
+const MAZU_FAQ = MAZU.faq.map((f) => ({ q: f.q, a: fillMazuDates(f.a).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1（$2）').replace(/\*\*(.+?)\*\*/g, '$1') }));
+
 const ROUTES = [
   {
     // 天上聖母經有自己的網址（App.tsx 的 SCRIPTURE_PATH），是要分享出去讓人讀的內容。
@@ -155,6 +189,21 @@ const ROUTES = [
       '聖誕以農曆記載，換算成國曆每年日期不同；本表會依所選年份自動換算，並一併標示農曆與星期。',
       '辦事日即問事，與線上預約的場次同一份資料；誦經祈福每月舉行，日期依當月公告。',
     ],
+  },
+  {
+    // 認識媽祖（2026-12-03 廟方：「用『媽祖』這個關鍵字，AI SEO 衝衝看」）。
+    // 單打「媽祖」搶不過維基百科與大廟，這頁對準「媽祖＋具體問題」。內文進 noscript 的
+    // 是 content/mazu.json 的分節（見 mazuText），body 只放開場。與 App.tsx 的 document.title 一致。
+    enabled: true,
+    path: '/mazu',
+    priority: '0.8',
+    title: '認識媽祖｜媽祖是誰、媽祖生日與大媽二媽三媽｜和聖壇',
+    desc: '媽祖是誰？本名林默，農曆三月二十三日聖誕，歷代加封至天后，台灣宮廟多尊稱天上聖母。整理媽祖的生平、稱號、生日國曆日期、大媽二媽三媽的由來、千里眼順風耳與參拜方式。和聖壇提供。',
+    h1: '認識媽祖',
+    body: MAZU.lead,
+    faq: 'mazu',
+    // 這一頁講的是媽祖這位神明，不是宮廟本體（宮廟是 publisher），見 JSON-LD 的 about
+    aboutDeity: true,
   },
   {
     // 隱私權政策。**這一頁存在的理由是「要有一個網址可以填給別人」**：
@@ -1445,7 +1494,11 @@ for (const r of ACTIVE_ROUTES) {
         isPartOf: { '@id': (r.org ? BATH_ORIGIN : ORIGIN) + '/#website' },
         // 這一頁在講誰。多數頁是宮廟本體，`org` 路由（沐浴車）是別的單位，見該路由的註解。
         // 經文兩頁講的是那部經，不是宮廟（宮廟是 publisher）
-        about: { '@id': isScriptureRoute(r) ? SCRIPTURE_WORK_ID : r.org ? url + '#org' : ORIGIN + '/#temple' },
+        about: r.aboutDeity
+          // 綁到維基百科的「媽祖」條目，讓檢索器知道這頁講的是哪一個實體
+          ? { '@type': 'Thing', name: '媽祖', alternateName: ['天上聖母', '天后', '天妃', '林默娘'], sameAs: 'https://zh.wikipedia.org/wiki/%E5%AA%BD%E7%A5%96' }
+          : { '@id': isScriptureRoute(r) ? SCRIPTURE_WORK_ID : r.org ? url + '#org' : ORIGIN + '/#temple' },
+        ...(r.aboutDeity ? { publisher: { '@id': ORIGIN + '/#temple' } } : {}),
         ...(isScriptureRoute(r) ? { mainEntity: { '@id': SCRIPTURE_WORK_ID } } : {}),
       },
       ...(isScriptureRoute(r) ? [scriptureWorkNode()] : []),
@@ -1530,11 +1583,11 @@ for (const r of ACTIVE_ROUTES) {
        * 讀的是同一個 `content/shower-faq.json`，兩邊不會各自漂移。
        * 首頁的 FAQ 走另一條路（資料庫、App.tsx 執行期覆寫），不要混在一起。
        */
-      ...(r.faq === 'shower' ? [{
+      ...(r.faq ? [{
         '@type': 'FAQPage',
         '@id': url + '#faq',
         inLanguage: 'zh-TW',
-        mainEntity: SHOWER_FAQ.map((f) => ({
+        mainEntity: (r.faq === 'mazu' ? MAZU_FAQ : SHOWER_FAQ).map((f) => ({
           '@type': 'Question',
           name: f.q,
           acceptedAnswer: { '@type': 'Answer', text: f.a },
@@ -1549,9 +1602,9 @@ for (const r of ACTIVE_ROUTES) {
 
   // 這一頁自己的常見問題也要寫進來：爬蟲讀得到的只有這裡，
   // 而問答正是被引用時最好用的格式（一問一答，不必自己從長段落裡切）。
-  const faqText = r.faq === 'shower'
+  const faqText = r.faq
     ? `\n        <h2 style="font-size:1.15rem;margin:1.75rem 0 .5rem">常見問題</h2>\n`
-      + SHOWER_FAQ.map((f) => `        <p><strong>${esc(f.q)}</strong><br />${esc(f.a)}</p>`).join('\n')
+      + (r.faq === 'mazu' ? MAZU_FAQ : SHOWER_FAQ).map((f) => `        <p><strong>${esc(f.q)}</strong><br />${esc(f.a)}</p>`).join('\n')
     : '';
 
   // 署名：有 `org` 的路由署那個單位（沐浴車是協會的），其餘署宮廟。
@@ -1587,6 +1640,11 @@ for (const r of ACTIVE_ROUTES) {
            + `        <p style="margin:0 0 .35rem">${verse}</p>${ann}`;
     }).join('\n');
 
+  // 認識媽祖的分節：小標用 h2，段落去掉 **、[](…) 標記（unMd）
+  const mazuText = r.path !== '/mazu' ? '' : '\n' + MAZU.sections.map((sec) =>
+    `        <h2 style="font-size:1.15rem;margin:1.75rem 0 .5rem">${esc(sec.heading)}</h2>\n`
+    + sec.paragraphs.map((p) => `        <p>${esc(unMd(fillMazuDates(p)))}</p>`).join('\n')).join('\n');
+
   const pageImgs = imagesFor(r);
   const imgText = pageImgs.length === 0 ? '' :
     '\n' + pageImgs.map((i) =>
@@ -1596,7 +1654,7 @@ for (const r of ACTIVE_ROUTES) {
     <noscript>
       <div style="max-width:44rem;margin:0 auto;padding:2.5rem 1.25rem;font-family:'Noto Serif TC',serif;color:#3D2800;line-height:1.9">
         <h1 style="font-size:1.75rem;margin:0 0 1rem">${esc(typeof r.headline === 'function' ? r.headline() : (r.headline || r.h1))}</h1>
-${bodyOf(r).map((p) => `        <p>${esc(p)}</p>`).join('\n')}${scriptureText}${imgText}${faqText}
+${bodyOf(r).map((p) => `        <p>${esc(p)}</p>`).join('\n')}${scriptureText}${mazuText}${imgText}${faqText}
         <p style="margin-top:1.5rem">${footerText}</p>
         <p style="margin-top:1.25rem">${navLinks.filter((l) => l.path !== r.path)
           .map((l) => `<a href="${l.path}" style="color:#7C5C1E;margin-right:1rem">${esc(l.label)}</a>`).join('')}</p>

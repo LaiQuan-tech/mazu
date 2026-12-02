@@ -87,6 +87,8 @@ const MemberPortal = lazy(() => import('./components/MemberPortal'));
 const FahuiRegistration = lazy(() => import('./components/FahuiRegistration'));
 const VolunteerRegistration = lazy(() => import('./components/VolunteerRegistration'));
 const CalendarPage = lazy(() => import('./components/CalendarPage'));
+// 認識媽祖（/mazu）。帶著農曆換算套件，拆成自己的 chunk
+const MazuPage = lazy(() => import('./components/MazuPage'));
 const BulletinsPage = lazy(() => import('./components/BulletinsPage'));
 // 進香洗澡車。一年只用九天，拆成自己的 chunk，平常的訪客不必下載
 // 緊急祈願燈。整頁就是一張表單，拆成自己的 chunk
@@ -174,7 +176,7 @@ const ENABLE_GROUP_BOOKING = true;
 // ── 頁面路由 ─────────────────────────────────────────────────────────────────
 // 四項服務各自獨立成頁（有自己的網址、可單獨分享、瀏覽器上一頁可返回），
 // 其餘內容仍是首頁上的區塊，靠捲動抵達。
-type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation';
+type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation' | 'mazu';
 
 const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   booking: '/booking',
@@ -200,6 +202,8 @@ const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   deitiesAll: '/deities',
   // 歲時節慶：神明聖誕（deity_feasts，每年重複的農曆日）＋壇務活動（blessing_events）
   calendar: '/calendar',
+  // 認識媽祖（2026-12-03）：衝「媽祖＋具體問題」的知識頁，內容在 content/mazu.json
+  mazu: '/mazu',
   /**
    * 公佈欄完整清單。首頁 #bulletin 只放置頂＋最新 5 則，其餘在這裡。
    * **刻意不進導覽列**：它是首頁那個區塊的「更多」，不是一個獨立的服務；
@@ -1493,6 +1497,7 @@ const NAV_MORE: NavItem[] = [
   // 桌機頂層那一列已經沒有空間（1024px 時用掉 949px、可用 945px），只能放下拉。
   // 由 ENABLE_CALENDAR 控制；關閉時整個項目不出現（桌機下拉與手機選單共用這份資料）
   ...(ENABLE_CALENDAR ? [{ id: 'calendar', label: '歲時節慶', kind: 'page' } as NavItem] : []),
+  { id: 'mazu', label: '認識媽祖', kind: 'page' },
   // 上面那一列放不下的那一個落在這裡：旺季是關於我們、淡季是新春點燈（見 isLampSeason）
   isLampSeason() ? ABOUT_NAV : LAMP_NAV,
   // 神尊修復由 ENABLE_REPAIR 控制；關閉時整個項目不出現在導覽列（桌機下拉與手機選單共用這份資料）
@@ -1636,6 +1641,8 @@ const App: React.FC = () => {
       calendar:   '歲時節慶｜神明聖誕、辦事日與誦經祈福｜和聖壇',
       bulletins:  '最新活動與壇務公告｜和聖壇',
       privacy:    '隱私權政策｜和聖壇',
+      // 與 scripts/prerender.js 的 ROUTES 一致
+      mazu:       '認識媽祖｜媽祖是誰、媽祖生日與大媽二媽三媽｜和聖壇',
     };
     // 聖母經與志工報名各有網址但不是 PAGE_PATHS 的一員，要各自給標題——
     // 不給的話分享 /scripture 出去，分頁上顯示的會是法會報名的標題。
@@ -5822,6 +5829,7 @@ const App: React.FC = () => {
       {/* ── 關於我們完整版（獨立分頁 /about）──
           入口是首頁「關於我們」區塊的「更多」按鈕；導覽列的「關於我們」仍捲到首頁區塊 */}
       {page === 'about' && <AboutPage onBack={() => goToPage('home')} />}
+      {page === 'mazu' && <Suspense fallback={<PageLoading />}><MazuPage onBack={() => goToPage('home')} /></Suspense>}
 
       {/* ── 歲時節慶（獨立分頁 /calendar）──
           入口在導覽列的「更多」下拉最上方。聖誕來自 deity_feasts（存農曆規則，

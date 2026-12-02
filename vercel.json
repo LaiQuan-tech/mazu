@@ -123,6 +123,10 @@
       "destination": "/calendar.html"
     },
     {
+      "source": "/mazu",
+      "destination": "/mazu.html"
+    },
+    {
       "source": "/shower",
       "destination": "/shower.html"
     },

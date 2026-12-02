@@ -153,3 +153,11 @@
   **廟方已決定（2026-09-02）：以後的法會也在「祈福活動」後台建一筆 `blessing_events`。** 所以 Event JSON-LD **只讀這一張表**，不要為了相容而支援兩個來源——多一個來源就多一種「兩邊不一致」的可能。
   這次的普渡法會走的是 `fahui_registrations` 那套獨立流程、不在該表裡，屬於過渡期的特例：9/13 過後把寫死的那段 Event 直接刪掉即可，不需要回頭補建一筆。報名流程本身維持獨立（`blessing_events` 只負責「這場活動是什麼」，不取代法會的報名表）。
 - **全站「台北古亭和聖壇」改成「和聖壇」**（2026-11-29 廟方：先問過「台北古亭」是搜尋地點關鍵字，廟方仍要全站改）：頁尾、各頁標題與說明、隱私權政策、llms.txt、聊天機器人與小幫手的角色句。結構化資料的 name 改「和聖壇」，**alternateName 保留「台北古亭和聖壇」「古亭和聖壇」**，讓搜尋舊名仍對得到同一個實體。
+
+## 認識媽祖（/mazu，2026-12-03）
+
+- 廟方：「用『媽祖』這個關鍵字，AI SEO 衝衝看」。單打「媽祖」搶不過維基百科與大廟（比的是外部名氣不是網站），所以這頁對準「媽祖＋具體問題」：媽祖是誰、生日哪天、大媽二媽三媽、怎麼拜。
+- **內容只有一份 `content/mazu.json`**：`components/MazuPage.tsx`（畫面）與 `scripts/prerender.js`（noscript、FAQPage）共用。改文字只改這個檔，然後重新部署。
+- 聖誕日期不寫死：`{{nextBirthday}}`／`{{nextAscension}}` 依當天算「下一次」。前台 `fillMazuDates` 與 prerender 的 `fillMazuDates` 是同一套句子，改一邊要改另一邊。noscript 是建置快照，跨過聖誕後要重新發布才會換成下一年。
+- JSON-LD 的 `about` 綁維基百科「媽祖」條目（`aboutDeity`），publisher 是宮廟。
+- 接法是 SitePage／PAGE_PATHS（同 /calendar），另外手動改了：vercel.json rewrite、public/llms.txt「其他」、index.html 首頁 noscript 清單、lib/kb-search.ts 的主題詞。
