@@ -254,9 +254,10 @@ const BulletinBanners: React.FC<Props> = ({ items, onOpen }) => {
             type="button"
             onClick={() => onOpen(b)}
             aria-label={`查看公告：${b.title}`}
-            className="tap group relative shrink-0 w-[86%] sm:w-auto snap-start overflow-hidden
+            // 哀悼期間照片與按鈕保留原色（2026-12-03），但訃聞那一則維持灰色（廟方：壇主照片維持灰色）
+            className={`${/訃/.test(b.title) ? 'mourning-gray ' : ''}tap group relative shrink-0 w-[86%] sm:w-auto snap-start overflow-hidden
               rounded-2xl bg-temple-bg shadow-md hover:shadow-xl transition-shadow
-              border border-temple-gold/25 text-left"
+              border border-temple-gold/25 text-left`}
           >
             {/* 3:2 的框。廟方的海報就是這個比例，所以不裁；比例不同的改用 contain（見檔頭） */}
             <div className="aspect-[3/2] w-full bg-temple-gold/10">

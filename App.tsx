@@ -5227,7 +5227,7 @@ const App: React.FC = () => {
                            卡片是白的，海報置中放在白底上，留白自然看不見。
                            這與公佈欄、神明管理那條「不要框也不要底色」是同一條規則。 */
                         /* 哀悼灰階期間只有還在收報名的活動保留原色（廟方 2026-11-29：只留新春祭改、淨車過火） */
-                        className={`${deadlinePassed ? '' : 'mourning-keep '}tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40`}
+                        className={`${deadlinePassed ? 'mourning-gray ' : 'mourning-keep '}tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40`}
                       >
                         <PosterImage
                           src={ev.imageUrl}
@@ -5368,7 +5368,7 @@ const App: React.FC = () => {
             </button>
             {/* 放大圖保留原色（2026-11-29 哀悼灰階期間），已截止的祈福活動除外 */}
             <img src={posterUrl} alt="活動海報"
-              className={`${posterGray ? '' : 'mourning-keep '}block mx-auto w-full max-w-2xl h-auto rounded-lg`} onClick={e => e.stopPropagation()} />
+              className={`${posterGray ? 'mourning-gray ' : 'mourning-keep '}block mx-auto w-full max-w-2xl h-auto rounded-lg`} onClick={e => e.stopPropagation()} />
           </div>
         )}
 

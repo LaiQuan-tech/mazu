@@ -589,7 +589,7 @@ select:not([multiple]):not([size]) {
 }
 
 /* ── 哀悼（2026-11-29 壇主過世）──────────────────────────────────────────
-   全站灰階，只有 .mourning-keep（首頁三尊神像、祀奉神尊照片、和聖壇 logo）保留原色。開關在 index.html。
+   全站灰階，.mourning-keep（神像、logo）與照片、按鈕保留原色（見下方 2026-12-03）。開關在 index.html。
    不能直接對 html 或 body 下 filter：濾鏡會一路套到所有子孫，神像就沒辦法例外。
    做法是「從上往下找，第一個裡面沒有神像的元素」整塊灰階；神像的祖先自己不濾，交給它的其他子元素。
    **含 fixed 子孫的元素也不能濾**：filter 會讓 fixed／absolute 子孫改以它為定位基準，
@@ -597,19 +597,34 @@ select:not([multiple]):not([size]) {
    **直接子元素是 absolute、自己又沒定位的也不能濾**（同一個理由）：首頁書法字是 <picture> 裡的
    absolute <img>，濾了 picture 之後 img 改以 0×0 的 picture 定位，整個不見（2026-11-29）。
    下面的 :is(...) 就是「要往下一層」的元素，兩條規則要用同一份清單。 */
+/* 2026-12-03 起「保留原色」的範圍擴大成：照片（有 alt 的 <img>，裝飾圖 alt="" 除外）與按鈕
+   （<button>、role=button、有底色的連結按鈕），學蘋果的哀悼頁——報名活動才不會死氣沉沉。
+   **不想保留原色的照片或按鈕加 .mourning-gray**（已截止活動的海報、訃聞照片）。
+   五處用同一份清單（三個 :has、兩個 :not），改一處要改五處。導覽列的社群圖示連結（nav a）也算按鈕。 */
 html.mourning body > :not(
-    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :has(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, .fixed, [style*="position: fixed"]),
     :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
-  ):not(.mourning-keep),
+  ):not(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a),
 html.mourning body :is(
-    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :has(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, .fixed, [style*="position: fixed"]),
     :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
   ) > :not(
-    :has(.mourning-keep, .fixed, [style*="position: fixed"]),
+    :has(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, .fixed, [style*="position: fixed"]),
     :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
-  ):not(.mourning-keep) {
+  ):not(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a) {
   filter: grayscale(1);
 }
+/* 只認「獨立的 class」：前面要是開頭或空白。直接用 [class*="bg-temple-red"] 會連 App 最外層的
+   `selection:bg-temple-red`（反白選字的顏色）都抓到，整個網站底色變成深灰（2026-12-03 實測踩到）。 */
+/* 導覽列維持原色（2026-12-03 廟方：「導覽列還是灰色」）：裡面全是按鈕，本來就不會被濾；
+   底色寫在 inline style，不受下面的 class 覆寫影響，所以不必另外處理。 */
+/* 按鈕、照片保留原色之後，裝著它們的區塊就不會被濾鏡蓋到，區塊自己的底色與框線要換成同亮度的灰。
+   （裡面的文字、小圖示是子元素，照樣被上面那條濾成灰。）按鈕本身不換。 */
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-bg"], [class*=" bg-temple-bg"]):not(button, a) { background-color: #f1f1f1 !important; }
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-red"], [class*=" bg-temple-red"]):not(button, a) { background-color: #5f5f5f !important; }
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-dark"], [class*=" bg-temple-dark"]):not(button, a) { background-color: #2a2a2a !important; }
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-gold"], [class*=" bg-temple-gold"]):not(button, a) { background-color: rgba(150,150,150,.12) !important; }
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="border-temple-"], [class*=" border-temple-"]):not(button, a) { border-color: #dddddd !important; }
 /* 上面沒濾到的祖先（神像外框等）自己的底色與框線：改成同亮度的灰 */
 html.mourning body { background-color: #f1f1f1 !important; }
 html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddddd !important; }
