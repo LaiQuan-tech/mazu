@@ -620,7 +620,10 @@ html.mourning body :is(
    `selection:bg-temple-red`（反白選字的顏色）都抓到，整個網站底色變成深灰（2026-12-03 實測踩到）。 */
 /* 導覽列：底色與框線灰、裡面的按鈕與圖示保留原色（2026-12-03 廟方：「導覽列還是要灰的，除了按鈕跟照片都是灰的」）。
    導覽列裡全是按鈕所以不會被濾鏡蓋到，底色寫在 inline style，要用 !important 蓋過。 */
-html.mourning nav.fixed { background-color: rgba(241, 241, 241, .97) !important; border-color: #dddddd !important; }
+/* 只在「有底色」時換灰：首頁頂端導覽列是透明底＋白字，硬塗淺灰會把白字吃掉（2026-12-03 廟方回報） */
+html.mourning nav.fixed:not([style*="transparent"]) { background-color: rgba(241, 241, 241, .97) !important; border-color: #dddddd !important; }
+/* 「更多」下拉整塊轉灰（裡面都是 button，會被保留原色規則跳過，所以直接濾） */
+html.mourning .mourning-filter { filter: grayscale(1) !important; }
 /* 按鈕、照片保留原色之後，裝著它們的區塊就不會被濾鏡蓋到，區塊自己的底色與框線要換成同亮度的灰。
    （裡面的文字、小圖示是子元素，照樣被上面那條濾成灰。）按鈕本身不換。 */
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-bg"], [class*=" bg-temple-bg"]):not(button, a) { background-color: #f1f1f1 !important; }

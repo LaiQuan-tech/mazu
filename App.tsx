@@ -3403,7 +3403,7 @@ const App: React.FC = () => {
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {moreOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-44 bg-[#F0E9CE] rounded-xl shadow-lg border border-[#C49820]/40 py-1.5 overflow-hidden">
+                  <div className="mourning-filter absolute right-0 top-full mt-2 w-44 bg-[#F0E9CE] rounded-xl shadow-lg border border-[#C49820]/40 py-1.5 overflow-hidden">
                     {/* 天上聖母經放在下拉「最上面」而不是最下面。
                         這是經典內容不是服務項目，廟方要凸顯它；擺在分隔線下方等於
                         被當成附屬品。用金底＋襯線字與下面那些純文字連結區隔開，
