@@ -32,9 +32,6 @@ export const scriptureCharCount = (text: string): number => text
 export const scriptureScopeSentence = (n: number): string =>
   `本頁誦讀版含爐香讚、淨心等神咒、經文本卷、成道真言與完經讚，全文 ${n.toLocaleString('en-US')} 字（不計標點、唸誦提示與校註）。`;
 
-/** 常被混為一談的「十五大誓願」：出自另一部經，不是本經內容（2026-11-30 廟方提供） */
-export const SCRIPTURE_VOW_NOTE = '常見的「媽祖十五大誓願」出自《太上老君說天妃救苦靈驗經》，並非本經內容。';
-
 /** 比這更長的一句允許從中間折行（手機一行大約放得下 17 個字） */
 export const MAX_UNBREAKABLE = 12;
 
