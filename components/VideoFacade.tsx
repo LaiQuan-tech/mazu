@@ -59,8 +59,14 @@ const VideoFacade: React.FC<{
    * 首頁只有一支、而且就在 Hero 下面，那裡才需要有東西在動。
    */
   livePreview?: boolean;
+  /**
+   * 播放鈕放右下角、改成「播放影片」膠囊，不壓在畫面正中央（2026-12-03 廟方：首頁那支的
+   * 播放鈕剛好蓋住神明的臉）。左下角是影片自己的字幕（「和聖壇 開基天上二聖母」），所以放右邊。
+   * 整張封面仍然可以點。
+   */
+  playCorner?: boolean;
   accent: VideoAccent;
-}> = ({ id, title, cover, coverSrc, portrait, livePreview, accent }) => {
+}> = ({ id, title, cover, coverSrc, portrait, livePreview, playCorner, accent }) => {
   const [playing, setPlaying] = useState(false);
 
   return (
@@ -95,12 +101,21 @@ const VideoFacade: React.FC<{
               className="absolute inset-0 w-full h-full object-cover"
             />
           </picture>
+          {playCorner ? (
+            <span className={`absolute bottom-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 sm:bottom-5 inline-flex items-center gap-2 pl-2 pr-4 py-2 rounded-full ${accent.btn} shadow-lg transition-transform duration-300 group-hover:scale-105`}>
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/5 flex items-center justify-center">
+                <Play className={`w-4 h-4 sm:w-5 sm:h-5 ${accent.icon} translate-x-px`} fill="currentColor" aria-hidden="true" />
+              </span>
+              <span className={`text-sm sm:text-base font-bold tracking-wider ${accent.icon}`}>播放影片</span>
+            </span>
+          ) : (
           <span className="absolute inset-0 flex items-center justify-center">
             {/* 小卡片上 64px 的圓鈕會佔掉四成高度，窄螢幕縮一號 */}
             <span className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full ${accent.btn} flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-110`}>
               <Play className={`w-6 h-6 sm:w-7 sm:h-7 ${accent.icon} translate-x-0.5`} fill="currentColor" aria-hidden="true" />
             </span>
           </span>
+          )}
         </button>
       )}
     </div>
