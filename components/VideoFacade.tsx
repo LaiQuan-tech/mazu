@@ -67,8 +67,10 @@ const VideoFacade: React.FC<{
     // 長寬比兩種狀態共用，換成播放器時版面不會跳
     <div className={`relative overflow-hidden rounded-2xl ${accent.box} ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}>
       {playing ? (
+        // 哀悼灰階期間影片播放時也保留原色（2026-12-03 廟方：「幫媽祖搬家影片也要彩色」）。
+        // 封面是 <button> 本來就保留原色，按下播放換成 iframe 之後就會被濾成灰，所以這裡要標
         <iframe
-          className="absolute inset-0 w-full h-full"
+          className="mourning-keep absolute inset-0 w-full h-full"
           src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
           title={title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"

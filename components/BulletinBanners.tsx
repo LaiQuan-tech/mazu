@@ -254,8 +254,8 @@ const BulletinBanners: React.FC<Props> = ({ items, onOpen }) => {
             type="button"
             onClick={() => onOpen(b)}
             aria-label={`查看公告：${b.title}`}
-            // 哀悼期間照片與按鈕保留原色（2026-12-03），但訃聞那一則維持灰色（廟方：壇主照片維持灰色）
-            className={`${/訃/.test(b.title) ? 'mourning-gray ' : ''}tap group relative shrink-0 w-[86%] sm:w-auto snap-start overflow-hidden
+            // 哀悼期間照片與按鈕保留原色（2026-12-03），訃聞那一則也是（同日廟方：「訃聞的照片也是彩色的」）
+            className={`tap group relative shrink-0 w-[86%] sm:w-auto snap-start overflow-hidden
               rounded-2xl bg-temple-bg shadow-md hover:shadow-xl transition-shadow
               border border-temple-gold/25 text-left`}
           >

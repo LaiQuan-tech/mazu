@@ -600,7 +600,9 @@ select:not([multiple]):not([size]) {
 /* 2026-12-03 起「保留原色」的範圍擴大成：照片（有 alt 的 <img>，裝飾圖 alt="" 除外）與按鈕
    （<button>、role=button、有底色的連結按鈕），學蘋果的哀悼頁——報名活動才不會死氣沉沉。
    **不想保留原色的照片或按鈕加 .mourning-gray**（已截止活動的海報、訃聞照片）。
-   五處用同一份清單（三個 :has、兩個 :not），改一處要改五處。導覽列的社群圖示連結（nav a）也算按鈕。 */
+   五處用同一份清單（三個 :has、兩個 :not），改一處要改五處。
+   第二條最後多一項「按鈕裡面的東西」：按鈕整顆保留原色，但「往下一層」那套規則會鑽進按鈕裡
+   把 absolute 的封面圖濾掉（首頁影片封面就這樣變灰，2026-12-03）。導覽列的社群圖示連結（nav a）也算按鈕。 */
 html.mourning body > :not(
     :has(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, .fixed, [style*="position: fixed"]),
     :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
@@ -611,13 +613,14 @@ html.mourning body :is(
   ) > :not(
     :has(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, .fixed, [style*="position: fixed"]),
     :not(.relative, .absolute, .fixed, .sticky):has(> .absolute, > [style*="position: absolute"])
-  ):not(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a) {
+  ):not(.mourning-keep, img:not(.mourning-gray, .mourning-gray img, [alt=""], [aria-hidden="true"]), button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a, :is(button:not(.mourning-gray), [role="button"], a[class*="bg-temple-"], nav a) *) {
   filter: grayscale(1);
 }
 /* 只認「獨立的 class」：前面要是開頭或空白。直接用 [class*="bg-temple-red"] 會連 App 最外層的
    `selection:bg-temple-red`（反白選字的顏色）都抓到，整個網站底色變成深灰（2026-12-03 實測踩到）。 */
-/* 導覽列維持原色（2026-12-03 廟方：「導覽列還是灰色」）：裡面全是按鈕，本來就不會被濾；
-   底色寫在 inline style，不受下面的 class 覆寫影響，所以不必另外處理。 */
+/* 導覽列：底色與框線灰、裡面的按鈕與圖示保留原色（2026-12-03 廟方：「導覽列還是要灰的，除了按鈕跟照片都是灰的」）。
+   導覽列裡全是按鈕所以不會被濾鏡蓋到，底色寫在 inline style，要用 !important 蓋過。 */
+html.mourning nav.fixed { background-color: rgba(241, 241, 241, .97) !important; border-color: #dddddd !important; }
 /* 按鈕、照片保留原色之後，裝著它們的區塊就不會被濾鏡蓋到，區塊自己的底色與框線要換成同亮度的灰。
    （裡面的文字、小圖示是子元素，照樣被上面那條濾成灰。）按鈕本身不換。 */
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-bg"], [class*=" bg-temple-bg"]):not(button, a) { background-color: #f1f1f1 !important; }
