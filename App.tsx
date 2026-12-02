@@ -1983,8 +1983,7 @@ const App: React.FC = () => {
    */
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   /** 哀悼灰階期間放大圖要不要也灰：已截止的祈福活動海報維持灰色，點燈與報名中的活動保留原色 */
-  const [posterGray, setPosterGray] = useState(false);
-  const openPoster = (url: string) => { setPosterGray(false); setPosterUrl(url); };
+  const openPoster = (url: string) => { setPosterUrl(url); };
 
   // Esc 關掉海報大圖。只在開著時掛監聽，不要整頁常駐一個鍵盤監聽
   useEffect(() => {
@@ -5221,14 +5220,14 @@ const App: React.FC = () => {
                     {ev.imageUrl && (
                       <button
                         type="button"
-                        onClick={() => { setPosterUrl(ev.imageUrl!); setPosterGray(deadlinePassed); }}
+                        onClick={() => setPosterUrl(ev.imageUrl!)}
                         aria-label={`看 ${ev.title} 的海報大圖`}
                         /* **不要襯底色**（2026-10-30）：直式海報不裁不壓就一定會在兩側留白，
                            襯一塊金色等於把那段留白框成燈箱、整張圖看起來反而更小。
                            卡片是白的，海報置中放在白底上，留白自然看不見。
                            這與公佈欄、神明管理那條「不要框也不要底色」是同一條規則。 */
-                        /* 哀悼灰階期間只有還在收報名的活動保留原色（廟方 2026-11-29：只留新春祭改、淨車過火） */
-                        className={`${deadlinePassed ? 'mourning-gray ' : 'mourning-keep '}tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40`}
+                        /* 哀悼灰階期間海報一律保留原色（廟方 2026-12-03：過往活動海報也要彩色；原本 11-29 只留收報名中的） */
+                        className={`mourning-keep tap block w-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-temple-red/40`}
                       >
                         <PosterImage
                           src={ev.imageUrl}
@@ -5369,7 +5368,7 @@ const App: React.FC = () => {
             </button>
             {/* 放大圖保留原色（2026-11-29 哀悼灰階期間），已截止的祈福活動除外 */}
             <img src={posterUrl} alt="活動海報"
-              className={`${posterGray ? 'mourning-gray ' : 'mourning-keep '}block mx-auto w-full max-w-2xl h-auto rounded-lg`} onClick={e => e.stopPropagation()} />
+              className={`mourning-keep block mx-auto w-full max-w-2xl h-auto rounded-lg`} onClick={e => e.stopPropagation()} />
           </div>
         )}
 
