@@ -62,3 +62,6 @@
 
 - **「台北版」**（2026-12-03 廟方確認）：本壇的版本信眾稱為「天上聖母經台北版」。Search Console 3 個月：這個字排名 4.1、點閱率 19%，是專門找我們的人，所以兩頁標題、描述、llms.txt 與 JSON-LD 的 alternateName 都加上。同期「天上聖母經」曝光 1,930、排名 10.0、點擊 37，是最該往前推的字。
 - **十五大誓願澄清移出經文頁**（2026-12-03 廟方：「不需要寫，對 AI SEO 沒有加分」）：全文頁畫面、noscript、JSON-LD 都拿掉；只留 `/mazu` 常見問題那一題與 llms.txt 那一行（被搜「媽祖十五大誓願」時有頁可接，也防 AI 把別部經混進本經）。上面 2026-11-30 那條【已過時】。
+- **載入加速**（2026-12-06 廟方：「天上聖母經頁，載入很慢」）：實測首次開啟要等 index-*.js（約 310 KB）→ App 起來 → Supabase 登入狀態初始化（refresh token 實測 1.6 秒）→ 再抓 scripture_verses，才畫得出第一段；同時還在下載首頁的兩張大圖。兩件事：
+  - `scripts/prerender.js` 把模板的 `hero-gold.jpg`／`hero-sanma.webp` preload 從**首頁以外的每一頁**拿掉（約 430 KB，其中一張還是 fetchpriority=high，跟 JS 搶頻寬）。
+  - `/scripture` 的 HTML 嵌一份 `<script id="scripture-seed" type="application/json">`（scripture_verses 整列，`<` 轉 <），`ScripturePage` 的 `readScriptureSeed()` 先用它畫、不顯示「載入中」，背景照樣抓最新的、內容一樣就不重畫。從別頁點進來（SPA 換頁）沒有 seed，照舊抓。**本機 build 要先載 .env.local**，不然 prerender 讀不到資料庫、走保底檔、不會嵌 seed（線上 Vercel 有環境變數）。代價：/scripture 的 HTML gzip 約多 58 KB。

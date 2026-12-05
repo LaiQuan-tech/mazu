@@ -667,19 +667,22 @@ const fetchBulletins = async () => {
  * 資料庫優先、`scripture-data.json` 保底——與點燈價格、FAQ、神尊名單同一套作法：
  * 廟方在後台改了經文，下次部署就跟上；讀不到資料庫也不會開天窗。
  */
+/** 資料庫讀到的聖母經原始列；讀保底檔時是 null（保底檔沒有 id，前台照舊自己抓） */
+let scriptureSeed = null;
 const fetchScripture = async () => {
   const url = process.env.VITE_SUPABASE_URL;
   const key = process.env.VITE_SUPABASE_ANON_KEY;
   if (url && key) {
     try {
       const res = await fetch(
-        `${url}/rest/v1/scripture_verses?select=section_number,verse,annotation,image_path,display_order&order=display_order`,
+        `${url}/rest/v1/scripture_verses?select=*&order=display_order`,
         { headers: { apikey: key, Authorization: `Bearer ${key}` } },
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = await res.json();
       if (!Array.isArray(rows) || rows.length === 0) throw new Error('沒有資料');
       console.log(`prerender  聖母經來源：資料庫（${rows.length} 段，${rows.filter((r) => r.image_path).length} 段有插圖）`);
+      scriptureSeed = rows;   // 整列原樣嵌進 /scripture 的 HTML，前台不必再抓一次（見 scriptureSeedTag）
       return rows.map((r) => ({ n: r.section_number, verse: r.verse || '', ann: r.annotation || '', image: r.image_path || null }));
     } catch (e) {
       console.log(`prerender  聖母經來源：scripture-data.json（讀資料庫失敗：${e.message}）`);
@@ -1673,6 +1676,25 @@ ${bodyOf(r).map((p) => `        <p>${esc(p)}</p>`).join('\n')}${scriptureText}${
    */
   html = html.replace(/<noscript>[\s\S]*?<\/noscript>/, '');
   html = html.replace('<div id="root"></div>', '<div id="root"></div>\n' + noscript);
+
+  /**
+   * **首頁的大圖只有首頁要預載**（2026-12-06 廟方：「天上聖母經頁，載入很慢」）。
+   * 模板 index.html 預載 hero-gold.jpg（fetchpriority=high）與 hero-sanma.webp，約 430 KB，
+   * 每一頁都繼承了——開聖母經的人先下載兩張根本不會出現的首頁大圖，而且優先權比
+   * 畫面需要的 JS 還高。慢的手機網路上這就是好幾秒。
+   */
+  html = html.replace(/\s*<link rel="preload" href="\/hero-[^"]*"[^>]*>/g, '');
+
+  /**
+   * 聖母經的資料直接嵌進 HTML（同一次 2026-12-06）。原本要等整個 App 起來、
+   * Supabase 的登入狀態初始化完、再去 scripture_verses 抓一次，才畫得出第一段——
+   * 這份資料 build 時已經有了。前台先用這份畫，背景再抓一次最新的（後台改了經文不必等部署）。
+   * `<` 轉成 \u003c：經文或註解裡要是出現 `</script>` 就會把標籤提早關掉。
+   */
+  if (r.path === '/scripture' && scriptureSeed) {
+    html = html.replace('</body>',
+      `  <script id="scripture-seed" type="application/json">${JSON.stringify(scriptureSeed).replace(/</g, '\\u003c')}</script>\n  </body>`);
+  }
 
   const out = resolve(DIST, r.path.slice(1) + '.html');
   mkdirSync(dirname(out), { recursive: true });   // /scripture/full → dist/scripture/full.html

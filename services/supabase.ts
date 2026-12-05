@@ -995,18 +995,21 @@ export const getScriptureVerses = async (): Promise<ScriptureVerseRecord[]> => {
     throw error;
   }
 
-  return (data || []).map((row) => ({
-    id: row.id,
-    sectionNumber: row.section_number,
-    bookPage: row.book_page,
-    verse: row.verse,
-    annotation: row.annotation,
-    imagePath: row.image_path,
-    displayOrder: row.display_order,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  return (data || []).map(mapScriptureRow);
 };
+
+/** scripture_verses 的一列 → 前台格式。/scripture 的 HTML 嵌著的那份（scripture-seed）也走這支 */
+export const mapScriptureRow = (row: any): ScriptureVerseRecord => ({
+  id: row.id,
+  sectionNumber: row.section_number,
+  bookPage: row.book_page,
+  verse: row.verse,
+  annotation: row.annotation,
+  imagePath: row.image_path,
+  displayOrder: row.display_order,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
 
 export const updateScriptureVerse = async (id: string, data: Partial<ScriptureVerseData>): Promise<boolean> => {
   const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };

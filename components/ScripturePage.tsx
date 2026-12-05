@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { ScriptureVerseRecord } from '../types';
-import { getScriptureVerses } from '../services/supabase';
+import { getScriptureVerses, mapScriptureRow } from '../services/supabase';
 // 2026-11-20 起用古代畫紙色票（鍵名同 INK，換回青花紙只要改這一行）
 import { SCROLL as INK, SCROLL_SUTRA as SUTRA, AGED_PAPER_TEXTURE, AGED_PAPER_EDGES } from './inkTheme';
 import { sectionHeading } from '../services/scriptureText';
@@ -31,10 +31,21 @@ const outroLink: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center',
 };
 
+/** /scripture 的 HTML 嵌著的經文（prerender 的 scripture-seed）。沒有或壞掉就回空陣列，照舊去抓 */
+const readScriptureSeed = (): ScriptureVerseRecord[] => {
+  try {
+    const el = document.getElementById('scripture-seed');
+    if (!el?.textContent) return [];
+    const rows = JSON.parse(el.textContent);
+    return Array.isArray(rows) ? rows.map(mapScriptureRow) : [];
+  } catch { return []; }
+};
+
 const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => {
   const [atTop, setAtTop] = useState(true);
-  const [verses, setVerses] = useState<ScriptureVerseRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  // build 時嵌在 HTML 裡的經文（scripts/prerender.js 的 scripture-seed）：有就先用它畫，不必等網路
+  const [verses, setVerses] = useState<ScriptureVerseRecord[]>(readScriptureSeed);
+  const [loading, setLoading] = useState(() => readScriptureSeed().length === 0);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [currentSection, setCurrentSection] = useState(0);
   /**
@@ -68,12 +79,14 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
     };
   }, []);
 
-  // 每次開啟頁面都重新 fetch 最新資料
+  // 每次開啟頁面都重新 fetch 最新資料（後台改了經文不必等部署）。
+  // 有嵌好的那份就不顯示「載入中」、背景抓；內容一樣就不重畫，免得插圖與錨點跳動
   useEffect(() => {
     window.scrollTo(0, 0);
-    setLoading(true);
+    const seeded = verses.length > 0;
+    if (!seeded) setLoading(true);
     getScriptureVerses()
-      .then(setVerses)
+      .then(fresh => setVerses(prev => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh)))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
