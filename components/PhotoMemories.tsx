@@ -1,16 +1,16 @@
 /**
- * 和聖壇的足跡：照片回顧（2026-12-06 廟方試作，放在 /about 的段落之後）。
+ * 和聖壇的足跡：照片回顧（2026-12-06 廟方試作）。
  *
- * 廟方給的是一個 Google 雲端資料夾，依「過去／公益／環島」分三個子資料夾。
- * 照片已縮到最長邊 1200px、去掉 EXIF（手機照片帶 GPS 定位）後放在 public/memories/。
+ * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，三個主題不分頁、混在一起
+ * （廟方：「不要放在關於我們圖文的下面，然後又分三個分類，這樣會看不到」）。
+ * 放在首頁「關於我們」摘要之後，只佔一張照片的高度；手機左右滑、桌機會慢慢自己往左飄，
+ * 手指或滑鼠一碰就停，放開幾秒後再繼續。開了「減少動態效果」的裝置不會自己動。
  *
- * **說明文字是暫代的**：廟方說每張都有說明，但存在雲端硬碟的檔案說明欄，未登入讀不到。
- * 目前這些是看照片寫的（照片上看得到的布條、日期戳記才寫進去，認不出的人一律不寫名字），
- * 廟方給正式文字後直接換掉 caption 即可。年份多半不確定，沒有就不寫，不要猜。
- *
- * 版面是「用木夾子夾起來的照片」（同日廟方改：活潑、歪斜、大小不一，再改成木夾子）：照片不裁切，直橫都整張看得到。點了放大看原圖與說明。
+ * 照片已縮到最長邊 1200px、去掉 EXIF（手機照片帶 GPS 定位），放在 public/memories/。
+ * **說明文字是暫代的**：廟方說每張都有說明，但存在雲端硬碟的檔案說明欄、未登入讀不到；
+ * 暫代文字只寫照片上看得到的（布條、日期戳記），不寫人名、不猜年份。給了正式文字直接換 caption。
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface Memory { src: string; caption: string }
@@ -45,42 +45,77 @@ const THEMES: Theme[] = [
   },
 ];
 
-/** 照片的節奏：角度、寬度、上下錯位依序號輪替（固定，不隨機） */
-const TILTS = [-3.5, 2.5, -1.5, 4, -2.5, 1.5];
-// 手機兩欄大小交錯，桌機三欄上下錯落
-const SIZES = ['w-[46%] sm:w-[30%]', 'w-[40%] sm:w-[24%]', 'w-[42%] sm:w-[27%]', 'w-[48%] sm:w-[32%]', 'w-[44%] sm:w-[25%]'];
-const OFFSETS = [0, 18, 6, 28, 10, 0];
-/** 夾子：相對照片的角度與左右位置（手夾的不會正中、不會筆直），同樣固定輪替 */
-const CLIP_TILTS = [-14, 9, -6, 16, -10, 5, 12];
-const CLIP_X = ['42%', '58%', '36%', '52%', '63%', '45%', '55%'];
-
 /**
- * 木夾子（曬衣夾）。兩片木條＋中間的金屬彈簧，木紋用漸層帶過。
- * 寬:高約 1:3，上半截露在相紙外、下半截夾住相紙。
+ * 木夾子（曬衣夾）的正面。照廟方給的兩張參考照片畫（2026-12-06：「木頭小夾子，應該長這樣比較自然」
+ * ＋「木頭小夾子的正面照給你看」）：
+ * 正面是一整條淺色原木（不是兩根細條），中間偏下一道橫向接縫；
+ * 彈簧是**銀色**鐵絲，從右側凸出一個方形的ㄈ字，不是正面的黑色彈簧圈。寬:高約 1:4。
  */
 const Clothespin: React.FC<{ className?: string; style?: React.CSSProperties }> = ({ className, style }) => (
-  <svg viewBox="0 0 20 62" className={className} style={{ filter: 'drop-shadow(1px 3px 2px rgba(60,35,10,.35))', ...style }} aria-hidden="true">
+  <svg viewBox="0 0 22 80" className={className} style={{ filter: 'drop-shadow(1px 3px 2px rgba(60,35,10,.28))', ...style }} aria-hidden="true">
     <defs>
       <linearGradient id="cp-wood" x1="0" x2="1">
-        <stop offset="0" stopColor="#B98552" />
-        <stop offset=".45" stopColor="#D9AE78" />
-        <stop offset="1" stopColor="#A8743F" />
+        <stop offset="0" stopColor="#D8B77E" />
+        <stop offset=".25" stopColor="#EED6A4" />
+        <stop offset=".75" stopColor="#E9CE97" />
+        <stop offset="1" stopColor="#D3AF74" />
+      </linearGradient>
+      <linearGradient id="cp-wire" x1="0" x2="1">
+        <stop offset="0" stopColor="#8E9399" />
+        <stop offset=".5" stopColor="#E4E7EA" />
+        <stop offset="1" stopColor="#9EA3A8" />
       </linearGradient>
     </defs>
-    {/* 兩片木條：上端稍微張開、下端夾緊 */}
-    <path d="M2 2 Q1 1 3 1 L9 1 Q10 1 10 3 L9.6 60 Q9.5 61 8.5 61 L4 61 Q3 61 3 60 Z" fill="url(#cp-wood)" />
-    <path d="M18 2 Q19 1 17 1 L11 1 Q10 1 10 3 L10.4 60 Q10.5 61 11.5 61 L16 61 Q17 61 17 60 Z" fill="url(#cp-wood)" />
-    <line x1="10" y1="4" x2="10" y2="60" stroke="#7A4E25" strokeWidth=".6" opacity=".6" />
-    {/* 彈簧 */}
-    <rect x="1.5" y="21" width="17" height="4" rx="2" fill="#8D9298" />
-    <rect x="1.5" y="21" width="17" height="1.4" rx=".7" fill="#C9CDD2" />
+    {/* 銀色鐵絲：右側凸出的ㄈ字，先畫才會被木頭壓在後面 */}
+    <path d="M15 30 L20.5 31 L20.5 50 L15 51" fill="none" stroke="url(#cp-wire)" strokeWidth="1.6" strokeLinejoin="round" />
+    {/* 木身 */}
+    <rect x="2" y="1" width="15" height="78" rx="1.4" fill="url(#cp-wood)" />
+    {/* 淡淡的直木紋 */}
+    <path d="M6 3 Q6.5 40 5.8 77 M10 2 Q9.4 35 10.3 78 M13.6 4 Q14 45 13.3 76" stroke="#C9A468" strokeWidth=".4" fill="none" opacity=".5" />
+    {/* 中間偏下的橫向接縫 */}
+    <path d="M2 47.5 L17 47.5" stroke="#B48C55" strokeWidth=".9" />
+    <path d="M2 48.4 L17 48.4" stroke="#F6E3BC" strokeWidth=".5" opacity=".8" />
   </svg>
 );
 
-const PhotoMemories: React.FC = () => {
-  const [tab, setTab] = useState(THEMES[0].key);
-  const [zoom, setZoom] = useState<Memory | null>(null);
-  const theme = THEMES.find(t => t.key === tab) ?? THEMES[0];
+const svgUrl = (x: string) => `url("data:image/svg+xml,${encodeURIComponent(x)}")`;
+/** 亞麻底的淡紙紋 */
+const LINEN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .24  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`);
+/** 麻繩的細雜毛：高頻雜訊只留深色的點 */
+const JUTE_FUZZ = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='8'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.6 1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .1  0 0 0 1.8 -.7'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`);
+
+/** 掛在繩上的節奏：擺動角度、照片寬度、往下垂的距離、夾子角度與位置，依序號輪替（固定，不隨機） */
+const SWINGS = [-4, 3, -2, 5, -3, 2, -5, 4];
+const WIDTHS = ['w-36 sm:w-48', 'w-32 sm:w-40', 'w-40 sm:w-52', 'w-32 sm:w-44', 'w-36 sm:w-48'];
+const DROPS = [6, 16, 2, 12, 20, 8];
+const CLIP_TILTS = [-10, 8, -5, 12, -8, 4, 10];
+const CLIP_X = ['44%', '56%', '40%', '52%', '60%', '47%', '54%'];
+
+const ALL: Array<Memory & { theme: string }> = THEMES.flatMap(t => t.items.map(m => ({ ...m, theme: t.label })));
+
+const PhotoClothesline: React.FC = () => {
+  const [zoom, setZoom] = useState<(Memory & { theme: string }) | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pausedUntil = useRef(0);
+
+  // 慢慢往左飄：每幀捲 0.35px；照片排兩輪，捲過第一輪就跳回開頭，看起來是一條沒有盡頭的繩子
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0; let acc = 0;
+    const step = () => {
+      if (performance.now() > pausedUntil.current) {
+        acc += 0.35;
+        if (acc >= 1) { el.scrollLeft += Math.floor(acc); acc -= Math.floor(acc); }
+        const half = el.scrollWidth / 2;
+        if (el.scrollLeft >= half) el.scrollLeft -= half;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const pause = (ms = 4000) => { pausedUntil.current = performance.now() + ms; };
 
   useEffect(() => {
     if (!zoom) return;
@@ -89,49 +124,49 @@ const PhotoMemories: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [zoom]);
 
+  const loop = [...ALL, ...ALL];
   return (
-    <section className="mt-20 sm:mt-24" aria-labelledby="memories-h">
-      <div className="text-center">
-        <h3 id="memories-h" className="text-2xl sm:text-3xl font-bold text-temple-dark font-serif">和聖壇的足跡</h3>
-        <div className="flex items-center justify-center gap-3 mt-3 mb-6" aria-hidden="true">
-          <span className="w-12 h-px bg-temple-gold/70" />
-          <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
-          <span className="w-12 h-px bg-temple-gold/70" />
-        </div>
-        <div role="tablist" aria-label="照片主題" className="inline-flex gap-2 p-1 rounded-full bg-temple-gold/10 border border-temple-gold/30">
-          {THEMES.map(t => (
-            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-              className={`px-5 sm:px-6 py-2 rounded-full text-base font-medium tracking-wider transition-colors ${
-                tab === t.key ? 'bg-temple-red text-white shadow' : 'text-temple-dark hover:bg-temple-gold/15'}`}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-4 text-gray-600">{theme.intro}</p>
+    // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
+    // 偏米白的相紙、主題做成牛皮紙小標籤
+    <section aria-labelledby="memories-h" className="py-12 sm:py-16 relative overflow-hidden"
+      style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center">
+        <p className="text-[11px] sm:text-xs tracking-[.45em] text-[#8A7458] uppercase pl-[.45em]">Memories</p>
+        <h2 id="memories-h" className="mt-2 text-2xl sm:text-3xl font-medium text-[#3E3226] font-serif tracking-[.2em] pl-[.2em]">和聖壇的足跡</h2>
+        <p className="mt-3 text-sm sm:text-base text-[#7A6A55] tracking-wider">過去的歲月・公益的腳步・隨媽祖環島</p>
       </div>
 
-      {/* 夾起來的照片（2026-12-06 廟方：「活潑一點，像手動圖釘照片，歪歪斜斜，大大小小，輕鬆隨意」，再改成木夾子）。
-          每張有白邊（拍立得）＋頂端一個木夾子，角度、大小、上下位置依序號輪替——**固定不隨機**，
-          不然每次重畫照片都會跳。滑過或點按時轉正、浮起來。 */}
-      <div role="tabpanel" className="mt-12 flex flex-wrap justify-center items-start gap-x-4 gap-y-10 sm:gap-x-8 sm:gap-y-14 px-1">
-        {theme.items.map((m, i) => {
-          const tilt = TILTS[i % TILTS.length];
-          const size = SIZES[i % SIZES.length];
-          return (
-            <figure key={m.src} className={`pin-photo relative ${size}`}
-              style={{ transform: `rotate(${tilt}deg)`, marginTop: OFFSETS[i % OFFSETS.length] }}>
-              {/* 木夾子（同日廟方：「如果改用 wooden clamp 木夾子呢」「夾子也會歪歪斜斜，人沒辦法做出都是筆直的」）：
-                  每個夾子自己的角度與左右位置，不跟照片同步 */}
-              <Clothespin className="absolute -top-7 sm:-top-9 z-10 w-5 sm:w-6 h-auto mourning-keep"
-                style={{ left: CLIP_X[i % CLIP_X.length], transform: `translateX(-50%) rotate(${CLIP_TILTS[i % CLIP_TILTS.length]}deg)` }} />
-              <button type="button" onClick={() => setZoom(m)} aria-label={`放大看：${m.caption}`}
-                className="block w-full text-left bg-white p-2 pb-1 sm:p-3 sm:pb-2 rounded-sm shadow-[0_6px_18px_rgba(60,35,10,.18)]">
-                <img src={m.src} alt={m.caption} loading="lazy" className="w-full block" />
-                <span className="block mt-2 mb-1 text-[13px] sm:text-sm text-gray-700 leading-snug font-serif">{m.caption}</span>
-              </button>
-            </figure>
-          );
-        })}
+      <div className="relative mt-8">
+        {/* 細麻繩（廟方：「繩子細細的就好」）：自然黃麻色、斜向撚股＋細雜毛。固定在畫面上、不跟著捲 */}
+        <div aria-hidden="true" className="absolute left-0 right-0 top-[19px] h-[3px] rounded-full z-0 mourning-keep"
+          style={{ backgroundImage: `${JUTE_FUZZ}, repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
+            boxShadow: '0 2px 2px rgba(70,50,20,.2)' }} />
+        <div ref={trackRef}
+          onPointerDown={() => pause(6000)} onWheel={() => pause()} onTouchStart={() => pause(6000)}
+          onMouseEnter={() => pause(86_400_000)} onMouseLeave={() => pause(1500)} onFocus={() => pause(86_400_000)}
+          className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
+          {loop.map((m, i) => {
+            const k = i % ALL.length;
+            const dup = i >= ALL.length;
+            return (
+              <figure key={i} aria-hidden={dup || undefined}
+                className={`hang-photo relative shrink-0 ${WIDTHS[k % WIDTHS.length]}`}
+                style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
+                <Clothespin className="absolute -top-8 sm:-top-9 z-10 w-5 sm:w-6 h-auto mourning-keep"
+                  style={{ left: CLIP_X[k % CLIP_X.length], transform: `translateX(-50%) rotate(${CLIP_TILTS[k % CLIP_TILTS.length]}deg)` }} />
+                <button type="button" onClick={() => setZoom(m)} tabIndex={dup ? -1 : 0} aria-label={`放大看：${m.caption}`}
+                  className="block w-full text-left bg-[#FBF8F1] p-2 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
+                  {/* 第二輪的 alt 也要有字：喪期灰階把 alt="" 當裝飾圖轉灰，會變成半條繩子是灰的（整個 figure 已經 aria-hidden，讀屏不會念兩次） */}
+                  <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="w-full block" />
+                  {/* 主題：牛皮紙小標籤 */}
+                  <span className="inline-block mt-2 px-1.5 py-px text-[10px] tracking-[.2em] text-[#6B5434] bg-[#D9C3A0] rounded-[1px] mourning-keep">{m.theme}</span>
+                  <span className="block mt-1 text-[13px] text-[#4A3F33] leading-snug font-serif tracking-wide">{m.caption}</span>
+                </button>
+              </figure>
+            );
+          })}
+        </div>
       </div>
 
       {zoom && (
@@ -141,12 +176,12 @@ const PhotoMemories: React.FC = () => {
             className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25">
             <X className="w-6 h-6" />
           </button>
-          <img src={zoom.src} alt={zoom.caption} className="max-w-full max-h-[80vh] rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
-          <p className="mt-4 text-white/90 text-center max-w-xl">{zoom.caption}</p>
+          <img src={zoom.src} alt={zoom.caption} className="max-w-full max-h-[78vh] rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
+          <p className="mt-4 text-white/90 text-center max-w-xl"><span className="text-temple-gold mr-2">{zoom.theme}</span>{zoom.caption}</p>
         </div>
       )}
     </section>
   );
 };
 
-export default PhotoMemories;
+export default PhotoClothesline;

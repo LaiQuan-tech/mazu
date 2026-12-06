@@ -638,8 +638,8 @@ html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddd
    深褐底色換成同亮度的深灰（#2E2A22 → #2a2a2a） */
 html.mourning .mourning-dark-bg { background-color: #2a2a2a !important; }
 
-/* 照片回顧的釘照片（components/PhotoMemories.tsx）：滑過或點按時轉正浮起。
-   transform 寫在行內（各自的角度），這裡用 !important 蓋過去 */
-.pin-photo { transition: transform .25s ease, box-shadow .25s ease; }
-.pin-photo:hover, .pin-photo:focus-within { transform: rotate(0deg) scale(1.04) !important; z-index: 20; }
-@media (prefers-reduced-motion: reduce) { .pin-photo { transition: none; } }
+/* 照片回顧的曬衣繩（components/PhotoMemories.tsx）：滑過或點按時擺正、微微放大。
+   transform 寫在行內（各自的擺動角度），這裡用 !important 蓋過去 */
+.hang-photo { transition: transform .3s ease; }
+.hang-photo:hover, .hang-photo:focus-within { transform: rotate(0deg) scale(1.04) !important; z-index: 20; }
+@media (prefers-reduced-motion: reduce) { .hang-photo { transition: none; } }

@@ -90,6 +90,8 @@ const CalendarPage = lazy(() => import('./components/CalendarPage'));
 // 認識媽祖（/mazu）。帶著農曆換算套件，拆成自己的 chunk
 const MazuPage = lazy(() => import('./components/MazuPage'));
 const BulletinsPage = lazy(() => import('./components/BulletinsPage'));
+// 首頁的照片曬衣繩：在首屏之下，拆成自己的 chunk
+const PhotoClothesline = lazy(() => import('./components/PhotoMemories'));
 // 進香洗澡車。一年只用九天，拆成自己的 chunk，平常的訪客不必下載
 // 緊急祈願燈。整頁就是一張表單，拆成自己的 chunk
 const UrgentPrayerPage = lazy(() => import('./components/UrgentPrayerPage'));
@@ -4278,6 +4280,9 @@ const App: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* 和聖壇的足跡：照片夾在曬衣繩上（2026-12-06 試作，見 components/PhotoMemories.tsx） */}
+      <Suspense fallback={null}><PhotoClothesline /></Suspense>
 
 {/* Deities Section */}
       <section id="deities" className="py-12 sm:py-20 bg-white relative overflow-hidden">
