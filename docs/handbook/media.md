@@ -71,3 +71,4 @@
   - 不再排兩輪做無限循環（看起來每張重複出現）：改成飄到底停 2.5 秒再往回飄。
   - **SQL 已執行**（2026-12-06，以 anon 讀回 15 筆確認）。同日廟方給了新的「由左至右」順序（公益 → 過去 → 環島 → 活動），內建保底的 PHOTOS 已同步；資料庫那邊用一段 UPDATE sort_order（依 image_path 對應，先斷言 15 張）調整，之後改順序請直接在後台用上下箭頭。
   - **放大看時按 Android 的上一頁會離開網站**（同日廟方回報）：開燈箱時 `history.pushState({memoryZoom:true})` 同網址，popstate 就只關燈箱；X、點背景、Esc 也走 history.back() 收回那一筆（X 要 stopPropagation，不然連背景一起觸發、退兩次）。**本機測不了**：localhost 不是正式網域，popstate 時 App 會把根路徑判成法會報名頁；要在 heshengtan.tw 上測。
+  - **後台分頁一開始沒人看得到**（同日廟方問「後台有管理介面嗎」才發現）：新增 Tab 除了 AdminDashboard 的 Tab 型別、allNavItems、分組、render，**還要加進 types.ts 的 ROLE_ALLOWED_TABS**，不然選單過濾掉、任何角色都看不到。已補 admin、staff。

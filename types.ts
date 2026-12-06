@@ -10,10 +10,11 @@ export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = {
 };
 
 export const ROLE_ALLOWED_TABS: Record<AdminRole, string[]> = {
-  admin:   ['vouchers', 'traffic', 'analytics', 'social', 'siteinfo', 'about', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'members', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'receivables', 'photos', 'scripture', 'feasts', 'shower'],
+  admin:   ['vouchers', 'traffic', 'analytics', 'social', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'members', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'receivables', 'photos', 'scripture', 'feasts', 'shower'],
   // 洗澡車給 staff：進香期間是現場同工在發打卡連結，不該每次都找管理員
   // 緊急祈願給 staff：它的本質是「有人出事了要馬上稟告」，卡在管理員身上等於卡住急事
-  staff:   ['traffic', 'siteinfo', 'about', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'feasts', 'shower'],
+  // memories（和聖壇的足跡，2026-12-06）跟 about／faq 同類，admin 與 staff 都給——**新增後台分頁一定要加進這裡，不然沒有人看得到**
+  staff:   ['traffic', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'feasts', 'shower'],
   // 信眾資訊給 finance（廟方 2026-10-30：「財務是最容易幫忙代報名的，他要看到信眾那頁」）。
   // **代價要知道**：那一頁同時有「合併／拆分」的名冊校正工具，而 `is_admin()` 只看
   // admin_profiles 有沒有這個 user_id、不分角色，所以財務按得動那些按鈕。
