@@ -1,5 +1,5 @@
 /**
- * 和聖壇的足跡：照片回顧（2026-12-06 廟方試作）。
+ * 和聖壇的足跡：照片回顧（2026-12-06 廟方試作）。前台大標 2026-12-07 改「媽祖身邊的日子」（小標「承願而行」），後台分頁名稱仍叫「和聖壇的足跡」。
  *
  * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，不分類（不標主題）
  * （廟方：「不要放在關於我們圖文的下面，然後又分三個分類，這樣會看不到」）。
@@ -213,7 +213,7 @@ const PhotoClothesline: React.FC = () => {
           承願而行
           <span className="w-8 h-1 bg-temple-gold" />
         </h2>
-        <h3 id="memories-h" className="text-4xl font-bold text-temple-dark font-serif">和聖壇的足跡</h3>
+        <h3 id="memories-h" className="text-4xl font-bold text-temple-dark font-serif">媽祖身邊的日子</h3>
         <div className="flex items-center justify-center gap-3 mt-3 mb-2" aria-hidden="true">
           <span className="w-12 h-px bg-temple-gold/70" />
           <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />

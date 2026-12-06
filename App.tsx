@@ -4289,13 +4289,25 @@ const App: React.FC = () => {
               </div>
 
               {/* 首頁這段是摘要，完整沿革與照片在 /about */}
+              <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 onClick={() => goToPage('about')}
-                className="mt-8 inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-temple-gold/60 text-temple-red hover:bg-temple-gold/10 transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-temple-gold/60 text-temple-red hover:bg-temple-gold/10 transition-colors"
               >
                 更多
                 <ChevronRight className="w-4 h-4" />
               </button>
+              {/* 首頁到「認識媽祖」的入口（2026-12-07 強化媽祖 AI SEO）：**要用真的 <a href>**，
+                  爬蟲只跟 href 走，button 的 onClick 它看不到；點擊仍走 SPA 換頁 */}
+              <a
+                href="/mazu"
+                onClick={e => { e.preventDefault(); goToPage('mazu'); }}
+                className="mourning-keep inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-temple-gold/60 text-temple-red hover:bg-temple-gold/10 transition-colors"
+              >
+                認識媽祖
+                <ChevronRight className="w-4 h-4" />
+              </a>
+              </div>
             </div>
           </div>
         </div>
@@ -4466,32 +4478,35 @@ const App: React.FC = () => {
           <h3 className="sr sr-up sr-d1 text-4xl font-bold text-temple-dark mb-2 font-serif">
             媽祖救眾生發慈悲
           </h3>
-          <div className="sr sr-up sr-d1 flex items-center justify-center gap-3 mt-3 mb-12">
+          <div className="sr sr-up sr-d1 flex items-center justify-center gap-3 mt-3 mb-8 md:mb-12">
             <span className="w-12 h-px bg-temple-gold/70" />
             <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
             <span className="w-12 h-px bg-temple-gold/70" />
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
+          {/* 手機改成「圖示在左、文字在右」的橫式小卡（2026-12-07 廟方：首頁過長，服務區也縮短）；md 以上照舊三欄直式卡 */}
+          <div className="grid md:grid-cols-3 gap-4 md:gap-8">
             {/* Service 1 —— 只做進場，**不要加視差**。
                 曾經給三張卡不同的位移做高低錯落，結果捲動時三欄不齊，看起來像沒對好。
                 卡片自己有 hover:-translate-y-2，那是第二個 transform；
                 視差若寫在同一層，JS 寫的 inline transform 會把 hover 的位移吃掉。 */}
             <div className="sr sr-up h-full">
-            <div className="h-full group bg-temple-bg p-8 rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100 relative overflow-hidden">
+            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100 relative overflow-hidden">
               <div className="absolute top-0 right-0 bg-temple-gold text-white text-xs px-2 py-1 font-bold rounded-bl-lg">
                 熱門服務
               </div>
-              <div className="w-16 h-16 bg-temple-red rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
-                <HeartHandshake className="w-8 h-8 text-white" />
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+                <HeartHandshake className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
-              <h4 className="text-2xl font-bold mb-4 font-serif text-temple-dark">問事服務</h4>
-              <p className="text-gray-600 mb-6">
+              <div className="flex-1 min-w-0">
+              <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">問事服務</h4>
+              <p className="text-gray-600 text-[15px] md:text-base leading-relaxed mb-2 md:mb-6">
                 事業、感情、家運遇有瓶頸，誠心向神明請示。本壇提供一對一專人解籤與問事服務。
               </p>
               <button onClick={() => goToPage('booking')} className="text-temple-red font-bold hover:text-temple-gold inline-flex items-center">
                 線上預約 <ChevronRight className="w-4 h-4 ml-1" />
               </button>
+              </div>
             </div>
             </div>
 
@@ -4501,34 +4516,38 @@ const App: React.FC = () => {
                 所以位置換了之後延遲要留在原位，不要跟著卡片一起搬。 */}
             {/* Service 2 */}
             <div className="sr sr-up sr-d1 h-full">
-            <div className="h-full group bg-temple-bg p-8 rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
-              <div className="w-16 h-16 bg-temple-red rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
                 {/* 太極（2026-11-10 廟方要求，原本是 Sparkles）。不用 ☯ 字元的理由見 TaijiIcon */}
-                <TaijiIcon className="w-8 h-8 text-white" />
+                <TaijiIcon className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
-              <h4 className="text-2xl font-bold mb-4 font-serif text-temple-dark">祈福法會</h4>
-              <p className="text-gray-600 mb-6">
+              <div className="flex-1 min-w-0">
+              <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">祈福法會</h4>
+              <p className="text-gray-600 text-[15px] md:text-base leading-relaxed mb-2 md:mb-6">
                 舉辦各式祈福法會，為信眾消災解厄、增福添壽，並提供個人與闔家平安祈福登記。
               </p>
               <button onClick={() => goToPage('blessing')} className="text-temple-red font-bold hover:text-temple-gold inline-flex items-center">
                 立即報名 <ChevronRight className="w-4 h-4 ml-1" />
               </button>
+              </div>
             </div>
             </div>
 
             {/* Service 3 */}
             <div className="sr sr-up sr-d2 h-full">
-            <div className="h-full group bg-temple-bg p-8 rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
-              <div className="w-16 h-16 bg-temple-red rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
-                <Flame className="w-8 h-8 text-white" />
+            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+                <Flame className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
-              <h4 className="text-2xl font-bold mb-4 font-serif text-temple-dark">光明燈 / 安太歲</h4>
-              <p className="text-gray-600 mb-6">
+              <div className="flex-1 min-w-0">
+              <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">光明燈 / 安太歲</h4>
+              <p className="text-gray-600 text-[15px] md:text-base leading-relaxed mb-2 md:mb-6">
                 農曆新年期間，提供太歲祈安燈、光明前程祈福燈、財源廣進財利燈、本命神明祈願燈，祈求流年順遂，元辰光彩。
               </p>
               <button onClick={() => goToPage('lamps')} className="text-temple-red font-bold hover:text-temple-gold inline-flex items-center">
                 立即登記 <ChevronRight className="w-4 h-4 ml-1" />
               </button>
+              </div>
             </div>
             </div>
 

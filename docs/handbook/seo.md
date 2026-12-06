@@ -163,3 +163,9 @@
 - 接法是 SitePage／PAGE_PATHS（同 /calendar），另外手動改了：vercel.json rewrite、public/llms.txt「其他」、index.html 首頁 noscript 清單、lib/kb-search.ts 的主題詞。
 
 - **「媽祖」只加在重點標題**（2026-12-03 廟方同意）：首頁標題「台北和聖壇｜像家就是家的媽祖廟｜問事、點燈與法會」（index.html 三處＋App.tsx titles.home）、首頁描述「主祀天上聖母（媽祖）」、問事頁「台北問事・向媽祖預約問事｜…」（App.tsx＋prerender）。名稱維持「和聖壇」不改：Search Console 3 個月「和聖壇」1.4、「台北和聖壇」1.3、「古亭和聖壇」1.2 名，品牌字已經第一。**不要每頁都塞「媽祖」**，會被當成關鍵字堆砌。
+
+- **媽祖 AI SEO 第一批**（2026-12-07）：
+  - index.html 的 #temple：alternateName 加「台北和聖壇」等；`knowsAbout` 媽祖（sameAs 維基）＋問事、解籤等；`subjectOf` 指 /mazu；`sameAs` 補 FB／IG／TikTok／Google 地圖短網址（原本只有 LINE）；`hasMap`。社群網址取自正式站頁尾（後台「社群」欄），後台改了這裡要跟著改。
+  - 首頁「關於我們」的「更多」旁加 `<a href="/mazu">認識媽祖</a>`（真的 href，爬蟲才跟得到；mourning-keep）。
+  - /mazu 常見問題加「第一次拜媽祖要注意什麼？」「媽祖籤詩怎麼解？」（content/mazu.json，FAQPage 同步）。
+  - **IndexNow**：金鑰檔 `public/6976622dc5e3e5c651b368bf7d27b0ac.txt`，`scripts/indexnow.js` 接在 build 最後，只在 VERCEL_ENV=production 送 sitemap 網址，失敗不擋建置。Bing Webmaster Tools 由廟方自己登入，從 Google Search Console 匯入驗證。
