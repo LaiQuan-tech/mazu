@@ -3457,3 +3457,72 @@ export const saveRelocationReport = async (r: RelocationReport): Promise<void> =
     [{ key: RELOCATION_REPORT_KEY, value: JSON.stringify(r), updated_at: new Date().toISOString() }], { onConflict: 'key' });
   if (error) { console.error('Error saving relocation report:', error); throw error; }
 };
+
+// ─── 和聖壇的足跡（photo_memories.sql，首頁曬衣繩，2026-12-06）─────────────────
+export interface PhotoMemory {
+  id: string;
+  sortOrder: number;
+  /** `/memories/xxx.jpg`＝網站內建；其餘是 site-images bucket 的路徑 */
+  imagePath: string;
+  caption: string;
+  isVisible: boolean;
+}
+
+const mapMemory = (r: any): PhotoMemory => ({
+  id: r.id, sortOrder: r.sort_order ?? 0, imagePath: r.image_path ?? '', caption: r.caption ?? '', isVisible: r.is_visible !== false,
+});
+
+/** 照片網址：內建的直接用，上傳的走 /si/ 代理（見 getSiteImagePublicUrl） */
+export const memoryImageUrl = (path: string): string => (path.startsWith('/') ? path : getSiteImagePublicUrl(path));
+
+/** 前台用 includeHidden=false（RLS 本來就只給顯示中的）；表還沒建時回 null，前台退回內建清單 */
+export const getPhotoMemories = async (includeHidden = false): Promise<PhotoMemory[] | null> => {
+  let q = supabase.from('photo_memories').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+  if (!includeHidden) q = q.eq('is_visible', true);
+  const { data, error } = await q;
+  if (error) { if (isMissing(error)) return null; console.error(error); throw error; }
+  return (data ?? []).map(mapMemory);
+};
+
+export const updatePhotoMemory = async (id: string, p: Partial<Pick<PhotoMemory, 'caption' | 'isVisible' | 'sortOrder'>>): Promise<void> => {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (p.caption !== undefined) row.caption = p.caption;
+  if (p.isVisible !== undefined) row.is_visible = p.isVisible;
+  if (p.sortOrder !== undefined) row.sort_order = p.sortOrder;
+  const { error } = await supabase.from('photo_memories').update(row).eq('id', id);
+  if (error) throw error;
+};
+
+export const reorderPhotoMemories = async (ids: string[]): Promise<void> => {
+  for (let i = 0; i < ids.length; i++) {
+    const { error } = await supabase.from('photo_memories').update({ sort_order: i }).eq('id', ids[i]);
+    if (error) throw error;
+  }
+};
+
+/**
+ * 上傳一張新照片並排到最後。**一定重新編碼一次**：shrinkImage 遇到夠小的檔案會原檔上傳，
+ * 手機照片原檔帶 EXIF（含 GPS 拍攝地點），這裡的照片是要公開在首頁的，不可以把定位一起送出去。
+ */
+export const addPhotoMemory = async (file: File, sortOrder: number): Promise<PhotoMemory> => {
+  let blob: Blob = await shrinkImage(file, 1600, 0.82);
+  if (blob === file) {
+    const bmp = await createImageBitmap(file);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d')!.drawImage(bmp, 0, 0);
+    blob = await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('照片轉檔失敗'))), 'image/jpeg', 0.85));
+  }
+  const path = `memories/${Date.now()}.jpg`;
+  const up = await supabase.storage.from(SITE_IMAGES_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600', upsert: false });
+  if (up.error) throw up.error;
+  const { data, error } = await supabase.from('photo_memories').insert({ image_path: path, caption: '', sort_order: sortOrder, is_visible: false }).select('*').single();
+  if (error) throw error;
+  return mapMemory(data);
+};
+
+/** 刪掉一張。上傳的連 storage 的圖檔一起刪；內建的（/memories/）只刪紀錄 */
+export const deletePhotoMemory = async (m: PhotoMemory): Promise<void> => {
+  const { error } = await supabase.from('photo_memories').delete().eq('id', m.id);
+  if (error) throw error;
+  if (!m.imagePath.startsWith('/')) await supabase.storage.from(SITE_IMAGES_BUCKET).remove([m.imagePath]);
+};

@@ -7,6 +7,7 @@ import { getBookings, updateBookingStatus, updateBookingDivineMessage, getDonati
 import AdminAboutTab from './AdminAboutTab';
 import AdminRelocationTab from './AdminRelocationTab';
 import AdminFaqTab from './AdminFaqTab';
+import AdminMemoriesTab from './AdminMemoriesTab';
 import AdminHomeVideoSection from './AdminHomeVideoSection';
 import AdminScriptureFullText from './AdminScriptureFullText';
 import AdminVouchersTab from './AdminVouchersTab';
@@ -40,7 +41,7 @@ import {
   ChevronUp, ChevronsUpDown, CalendarClock, Activity, Sparkles, MapPin, Baby, ShowerHead,
   Eye, EyeOff, ShoppingBag, Wrench, Receipt, Send, Check, Home} from 'lucide-react';
 
-type Tab = 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent';
+type Tab = 'memories' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent';
 
 interface AdminDashboardProps {
   onBack: () => void;
@@ -9167,6 +9168,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     { key: 'about',       label: '關於我們',   icon: <FileText className="w-4 h-4" /> },
     { key: 'relocation',  label: '遷址募款',   icon: <HeartHandshake className="w-4 h-4" /> },
     { key: 'faq',         label: '常見問題',   icon: <BookOpenCheck className="w-4 h-4" /> },
+    { key: 'memories',    label: '和聖壇的足跡', icon: <ImageIcon className="w-4 h-4" /> },
     { key: 'feasts',      label: '歲時節慶', icon: <CalendarClock className="w-4 h-4" /> },
     { key: 'urgent',      label: '緊急祈願', icon: <Flame className="w-4 h-4" /> },
     { key: 'shower',      label: '沐浴車',   icon: <ShowerHead className="w-4 h-4" /> },
@@ -9259,7 +9261,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
      * 改成以 keys 為準的同時把它們設回原樣——**廟方每天在用的選單，沒有被要求就不要動**。
      */
     { title: '名單與帳務', keys: ['members', 'roster', 'repairs', 'receivables', 'vouchers', 'traffic'] },
-    { title: '網站內容',   keys: ['bulletins', 'deities', 'about', 'relocation', 'faq', 'feasts', 'shower', 'photos', 'scripture'] },
+    { title: '網站內容',   keys: ['bulletins', 'deities', 'about', 'memories', 'relocation', 'faq', 'feasts', 'shower', 'photos', 'scripture'] },
     { title: '系統設定',   keys: ['siteinfo', 'analytics', 'social'] },
   ];
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
@@ -9447,6 +9449,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'about' && <AdminAboutTab />}
               {tab === 'relocation' && <AdminRelocationTab />}
               {tab === 'faq' && <AdminFaqTab />}
+              {tab === 'memories' && <AdminMemoriesTab />}
               {tab === 'feasts' && <AdminFeastsTab />}
               {tab === 'urgent' && <AdminUrgentTab onPendingChange={setUrgentPending} />}
               {tab === 'shower' && <AdminShowerTab />}

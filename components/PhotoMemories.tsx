@@ -3,40 +3,41 @@
  *
  * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，不分類（不標主題）
  * （廟方：「不要放在關於我們圖文的下面，然後又分三個分類，這樣會看不到」）。
- * 放在首頁「關於我們」摘要之後，只佔一張照片的高度；手機左右滑、桌機會慢慢自己往左飄，
+ * 放在首頁「關於我們」摘要之後，只佔一張照片的高度；手機左右滑、也會慢慢自己來回飄（每張只出現一次），
  * 手指或滑鼠一碰就停，放開幾秒後再繼續。開了「減少動態效果」的裝置不會自己動。
+ * 照片與說明來自後台「和聖壇的足跡」（photo_memories 表，AdminMemoriesTab）；表還沒建或讀不到時用下面內建的 PHOTOS。
  *
  * 照片已縮到最長邊 1200px、去掉 EXIF（手機照片帶 GPS 定位），放在 public/memories/。
  * 說明文字全部是廟方小編寫的正式文字（2026-12-06），一字不改、換行照原文。
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { getPhotoMemories, memoryImageUrl } from '../services/supabase';
 
 interface Memory { src: string; caption: string }
 
 /**
  * 15 張照片，不分類（2026-12-06 廟方：「同資料夾的照片放在一起即可，不分類」）。
- * 雲端資料夾原本分過去／公益／環島三個子資料夾＋根目錄 4 張；這裡把老照片、公益、環島、活動穿插排，
- * 繩上相鄰的兩張不會是同一類。檔名的 past／charity／island／more 只是來源資料夾，畫面上不顯示。
+ * 順序照廟方同日給的「由左至右」（公益 → 過去 → 環島 → 活動）。正式來源是後台 photo_memories，這份只是讀不到時的保底。檔名的 past／charity／island／more 只是來源資料夾，畫面上不顯示。
  * caption：全部是廟方給的正式文字（2026-12-06），**一字不改、換行照原文**（畫面用 whitespace-pre，不自動折行）。
  * 廟方是「從左到右第幾張」在講，就是這個陣列的順序——**不要再調換順序**，不然對不上。
  */
 const PHOTOS: Memory[] = [
-  { src: '/memories/past-1.jpg',    caption: '照片裡的人慢慢老去\n守護的信念卻一代一代留下' },
-  { src: '/memories/charity-1.jpg', caption: '幹部們凝聚每一份善念將愛化作實際行動\n大家一起到社區發愛心物資，齊心做公益' },
-  { src: '/memories/more-3.jpg',    caption: '相同的信仰牽起彼此，義子女齊聚\n讓這份福氣與愛長存' },
-  { src: '/memories/island-1.jpg',  caption: '揹著媽祖環島\n扛起的不是重量而是信仰\n每一步都是對土地最溫柔的守護' },
-  { src: '/memories/past-2.jpg',    caption: '民國73年創立，前身聖鳳壇\n主祀開基天上二聖母\n慈悲濟世、護佑地方' },
-  { src: '/memories/more-1.jpg',    caption: '傳承的不只是科儀\n更是一份敬天惜福的心' },
+  { src: '/memories/charity-3.jpg', caption: '2026年亞特盃心智障礙運動會\n熱血的一天　在這場運動會並肩一起\n將愛與溫暖傳遞給每位天使勇者' },
+  { src: '/memories/charity-1.jpg', caption: '幹部們凝聚每一份善念將愛化作實際行動\n大家一起到社區發愛心物資　齊心做公益' },
+  { src: '/memories/charity-4.jpg', caption: '感謝書子老師無私分享ESG 環保課題\n從認識到實踐　讓環保不只是口號\n而是生活中的每一份用心' },
   { src: '/memories/charity-2.jpg', caption: '送物資到毛小孩之家\n將每一份善心大德的愛分享出去讓善循環' },
-  { src: '/memories/island-2.jpg',  caption: '副壇主抱著二媽初次渡海\n迎風笑看浪花在乘風破浪中感受守護彼此的安穩力量' },
-  { src: '/memories/past-3.jpg',    caption: '信仰教會我們慈悲\n而慈悲，是願意溫柔地靠近每一個人' },
-  { src: '/memories/more-2.jpg',    caption: '一雙溫暖的手承接了歲月的虔誠\n讓信仰的香火在笑容裡代代相傳' },
-  { src: '/memories/charity-3.jpg', caption: '2026年亞特盃心智障礙運動會\n熱血的一天！在這場運動會並肩一起\n將愛與溫暖傳遞給每位天使勇者' },
-  { src: '/memories/island-3.jpg',  caption: '2025年環島\n我們與二媽在武嶺' },
-  { src: '/memories/past-4.jpg',    caption: '願初心不變善緣相傳\n兩代守護\n讓這份信念與香火延續不息' },
-  { src: '/memories/more-4.jpg',    caption: '濟公師父：\n「笑看紅塵煩惱散，\n一扇清風拂心安，隨緣自在皆歡喜。」' },
-  { src: '/memories/charity-4.jpg', caption: '感謝書子老師無私分享ESG 環保課題\n從認識到實踐，讓環保不只是口號\n而是生活中的每一份用心' },
+  { src: '/memories/past-1.jpg', caption: '照片裡的人慢慢老去\n守護的信念卻一代一代留下' },
+  { src: '/memories/past-4.jpg', caption: '願初心不變善緣相傳\n兩代守護\n讓這份信念與香火延續不息' },
+  { src: '/memories/past-3.jpg', caption: '信仰教會我們慈悲\n而慈悲　是願意溫柔地靠近每一個人' },
+  { src: '/memories/past-2.jpg', caption: '民國73年創立　前身聖鳳壇\n主祀開基天上二聖母\n慈悲濟世　護佑地方' },
+  { src: '/memories/island-3.jpg', caption: '2025年環島\n我們與二媽在武嶺' },
+  { src: '/memories/island-2.jpg', caption: '副壇主抱著二媽初次渡海\n迎風笑看浪花在乘風破浪中感受守護彼此的安穩力量' },
+  { src: '/memories/island-1.jpg', caption: '揹著媽祖環島\n扛起的不是重量而是信仰\n每一步都是對土地最溫柔的守護' },
+  { src: '/memories/more-1.jpg', caption: '傳承的不只是科儀\n更是一份敬天惜福的心' },
+  { src: '/memories/more-2.jpg', caption: '一雙溫暖的手承接了歲月的虔誠\n讓信仰的香火在笑容裡代代相傳' },
+  { src: '/memories/more-3.jpg', caption: '相同的信仰牽起彼此　義子女齊聚\n讓這份福氣與愛長存' },
+  { src: '/memories/more-4.jpg', caption: '濟公師父\n笑看紅塵煩惱散\n一扇清風拂心安　隨緣自在皆歡喜' },
 ];
 
 /**
@@ -87,40 +88,68 @@ const DROPS = [6, 16, 2, 12, 20, 8];
 const CLIP_TILTS = [-10, 8, -5, 12, -8, 4, 10];
 const CLIP_X = ['44%', '56%', '40%', '52%', '60%', '47%', '54%'];
 
-const ALL = PHOTOS;
+/**
+ * 說明不顯示標點（2026-12-06 廟方：「照片都不要標點符號」）。後台照樣可以打標點，這裡統一拿掉：
+ * 句中的換成全形空白（留住停頓），括號引號直接拿掉，行尾的不留。**換行一個都不動**（小編排的版）。
+ */
+export const stripCaptionPunct = (t: string): string => t.split('\n').map(line =>
+  line.replace(/[「」『』（）()]/g, '').replace(/\s*[，、；：！？。,;:!?]+\s*/g, '　').replace(/　+/g, '　').replace(/^[　 ]+|[　 ]+$/g, ''),
+).join('\n');
 
 const PhotoClothesline: React.FC = () => {
   const [zoom, setZoom] = useState<Memory | null>(null);
+  // 後台的照片（photo_memories）；讀不到（表還沒建、斷線）就用內建的 PHOTOS
+  const [photos, setPhotos] = useState<Memory[]>(PHOTOS);
+  useEffect(() => {
+    let alive = true;
+    getPhotoMemories().then(rows => {
+      if (alive && rows && rows.length > 0) setPhotos(rows.map(r => ({ src: memoryImageUrl(r.imagePath), caption: r.caption })));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
 
-  // 慢慢往左飄：每幀捲 0.35px；照片排兩輪，捲過第一輪就跳回開頭，看起來是一條沒有盡頭的繩子
+  // 慢慢飄：每幀 0.35px，飄到底停 2.5 秒再往回飄（廟方：「重複的照片移除」——原本排兩輪做無限循環，看起來每張都出現兩次）
   useEffect(() => {
     const el = trackRef.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let raf = 0; let acc = 0;
+    let raf = 0; let acc = 0; let dir = 1;
     const step = () => {
-      if (performance.now() > pausedUntil.current) {
+      const max = el.scrollWidth - el.clientWidth;
+      if (max > 0 && performance.now() > pausedUntil.current) {
         acc += 0.35;
-        if (acc >= 1) { el.scrollLeft += Math.floor(acc); acc -= Math.floor(acc); }
-        const half = el.scrollWidth / 2;
-        if (el.scrollLeft >= half) el.scrollLeft -= half;
+        if (acc >= 1) { el.scrollLeft += dir * Math.floor(acc); acc -= Math.floor(acc); }
+        if ((dir > 0 && el.scrollLeft >= max - 1) || (dir < 0 && el.scrollLeft <= 0)) { dir = -dir; pausedUntil.current = performance.now() + 2500; }
       }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [photos]);
   const pause = (ms = 4000) => { pausedUntil.current = performance.now() + ms; };
 
+  /**
+   * 放大看時按手機的「上一頁」要回到首頁、不是離開網站（2026-12-06 廟方：「android 手機點照片放大後，
+   * 按預設瀏覽器回上一頁，會跳出官網」）。打開時推一筆同網址的歷史紀錄，上一頁就只是把它彈掉、關燈箱；
+   * 用 X、點背景、Esc 關的時候也走 history.back()，把那一筆收回，不然歷史裡會多一筆、要按兩次才離開。
+   */
+  const openZoom = (m: Memory) => {
+    setZoom(m);
+    window.history.pushState({ ...(window.history.state ?? {}), memoryZoom: true }, '', window.location.href);
+  };
+  const closeZoom = () => {
+    if (window.history.state?.memoryZoom) window.history.back(); else setZoom(null);
+  };
   useEffect(() => {
     if (!zoom) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(null); };
+    const onPop = () => setZoom(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeZoom(); };
+    window.addEventListener('popstate', onPop);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); };
   }, [zoom]);
 
-  const loop = [...ALL, ...ALL];
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
@@ -144,25 +173,22 @@ const PhotoClothesline: React.FC = () => {
           onMouseEnter={() => pause(86_400_000)} onMouseLeave={() => pause(1500)} onFocus={() => pause(86_400_000)}
           className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pt-10 pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
-          {loop.map((m, i) => {
-            const k = i % ALL.length;
-            const dup = i >= ALL.length;
+          {photos.map((m, k) => {
             return (
-              <figure key={i} aria-hidden={dup || undefined}
+              <figure key={m.src}
                 className={`hang-photo relative shrink-0 w-max ${WIDTHS[k % WIDTHS.length]}`}
                 style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
                 {/* 夾子只夾住相紙上方的白邊（2026-12-06 廟方：「木頭夾子小一點，不要遮到照片中的人物」）：
                     寬 14／16px（高約 51／58px），往上推到下緣只吃進白邊 8px 左右 */}
                 <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto mourning-keep"
                   style={{ left: CLIP_X[k % CLIP_X.length], transform: `translateX(-50%) rotate(${CLIP_TILTS[k % CLIP_TILTS.length]}deg)` }} />
-                <button type="button" onClick={() => setZoom(m)} tabIndex={dup ? -1 : 0} aria-label={`放大看：${m.caption}`}
+                <button type="button" onClick={() => openZoom(m)} aria-label={`放大看：${m.caption}`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
-                  {/* 第二輪的 alt 也要有字：喪期灰階把 alt="" 當裝飾圖轉灰，會變成半條繩子是灰的（整個 figure 已經 aria-hidden，讀屏不會念兩次） */}
                   {/* w-0＋min-w-full：照片不參與量寬（不然 1200px 的原圖會把 w-max 的相紙撐爆），寬度只由 min-w 與說明文字決定 */}
                   <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="block w-0 min-w-full" />
                   {/* **只在小編打的換行處換行**（2026-12-06 廟方：「文字已經有小編精心排版，不要擅自換行，變更排版」）：
                       whitespace-pre＝不自動折行；一行比照片寬時，是相紙變寬，不是字被折下去 */}
-                  <span className="block mt-2 text-[13px] sm:text-sm text-[#4A3F33] leading-relaxed font-serif tracking-wide whitespace-pre">{m.caption}</span>
+                  <span className="block mt-2 text-[13px] sm:text-sm text-[#4A3F33] leading-relaxed font-serif tracking-wide whitespace-pre">{stripCaptionPunct(m.caption)}</span>
                 </button>
               </figure>
             );
@@ -172,13 +198,13 @@ const PhotoClothesline: React.FC = () => {
 
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label={zoom.caption}
-          className="fixed inset-0 z-[80] bg-black/85 flex flex-col items-center justify-center p-4" onClick={() => setZoom(null)}>
-          <button type="button" aria-label="關閉" onClick={() => setZoom(null)}
+          className="fixed inset-0 z-[80] bg-black/85 flex flex-col items-center justify-center p-4" onClick={closeZoom}>
+          <button type="button" aria-label="關閉" onClick={e => { e.stopPropagation(); closeZoom(); }}
             className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25">
             <X className="w-6 h-6" />
           </button>
           <img src={zoom.src} alt={zoom.caption} className="max-w-full max-h-[78vh] rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
-          <p className="mt-4 text-white/90 text-center whitespace-pre leading-relaxed text-[15px] sm:text-base">{zoom.caption}</p>
+          <p className="mt-4 text-white/90 text-center whitespace-pre leading-relaxed text-[15px] sm:text-base">{stripCaptionPunct(zoom.caption)}</p>
         </div>
       )}
     </section>

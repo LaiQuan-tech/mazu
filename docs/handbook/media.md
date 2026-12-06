@@ -63,3 +63,11 @@
   - （已過時：全部換成正式文字了）原本的暫代說明：廟方說每張都有說明，但在雲端硬碟的檔案說明欄、未登入讀不到；暫代文字只寫照片上看得到的（布條、日期戳記），不寫人名、不猜年份。給了正式文字直接改 THEMES 裡的 caption。
   - 「過去」第 2 張照片拍到「聖鳳壇」匾額＝和聖壇前身（關於我們的沿革有寫），日期戳記 90 2 13。
   - 照片有 alt，喪期灰階會自動保留原色。之後照片多了，可以考慮改由後台上傳（同神尊、關於我們）。
+
+- **和聖壇的足跡：後台管理＋去標點＋不重複**（2026-12-06 廟方：「照片都不要標點符號，重複的照片移除」「後台幫我建上這些照片與文字的功能」）：
+  - 資料表 `photo_memories`（supabase/migrations/photo_memories.sql，帶入現有 15 張、說明已去標點；還原檔 photo_memories_rollback.sql）。`image_path` 以 `/` 開頭＝網站內建（public/memories），否則是 site-images bucket 的 `memories/…`（前台走 /si/）。RLS：anon 只讀 is_visible、管理員 is_admin() 全權。
+  - 後台「網站內容 → 和聖壇的足跡」（`AdminMemoriesTab`）：上傳（多張）、說明（離開欄位存、換行照打）、上下移（＝繩上左右順序）、顯示／隱藏、刪除（上傳的連 storage 檔一起刪）。**新上傳的先隱藏**，寫好說明再打開。上傳一定重新編碼（`addPhotoMemory`：shrinkImage 遇到小檔會原檔上傳、帶著 GPS，這裡強制再轉一次 JPEG）。
+  - 前台 `stripCaptionPunct()` 一律拿掉標點：句中換全形空白、括號引號刪掉、行尾不留，**換行不動**。後台照樣可以打標點。
+  - 不再排兩輪做無限循環（看起來每張重複出現）：改成飄到底停 2.5 秒再往回飄。
+  - **SQL 已執行**（2026-12-06，以 anon 讀回 15 筆確認）。同日廟方給了新的「由左至右」順序（公益 → 過去 → 環島 → 活動），內建保底的 PHOTOS 已同步；資料庫那邊用一段 UPDATE sort_order（依 image_path 對應，先斷言 15 張）調整，之後改順序請直接在後台用上下箭頭。
+  - **放大看時按 Android 的上一頁會離開網站**（同日廟方回報）：開燈箱時 `history.pushState({memoryZoom:true})` 同網址，popstate 就只關燈箱；X、點背景、Esc 也走 history.back() 收回那一筆（X 要 stopPropagation，不然連背景一起觸發、退兩次）。**本機測不了**：localhost 不是正式網域，popstate 時 App 會把根路徑判成法會報名頁；要在 heshengtan.tw 上測。
