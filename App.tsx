@@ -3223,8 +3223,37 @@ const App: React.FC = () => {
           : <ScripturePage onBack={closeScripture} onOpenFull={() => openScripture(true)} />}
       </Suspense>
       {/* 聖母經 136 段、是全站最長的一頁，最需要這顆鈕，而它在獨立的 return 分支裡
-          所以原本沒有（廟方 2026-10-16 指出）。這一頁沒有 LINE 浮動鈕，stacked=false */}
+          所以原本沒有（廟方 2026-10-16 指出） */}
       <BackToTop show={showToTop} onClick={scrollToTop} />
+      {/**
+        * 聖母經的浮動鈕堆疊（2026-12-06 廟方：「AI SEO 小有成績……跟其他頁一樣，只是把客服變成首頁」）。
+        * 這一頁的訪客大多是從 Google／AI 搜尋直接進來、沒看過首頁的人：
+        * 由下往上是 回頂（捲動後才出現）→ LINE → 回首頁（和聖壇 logo）。
+        * 回首頁用真的 <a href="/">，檢索器也讀得到這一頁跟首頁的關係；點了照舊走 SPA 換頁。
+        * 位置沿用 ChatWidget 的 SLOT 那三格（手機 bottom-24／164／232、桌機 8／108／184）。
+        */}
+      {social.lineUrl.trim() !== '' && (
+        <button type="button" onClick={() => openLine('scripture-floating')} title="加入 LINE 官方帳號" aria-label="加入 LINE 官方帳號"
+          className={`fixed right-4 sm:right-8 z-[60] flex items-center justify-center group transition-all duration-500
+            ${showToTop ? 'bottom-[164px] sm:bottom-[108px]' : 'bottom-24 sm:bottom-8'}`}>
+          <span className="absolute w-14 h-14 sm:w-16 sm:h-16 rounded-full line-ring" />
+          <span className="relative bg-[#06C755] w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-2xl group-hover:scale-110 transition-transform flex items-center justify-center">
+            <LineIcon className="w-9 h-9 sm:w-10 sm:h-10" />
+          </span>
+        </button>
+      )}
+      {(() => {
+        const below = (showToTop ? 1 : 0) + (social.lineUrl.trim() !== '' ? 1 : 0);
+        const pos = ['bottom-24 sm:bottom-8', 'bottom-[164px] sm:bottom-[108px]', 'bottom-[232px] sm:bottom-[184px]'][below];
+        return (
+          <a href="/" onClick={e => { e.preventDefault(); closeScripture(); }}
+            title="和聖壇首頁" aria-label="回到和聖壇首頁"
+            className={`fixed right-4 sm:right-8 z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#F6EDD8] shadow-2xl
+              ring-2 ring-[#8A6634]/50 flex items-center justify-center hover:scale-110 transition-all duration-500 ${pos}`}>
+            <img src="/logo.png" alt="" aria-hidden="true" className="w-10 h-10 sm:w-11 sm:h-11 object-contain" />
+          </a>
+        );
+      })()}
     </>);
   }
 
