@@ -3248,9 +3248,11 @@ const App: React.FC = () => {
         return (
           <a href="/" onClick={e => { e.preventDefault(); closeScripture(); }}
             title="和聖壇首頁" aria-label="回到和聖壇首頁"
-            className={`fixed right-4 sm:right-8 z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#F6EDD8] shadow-2xl
-              ring-2 ring-[#8A6634]/50 flex items-center justify-center hover:scale-110 transition-all duration-500 ${pos}`}>
-            <img src="/logo.png" alt="" aria-hidden="true" className="w-10 h-10 sm:w-11 sm:h-11 object-contain" />
+            className={`fixed right-4 sm:right-8 z-[60] w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center
+              hover:scale-110 transition-all duration-500 ${pos}`}>
+            {/* 去背、不要底色圓（2026-12-06 廟方：「logo 要不要去背，不用白底」）。logo.png 本身是透明底，
+                只留一層柔和陰影讓它在古紙上浮得出來 */}
+            <img src="/logo.png" alt="" aria-hidden="true" className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-[0_3px_6px_rgba(60,35,10,.35)]" />
           </a>
         );
       })()}
