@@ -66,3 +66,7 @@
   - `scripts/prerender.js` 把模板的 `hero-gold.jpg`／`hero-sanma.webp` preload 從**首頁以外的每一頁**拿掉（約 430 KB，其中一張還是 fetchpriority=high，跟 JS 搶頻寬）。
   - `/scripture` 的 HTML 嵌一份 `<script id="scripture-seed" type="application/json">`（scripture_verses 整列，`<` 轉 <），`ScripturePage` 的 `readScriptureSeed()` 先用它畫、不顯示「載入中」，背景照樣抓最新的、內容一樣就不重畫。從別頁點進來（SPA 換頁）沒有 seed，照舊抓。**本機 build 要先載 .env.local**，不然 prerender 讀不到資料庫、走保底檔、不會嵌 seed（線上 Vercel 有環境變數）。代價：/scripture 的 HTML gzip 約多 58 KB。
 - **浮動鈕：LINE＋回首頁**（2026-12-06 廟方：「AI SEO 小有成績……跟其他頁一樣，只是把客服變成首頁」）：聖母經兩頁（解說版與全文版共用 App.tsx 的 `showScripture` 分支）右下角由下往上是 回頂（捲動後才出現）→ LINE（`openLine('scripture-floating')`，流量來源分得出是聖母經頁）→ 回首頁（和聖壇 logo，去背不加底色圓，`<a href="/">`，點了走 `closeScripture()`）。這一頁的訪客多半從搜尋直接進來、沒看過首頁，所以給一個明確的入口；不放 AI 客服。位置沿用 ChatWidget 的 SLOT 三格。
+- **展開解說點不開／反應慢**（2026-12-06 廟方）：三個原因、三個改法——
+  1. **按鈕在動**：註解區原本是 `sp-up sp-d3`，捲到時淡入＋往上滑約 1.2 秒；手機上字一出現就去點，按鈕還在移動、點空。註解區拿掉進場動畫（經文逐字動畫照舊）。**之後不要再把可點的東西放進 sp-up 這類位移動畫裡**。
+  2. **整頁重畫**：點一段展開、或捲動更新進度條，原本整頁 136 段（經文拆成上千個逐字 span）全部重畫。每段抽成 `VerseSection`（React.memo，props 只有 section／idx／active／open／onToggle，`toggleNote` 用 useCallback），捲動的 setState 用 rAF 節流、進度取到千分之一。`getImageUrl`／`renderAnnotation` 搬到模組層。
+  3. **點擊區太小**：按鈕加大到 48px 高、`touch-action: manipulation`（去掉雙擊縮放的延遲）；收合時整塊註解（露出的兩行）都可以點開。

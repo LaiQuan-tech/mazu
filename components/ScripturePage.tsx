@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { ScriptureVerseRecord } from '../types';
 import { getScriptureVerses, mapScriptureRow } from '../services/supabase';
@@ -31,6 +31,160 @@ const outroLink: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center',
 };
 
+const getImageUrl = (imagePath: string | null) => {
+  if (!imagePath) return null;
+  return `${STORAGE_BASE}/${imagePath}`;
+};
+
+// 解析「• 」開頭的行為清單，其餘保持段落
+const renderAnnotation = (text: string): React.ReactNode[] => {
+  const lines = text.split('\n');
+  const nodes: React.ReactNode[] = [];
+  let bullets: string[] = [];
+
+  const flushBullets = (key: string) => {
+    if (bullets.length === 0) return;
+    nodes.push(
+      <ul key={key} style={{ margin: '6px 0', padding: 0, listStyle: 'none' }}>
+        {bullets.map((b, j) => (
+          <li key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4em', marginBottom: 3 }}>
+            <span style={{ color: INK.gold, flexShrink: 0, lineHeight: 'inherit' }}>•</span>
+            <span>{b}</span>
+          </li>
+        ))}
+      </ul>
+    );
+    bullets = [];
+  };
+
+  lines.forEach((line, i) => {
+    if (line.startsWith('• ')) {
+      bullets.push(line.slice(2));
+    } else {
+      flushBullets(`ul-${i}`);
+      if (line.trim()) {
+        nodes.push(<span key={`t-${i}`}>{line}<br /></span>);
+      }
+    }
+  });
+  flushBullets('ul-last');
+  return nodes;
+};
+
+
+
+/** 經文一段。memo：只有這一段的 open／active 變了才重畫（見呼叫處的註解） */
+const VerseSection = React.memo(({ section, idx, active, open, onToggle }: {
+  section: ScriptureVerseRecord; idx: number; active: boolean; open: boolean; onToggle: (id: string) => void;
+}) => {
+  const isEven = idx % 2 === 0;
+  const imgUrl = getImageUrl(section.imagePath);
+  return (
+    // id＝錨點（/scripture#s12 直接跳到第 12 段），與 prerender 的 noscript 同名
+    <div key={section.id} id={`s${section.sectionNumber}`} data-section-idx={idx} style={{ scrollMarginTop: 64 }}>
+      <hr className="brush-line" />
+      {/* 原本每節 minHeight 70vh，136 節就是將近一百屏。註解收合之後內容本身已經不高，
+          留著那個下限頁面一個像素都不會變短，所以拿掉、只留上下內距。 */}
+      <section aria-labelledby={`s${section.sectionNumber}-h`} style={{ padding: 'clamp(40px,6vh,72px) clamp(20px,5vw,72px)', display: 'flex', alignItems: 'center', position: 'relative' }}>
+        {/* 這一段的小標。畫面上不顯示（插圖、經文與段號浮水印已經講完了），
+            給 Google 算繪後的頁面、AI 與讀屏軟體：原本 136 段在算繪後的頁面上一個小標都沒有，
+            只有 noscript 版才有。文字與 prerender 的 noscript 小標同一套取字（sectionHeading） */}
+        <h2 id={`s${section.sectionNumber}-h`} className="sr-only">{sectionHeading(section)}</h2>
+
+        {/* Per-section background glow */}
+        <div style={{
+          position: 'absolute',
+          [isEven ? 'right' : 'left']: '-8%',
+          top: '15%',
+          width: '55%', height: '70%',
+          background: `radial-gradient(ellipse, ${INK.glow}, transparent 68%)`,
+          borderRadius: '50%',
+          pointerEvents: 'none',
+        }} />
+
+        {/* Watermark section number：當前章節亮度提升 */}
+        <span className={`sp-watermark${active ? ' sp-watermark-active' : ''}`} style={{ position: 'absolute', top: '50%', [isEven ? 'right' : 'left']: '3%', transform: 'translateY(-50%)', fontSize: 'clamp(60px,11vw,150px)', color: 'rgba(122,92,50,.07)', fontWeight: 700, lineHeight: 1, userSelect: 'none', pointerEvents: 'none' }}>
+          {String(section.sectionNumber).padStart(3, '0')}
+        </span>
+
+        {/* sp-section-inner：手機版 CSS 強制 column（繪圖在上） */}
+        <div className="sp-section-inner" style={{ maxWidth: 1060, margin: '0 auto', width: '100%', display: 'flex', flexDirection: isEven ? 'row' : 'row-reverse', alignItems: 'center', gap: 'clamp(24px,5vw,72px)', flexWrap: 'wrap' }}>
+
+          {/* 插圖：外層 sp-img-float 做 idle 浮動，內層 sp-parallax-wrap 做 JS 滾動視差，互不干擾 */}
+          {imgUrl && (
+            <div className="sp-img-float" style={{ flex: '0 0 auto', width: 'clamp(180px,38%,400px)' }}>
+              <div className="sp-parallax-wrap" style={{ width: '100%' }}>
+                <div className={isEven ? 'sp-left' : 'sp-right'}>
+                  <img
+                    src={imgUrl}
+                    alt=""
+                    loading="lazy"
+                    style={{ width: '100%', display: 'block', filter: `drop-shadow(0 10px 36px ${INK.shadow})` }}
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 文字。手機把這一層用 display:contents 攤掉（見樣式表的 .sp-text），
+              讓經文與插圖變成同一層的 flex 項目、可以並排。 */}
+          <div className="sp-text" style={{ flex: 1, minWidth: 200 }}>
+            {/* sp-verse：scroll-reveal 時加 sp-in → .verse-char 逐字飄入 */}
+            <div className="sp-verse" style={{ display: 'flex', justifyContent: isEven ? 'flex-end' : 'flex-start', marginBottom: 26 }}>
+              {/* 字級 2026-11-09 從 clamp(18px,2.6vw,32px) 放大（廟方：「字有辦法大一點嗎」）：
+                  手機 18 → 22px。欄線用 em 畫的，會跟著字級一起變。
+                  **欄數多的那幾段要跟著縮**：直排的寬度＝欄數 × 1.75em ＋ 左右內距 2.5em，
+                  最多的有九欄，22px 時 402px 寬，比 375 的手機還寬、被切掉一截（實測 7 段）。
+                  所以每段各自算：放得下就 22px，放不下就縮到剛好（100vw − 48 是手機的可用寬）。 */}
+              <div className="vert vert-sutra" style={{ color: SUTRA.gold, textShadow: `0 0 14px ${SUTRA.glow}`, fontSize: `min(clamp(22px,3vw,36px), calc((100vw - 48px) / ${(section.verse.split('\n').length * 1.75 + 2.5).toFixed(2)}))`, fontWeight: 900, letterSpacing: '.28em', lineHeight: 1.75, whiteSpace: 'pre' }}>
+                {section.verse.split('').map((ch, ci) =>
+                  ch === '\n'
+                    ? <br key={`br${ci}`} />
+                    : <span key={ci} className="verse-char" style={{ transitionDelay: `${0.05 + ci * 0.055}s` }}>{ch}</span>
+                )}
+              </div>
+            </div>
+            <div className="sp-up sp-d2 sp-rule" style={{ height: 1, marginBottom: 20, background: isEven ? `linear-gradient(to right, ${INK.goldLine}, transparent)` : `linear-gradient(to left, ${INK.goldLine}, transparent)` }} />
+            {(() => {
+              const canFold = section.annotation.length > NOTE_PEEK_CHARS;
+              const isOpen = !canFold || open;
+              const noteId = `sp-note-${section.id}`;
+              return (
+                <div className="sp-note" style={{ maxWidth: 640 }}>
+                  {/* **註解這一塊不做進場動畫**（2026-12-06 廟方：「展開解說常常點不開」）：原本 sp-up sp-d3
+                      要淡入＋往上滑 1.2 秒，手機上字一出現就去點，按鈕還在移動、點空了。經文的逐字動畫照舊 */}
+                  {/* 收合時整塊註解都可以點開，不必瞄準那行小字 */}
+                  <div id={noteId} onClick={isOpen ? undefined : () => onToggle(section.id)} style={{
+                    cursor: isOpen ? 'auto' : 'pointer',
+                    color: SUTRA.text, fontSize: 'clamp(16px,1.7vw,18px)', lineHeight: 2.2, letterSpacing: '.05em',
+                    // 收合時用遮罩把第二行淡出，看得出「下面還有」而不是被一刀切掉
+                    ...(isOpen ? {} : {
+                      maxHeight: NOTE_PEEK, overflow: 'hidden',
+                      WebkitMaskImage: 'linear-gradient(to bottom, #000 45%, transparent)',
+                      maskImage: 'linear-gradient(to bottom, #000 45%, transparent)',
+                    }),
+                  }}>
+                    {renderAnnotation(section.annotation)}
+                  </div>
+                  {canFold && (
+                    <button type="button" onClick={() => onToggle(section.id)}
+                      aria-expanded={isOpen} aria-controls={noteId}
+                      style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 6, color: INK.ink, background: 'transparent', border: 'none', padding: '12px 20px 12px 0', minHeight: 48, fontSize: 16, letterSpacing: '.12em', cursor: 'pointer', touchAction: 'manipulation' }}>
+                      {isOpen ? '收合解說' : '展開解說'}
+                      <ChevronDown size={16} aria-hidden="true" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+});
+
 /** /scripture 的 HTML 嵌著的經文（prerender 的 scripture-seed）。沒有或壞掉就回空陣列，照舊去抓 */
 const readScriptureSeed = (): ScriptureVerseRecord[] => {
   try {
@@ -57,11 +211,12 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
    */
   const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
   const allOpen = verses.length > 0 && openNotes.size === verses.length;
-  const toggleNote = (id: string) => setOpenNotes(prev => {
+  // useCallback：VerseSection 是 memo，傳新的函式進去等於每次都重畫
+  const toggleNote = useCallback((id: string) => setOpenNotes(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
-  });
+  }), []);
   const rafRef = useRef<number>(0);
 
   // 掛載時把 body 背景改成頁面底色，避免捲動慣性時露白
@@ -112,13 +267,19 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
 
   // Nav transparency + scroll progress bar
   useEffect(() => {
+    // 一幀最多算一次（捲動事件一秒可以來上百次），進度取到千分之一，沒變就不觸發重畫
+    let raf = 0;
     const onScroll = () => {
-      setAtTop(window.scrollY < window.innerHeight * 0.9);
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress(docHeight > 0 ? window.scrollY / docHeight : 0);
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setAtTop(window.scrollY < window.innerHeight * 0.9);
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        setScrollProgress(docHeight > 0 ? Math.round((window.scrollY / docHeight) * 1000) / 1000 : 0);
+      });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
   }, []);
 
   // Current section tracker
@@ -245,46 +406,6 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
       cancelAnimationFrame(initRaf);
     };
   }, [verses]);
-
-  const getImageUrl = (imagePath: string | null) => {
-    if (!imagePath) return null;
-    return `${STORAGE_BASE}/${imagePath}`;
-  };
-
-  // 解析「• 」開頭的行為清單，其餘保持段落
-  const renderAnnotation = (text: string): React.ReactNode[] => {
-    const lines = text.split('\n');
-    const nodes: React.ReactNode[] = [];
-    let bullets: string[] = [];
-
-    const flushBullets = (key: string) => {
-      if (bullets.length === 0) return;
-      nodes.push(
-        <ul key={key} style={{ margin: '6px 0', padding: 0, listStyle: 'none' }}>
-          {bullets.map((b, j) => (
-            <li key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4em', marginBottom: 3 }}>
-              <span style={{ color: INK.gold, flexShrink: 0, lineHeight: 'inherit' }}>•</span>
-              <span>{b}</span>
-            </li>
-          ))}
-        </ul>
-      );
-      bullets = [];
-    };
-
-    lines.forEach((line, i) => {
-      if (line.startsWith('• ')) {
-        bullets.push(line.slice(2));
-      } else {
-        flushBullets(`ul-${i}`);
-        if (line.trim()) {
-          nodes.push(<span key={`t-${i}`}>{line}<br /></span>);
-        }
-      }
-    });
-    flushBullets('ul-last');
-    return nodes;
-  };
 
   return (
     // overflow-x:'clip' 而非 'hidden'：
@@ -602,110 +723,12 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
       </div>
 
       {/* ── 各章節 ── */}
-      {verses.map((section, idx) => {
-        const isEven = idx % 2 === 0;
-        const imgUrl = getImageUrl(section.imagePath);
-        return (
-          // id＝錨點（/scripture#s12 直接跳到第 12 段），與 prerender 的 noscript 同名
-          <div key={section.id} id={`s${section.sectionNumber}`} data-section-idx={idx} style={{ scrollMarginTop: 64 }}>
-            <hr className="brush-line" />
-            {/* 原本每節 minHeight 70vh，136 節就是將近一百屏。註解收合之後內容本身已經不高，
-                留著那個下限頁面一個像素都不會變短，所以拿掉、只留上下內距。 */}
-            <section aria-labelledby={`s${section.sectionNumber}-h`} style={{ padding: 'clamp(40px,6vh,72px) clamp(20px,5vw,72px)', display: 'flex', alignItems: 'center', position: 'relative' }}>
-              {/* 這一段的小標。畫面上不顯示（插圖、經文與段號浮水印已經講完了），
-                  給 Google 算繪後的頁面、AI 與讀屏軟體：原本 136 段在算繪後的頁面上一個小標都沒有，
-                  只有 noscript 版才有。文字與 prerender 的 noscript 小標同一套取字（sectionHeading） */}
-              <h2 id={`s${section.sectionNumber}-h`} className="sr-only">{sectionHeading(section)}</h2>
-
-              {/* Per-section background glow */}
-              <div style={{
-                position: 'absolute',
-                [isEven ? 'right' : 'left']: '-8%',
-                top: '15%',
-                width: '55%', height: '70%',
-                background: `radial-gradient(ellipse, ${INK.glow}, transparent 68%)`,
-                borderRadius: '50%',
-                pointerEvents: 'none',
-              }} />
-
-              {/* Watermark section number：當前章節亮度提升 */}
-              <span className={`sp-watermark${currentSection === idx + 1 ? ' sp-watermark-active' : ''}`} style={{ position: 'absolute', top: '50%', [isEven ? 'right' : 'left']: '3%', transform: 'translateY(-50%)', fontSize: 'clamp(60px,11vw,150px)', color: 'rgba(122,92,50,.07)', fontWeight: 700, lineHeight: 1, userSelect: 'none', pointerEvents: 'none' }}>
-                {String(section.sectionNumber).padStart(3, '0')}
-              </span>
-
-              {/* sp-section-inner：手機版 CSS 強制 column（繪圖在上） */}
-              <div className="sp-section-inner" style={{ maxWidth: 1060, margin: '0 auto', width: '100%', display: 'flex', flexDirection: isEven ? 'row' : 'row-reverse', alignItems: 'center', gap: 'clamp(24px,5vw,72px)', flexWrap: 'wrap' }}>
-
-                {/* 插圖：外層 sp-img-float 做 idle 浮動，內層 sp-parallax-wrap 做 JS 滾動視差，互不干擾 */}
-                {imgUrl && (
-                  <div className="sp-img-float" style={{ flex: '0 0 auto', width: 'clamp(180px,38%,400px)' }}>
-                    <div className="sp-parallax-wrap" style={{ width: '100%' }}>
-                      <div className={isEven ? 'sp-left' : 'sp-right'}>
-                        <img
-                          src={imgUrl}
-                          alt=""
-                          loading="lazy"
-                          style={{ width: '100%', display: 'block', filter: `drop-shadow(0 10px 36px ${INK.shadow})` }}
-                          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 文字。手機把這一層用 display:contents 攤掉（見樣式表的 .sp-text），
-                    讓經文與插圖變成同一層的 flex 項目、可以並排。 */}
-                <div className="sp-text" style={{ flex: 1, minWidth: 200 }}>
-                  {/* sp-verse：scroll-reveal 時加 sp-in → .verse-char 逐字飄入 */}
-                  <div className="sp-verse" style={{ display: 'flex', justifyContent: isEven ? 'flex-end' : 'flex-start', marginBottom: 26 }}>
-                    {/* 字級 2026-11-09 從 clamp(18px,2.6vw,32px) 放大（廟方：「字有辦法大一點嗎」）：
-                        手機 18 → 22px。欄線用 em 畫的，會跟著字級一起變。
-                        **欄數多的那幾段要跟著縮**：直排的寬度＝欄數 × 1.75em ＋ 左右內距 2.5em，
-                        最多的有九欄，22px 時 402px 寬，比 375 的手機還寬、被切掉一截（實測 7 段）。
-                        所以每段各自算：放得下就 22px，放不下就縮到剛好（100vw − 48 是手機的可用寬）。 */}
-                    <div className="vert vert-sutra" style={{ color: SUTRA.gold, textShadow: `0 0 14px ${SUTRA.glow}`, fontSize: `min(clamp(22px,3vw,36px), calc((100vw - 48px) / ${(section.verse.split('\n').length * 1.75 + 2.5).toFixed(2)}))`, fontWeight: 900, letterSpacing: '.28em', lineHeight: 1.75, whiteSpace: 'pre' }}>
-                      {section.verse.split('').map((ch, ci) =>
-                        ch === '\n'
-                          ? <br key={`br${ci}`} />
-                          : <span key={ci} className="verse-char" style={{ transitionDelay: `${0.05 + ci * 0.055}s` }}>{ch}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="sp-up sp-d2 sp-rule" style={{ height: 1, marginBottom: 20, background: isEven ? `linear-gradient(to right, ${INK.goldLine}, transparent)` : `linear-gradient(to left, ${INK.goldLine}, transparent)` }} />
-                  {(() => {
-                    const canFold = section.annotation.length > NOTE_PEEK_CHARS;
-                    const open = !canFold || openNotes.has(section.id);
-                    const noteId = `sp-note-${section.id}`;
-                    return (
-                      <div className="sp-up sp-d3 sp-note" style={{ maxWidth: 640 }}>
-                        <div id={noteId} style={{
-                          color: SUTRA.text, fontSize: 'clamp(16px,1.7vw,18px)', lineHeight: 2.2, letterSpacing: '.05em',
-                          // 收合時用遮罩把第二行淡出，看得出「下面還有」而不是被一刀切掉
-                          ...(open ? {} : {
-                            maxHeight: NOTE_PEEK, overflow: 'hidden',
-                            WebkitMaskImage: 'linear-gradient(to bottom, #000 45%, transparent)',
-                            maskImage: 'linear-gradient(to bottom, #000 45%, transparent)',
-                          }),
-                        }}>
-                          {renderAnnotation(section.annotation)}
-                        </div>
-                        {canFold && (
-                          <button type="button" onClick={() => toggleNote(section.id)}
-                            aria-expanded={open} aria-controls={noteId}
-                            style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, color: INK.ink, background: 'transparent', border: 'none', padding: '8px 0', fontSize: 15, letterSpacing: '.12em', cursor: 'pointer' }}>
-                            {open ? '收合解說' : '展開解說'}
-                            <ChevronDown size={16} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-            </section>
-          </div>
-        );
-      })}
+      {verses.map((section, idx) => (
+        // 每一段抽成 memo 元件（2026-12-06 廟方：「展開解說常常點不開或反應慢」）：
+        // 原本點一段的展開、或捲動時更新進度條，整頁 136 段（經文拆成上千個逐字 span）全部重畫一次
+        <VerseSection key={section.id} section={section} idx={idx}
+          active={currentSection === idx + 1} open={openNotes.has(section.id)} onToggle={toggleNote} />
+      ))}
 
       {/* ── 結尾 ── */}
       <hr className="brush-line" />
