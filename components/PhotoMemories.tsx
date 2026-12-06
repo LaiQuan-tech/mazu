@@ -219,7 +219,7 @@ const PhotoClothesline: React.FC = () => {
           <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
           <span className="w-12 h-px bg-temple-gold/70" />
         </div>
-        <p className="mt-3 text-gray-600">過去的歲月・公益的腳步・隨媽祖環島</p>
+        {/* 原本這裡有一行「過去的歲月・公益的腳步・隨媽祖環島」，2026-12-07 廟方要求拿掉（區塊太高） */}
       </div>
 
       {/* pt-10 留給夾子的上半截（2026-12-06 廟方：「木頭小夾子上半部要完整顯示」）：橫向捲動的容器會把上緣以外的東西切掉，
@@ -249,7 +249,10 @@ const PhotoClothesline: React.FC = () => {
                 <button type="button" onClick={() => openZoom(m)} aria-label={`放大看：${m.caption}`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
                   {/* w-0＋min-w-full：照片不參與量寬（不然 1200px 的原圖會把 w-max 的相紙撐爆），寬度只由 min-w 與說明文字決定 */}
-                  <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="block w-0 min-w-full" />
+                  {/* 高度上限（2026-12-07 廟方：「和聖壇的足跡感覺不需要這麼高」）：整條繩的高度由最高的那張決定，
+                      一張直式照片就把整區撐到 430px。超過上限的（直式、或說明很寬把相紙撐寬的）縮進框裡置中，
+                      兩側露出相紙底色，**不裁切**（照片不裁是之前的規則） */}
+                  <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="block w-0 min-w-full max-h-[190px] sm:max-h-[230px] object-contain" />
                   {/* **只在小編打的換行處換行**（2026-12-06 廟方：「文字已經有小編精心排版，不要擅自換行，變更排版」）：
                       whitespace-pre＝不自動折行；一行比照片寬時，是相紙變寬，不是字被折下去 */}
                   <span className="block mt-2 text-[13px] sm:text-sm text-[#4A3F33] leading-relaxed font-serif tracking-wide whitespace-pre">{stripCaptionPunct(m.caption)}</span>
