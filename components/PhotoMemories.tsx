@@ -109,6 +109,10 @@ const PhotoClothesline: React.FC = () => {
   }, []);
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
+  /** 只會延長、不會縮短：拖曳中設了一天，慣性偵測的 800ms 不能把它蓋短 */
+  const pause = (ms = 4000) => { pausedUntil.current = Math.max(pausedUntil.current, performance.now() + ms); };
+  /** 放開手：從現在起算，蓋掉拖曳中的那一天 */
+  const release = (ms = 1500) => { pausedUntil.current = performance.now() + ms; };
 
   /**
    * 一直慢慢「由左往右」移動、不停、不回頭（2026-12-06 廟方：「手機、桌機都要慢慢從左向右移動，
@@ -121,12 +125,15 @@ const PhotoClothesline: React.FC = () => {
    */
   const [start, setStart] = useState(0);
   const pending = useRef<null | { kind: 'prepend' } | { kind: 'append'; px: number }>(null);
+  /** 上一幀結束時 scrollLeft 該在哪；跟實際差太多就是手指或慣性在捲（見下面 step） */
+  const lastLeft = useRef(0);
   useLayoutEffect(() => {
     const el = trackRef.current; const p = pending.current;
     if (!el || !p) return;
     const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
     if (p.kind === 'prepend') el.scrollLeft += (el.firstElementChild as HTMLElement).offsetWidth + gap;
     else el.scrollLeft -= p.px;
+    lastLeft.current = el.scrollLeft;   // 這是我們自己搬的，不算使用者在捲
     pending.current = null;
   }, [start]);
 
@@ -136,14 +143,28 @@ const PhotoClothesline: React.FC = () => {
     // 廟方要手機桌機都在動（2026-12-06）。每秒約 21px，比文字捲動還慢，不是會讓人不舒服的那種動畫
     if (!el || photos.length < 2) return;
     let raf = 0; let acc = 0;
+    lastLeft.current = el.scrollLeft;
+    /**
+     * **使用者在捲的時候（含放手後的慣性）完全不碰 scrollLeft、也不搬照片**（2026-12-07 廟方：
+     * 「手機上左右滑動會一次滑很多照片，像反應延遲後又快速補完」）。
+     * 原本只在 touchstart～touchend＋1.5 秒內停自動移動，但「碰到邊就搬一張照片」的判斷不受暫停限制：
+     * 手機一甩，慣性把捲軸推到邊，每一幀都搬一張、改一次 scrollLeft，慣性又再推到邊——
+     * 一口氣連搬好幾張，而且程式改 scrollLeft 會打斷瀏覽器的慣性，手感變成卡一下再暴衝。
+     * 現在用「scrollLeft 跟上一幀我們留下的位置差多少」判斷有沒有人在捲（慣性沒有 touch 事件，只能這樣看），
+     * 有就延後 800ms；捲到邊就自然停在邊上，等手放開、慣性停了，才由自動移動接手搬照片。
+     */
     const step = () => {
       const max = el.scrollWidth - el.clientWidth;
       if (max > 0 && !pending.current) {
+        if (Math.abs(el.scrollLeft - lastLeft.current) > 1.5) pause(800);
         if (performance.now() > pausedUntil.current) {
           acc += 0.35;
           if (acc >= 1) { el.scrollLeft -= Math.floor(acc); acc -= Math.floor(acc); }
         }
-        if (el.scrollLeft <= 1) {
+        lastLeft.current = el.scrollLeft;
+        if (performance.now() <= pausedUntil.current) {
+          // 使用者在捲：不搬照片
+        } else if (el.scrollLeft <= 1) {
           pending.current = { kind: 'prepend' };
           setStart(s => (s - 1 + photos.length) % photos.length);
         } else if (el.scrollLeft >= max - 1) {
@@ -157,7 +178,6 @@ const PhotoClothesline: React.FC = () => {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [photos]);
-  const pause = (ms = 4000) => { pausedUntil.current = performance.now() + ms; };
 
   /**
    * 放大看時按手機的「上一頁」要回到首頁、不是離開網站（2026-12-06 廟方：「android 手機點照片放大後，
@@ -183,14 +203,14 @@ const PhotoClothesline: React.FC = () => {
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
-    <section aria-labelledby="memories-h" className="py-12 sm:py-20 relative overflow-hidden"
+    <section aria-labelledby="memories-h" className="py-10 sm:py-20 relative overflow-hidden"
       style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
       {/* 標題跟首頁其他區塊同一套（2026-12-06 廟方：「首頁的標題風格要一致」）：紅色小標夾兩條金槓 → 大標 → 金線菱形，
           抄的是 App.tsx「祀奉神尊」那段，改那邊要一起改 */}
       <div className="sr sr-up max-w-6xl mx-auto px-4 sm:px-6 text-center">
         <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
           <span className="w-8 h-1 bg-temple-gold" />
-          照片回顧
+          承願而行
           <span className="w-8 h-1 bg-temple-gold" />
         </h2>
         <h3 id="memories-h" className="text-4xl font-bold text-temple-dark font-serif">和聖壇的足跡</h3>
@@ -211,8 +231,8 @@ const PhotoClothesline: React.FC = () => {
             boxShadow: '0 2px 2px rgba(70,50,20,.2)' }} />
         <div ref={trackRef}
           // 只有「手指或滑鼠正在拖」才停，放開 1.5 秒（讓手機慣性滑完）就繼續；滑鼠移上去、點照片放大都不停
-          onPointerDown={() => pause(86_400_000)} onPointerUp={() => pause(1500)} onPointerCancel={() => pause(1500)}
-          onTouchStart={() => pause(86_400_000)} onTouchEnd={() => pause(1500)} onWheel={() => pause(1500)}
+          onPointerDown={() => pause(86_400_000)} onPointerUp={() => release()} onPointerCancel={() => release()}
+          onTouchStart={() => pause(86_400_000)} onTouchEnd={() => release()} onWheel={() => pause(1500)}
           className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pt-10 pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
           {photos.map((_, i) => {

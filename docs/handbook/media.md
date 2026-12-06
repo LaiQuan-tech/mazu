@@ -73,5 +73,7 @@
   - **放大看時按 Android 的上一頁會離開網站**（同日廟方回報）：開燈箱時 `history.pushState({memoryZoom:true})` 同網址，popstate 就只關燈箱；X、點背景、Esc 也走 history.back() 收回那一筆（X 要 stopPropagation，不然連背景一起觸發、退兩次）。**本機測不了**：localhost 不是正式網域，popstate 時 App 會把根路徑判成法會報名頁；要在 heshengtan.tw 上測。
   - **後台分頁一開始沒人看得到**（同日廟方問「後台有管理介面嗎」才發現）：新增 Tab 除了 AdminDashboard 的 Tab 型別、allNavItems、分組、render，**還要加進 types.ts 的 ROLE_ALLOWED_TABS**，不然選單過濾掉、任何角色都看不到。已補 admin、staff。
   - **一直由左往右移動、不停**（2026-12-06 廟方：「手機、桌機都要慢慢從左向右移動，點大圖回來後，要繼續移動，輪播不要停」）：照片視覺上往右走（scrollLeft 遞減，每幀 0.35px），不回頭。**無限輪播但每張只出現一次**：最左邊碰到時把最後一張搬到最前面（`start` 轉動順序），useLayoutEffect 同一刻補 scrollLeft＝那張寬＋gap，看不出跳動；使用者手動滑到最右邊則反向搬。每張的大小、角度、夾子照「原本的序號」k 取，不跟著轉。只有拖曳中暫停（pointerdown／touchstart，放開 1.5 秒後繼續）；滑鼠移上去、點照片放大都不停。**不看 prefers-reduced-motion**：Android 的「移除動畫」、省電模式都會開它，原本一開整條不動（內建瀏覽器面板也開著它，所以本機看起來一直不動）。
+  - **小標改「承願而行」**（2026-12-07 廟方，原「照片回顧」）。
+  - **手機一甩會連跳好幾張**（2026-12-07 廟方：「反應延遲產生的鈍感與快速彌補」）：原本「碰到邊就搬一張」不受暫停限制，慣性把捲軸推到邊時每幀都搬、程式改 scrollLeft 又打斷慣性。改成每幀比對 scrollLeft 與上一幀留下的位置，差超過 1.5px 就當作有人在捲（慣性沒有 touch 事件）、延後 800ms，暫停中不搬照片也不動 scrollLeft。`pause` 只延長不縮短，放手用 `release`。
   - **標題跟首頁其他區塊一致**（2026-12-06 廟方：「首頁的標題風格要一致」）：拿掉英文 MEMORIES，改成「照片回顧」紅色小標＋兩條金槓、大標「和聖壇的足跡」（text-4xl bold）、金線菱形，抄 App.tsx「祀奉神尊」那段。
   - 本機看後台上傳的照片會破圖：vite dev 的 /si 代理讀 process.env.VITE_SUPABASE_URL，dev server 沒載入就指到 localhost。正式站正常（實測 /si/memories/… 200）。

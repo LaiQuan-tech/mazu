@@ -1944,6 +1944,8 @@ const App: React.FC = () => {
   const [memberProfile, setMemberProfile] = useState<ProfileData | null>(null);
   /** 常見問題。先用保底內容渲染，資料庫回來再換掉——避免首屏空一塊 */
   const [faqItems, setFaqItems] = useState<{ q: string; a: string }[]>(FAQ_FALLBACK);
+  /** 首頁常見問題先列 FAQ_HOME_FIRST 題，其餘按鈕展開（2026-12-07 廟方：首頁過長） */
+  const [faqAll, setFaqAll] = useState(false);
   /**
    * 捐款類別。後台可增刪改（donation_types），這裡先用 `DonationType` 列舉當保底，
    * 資料表沒建或讀取失敗時前台仍有選項可選，不會變成空的下拉。
@@ -3294,7 +3296,7 @@ const App: React.FC = () => {
      之後白、米交錯。class 由 index.html 在載入前就掛好，這裡讀一次即可。 */
   const mourningOrder = typeof document !== 'undefined' && document.documentElement.classList.contains('mourning');
   const storyVideoSection = (
-      <section id="story-video" className={`py-12 sm:py-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
+      <section id="story-video" className={`py-10 sm:py-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
         {/* 團紋：每一段都要有（2026-10-30 廟方：「不是一頁只有一個，要一段就要有」）。
             左右交錯，相鄰兩段不會落在同一邊。父層的 relative overflow-hidden
             與內容的 relative z-10 都是必要的，見 PatternMedallion 的檔頭 */}
@@ -3344,6 +3346,23 @@ const App: React.FC = () => {
               </figcaption>
             )}
           </figure>
+          {/* **遷址介紹併進這一段**（2026-12-07 廟方：「首頁感覺過長」）：影片與下面原本那段「護持遷址」講的是同一件事，
+              合成一段少一整個標題區。文字沿用後台「遷址募款」首頁摘要，照片不放（影片就是這一段的圖）。
+              沒有影片時，下面的 #relocation-intro 照舊單獨出現。 */}
+          {homeVideo && relocationLead && (
+            <div className="sr sr-up mt-6 text-center">
+              <p className="text-gray-600 leading-relaxed sm:text-lg">
+                {renderInline(relocationHome.body || splitParagraphs(relocationLead.body)[0] || '')}
+              </p>
+              <button
+                onClick={() => goToPage('relocation')}
+                className="mt-5 inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-temple-gold/60 text-temple-red hover:bg-temple-gold/10 transition-colors"
+              >
+                了解遷址募款
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           {/* IG 最新四則（2026-11-09）。帳號網址沿用後台「社群」那一欄，清空就整排不顯示 */}
           <InstagramStrip profileUrl={social.instagramUrl} />
         </div>
@@ -4051,7 +4070,7 @@ const App: React.FC = () => {
 
       {/* Bulletin Section (公佈欄)。ENABLE_BULLETIN 關閉時整區不渲染 */}
       {ENABLE_BULLETIN && (
-      <section id="bulletin" className={`py-12 sm:py-20 ${mourningOrder ? 'bg-temple-bg' : 'bg-white'} relative overflow-hidden`}>
+      <section id="bulletin" className={`py-10 sm:py-20 ${mourningOrder ? 'bg-temple-bg' : 'bg-white'} relative overflow-hidden`}>
         {/* 龍在鳳之上——這是首頁 Hero 之後的第一個區塊 */}
         <PatternMedallion motif="dragon" side="r" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -4180,13 +4199,13 @@ const App: React.FC = () => {
       {page === 'home' && mourningOrder && storyVideoSection}
 
 {/* About Section */}
-      <section id="about" className="py-12 sm:py-20 bg-temple-bg relative overflow-hidden">
+      <section id="about" className="py-10 sm:py-20 bg-temple-bg relative overflow-hidden">
         {/* 這一段的照片在**左**邊，團紋放左邊會整個被照片蓋住（照片是不透明的）。
             團紋要挑比較空的那一側，見 PatternMedallion 的檔頭——文字那一側才透得出來。
             下面的「遷址緣起」照片在右，所以那一段反過來放左邊。 */}
         <PatternMedallion motif="phoenix" side="r" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
+          <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
             {/* 三層各司其職，不能疊在同一個元素上：
                 外層 .sr 進場（transform 由 CSS 控制）、中層 .sr-figure 視差（transform 由 JS 每次捲動寫入）、
                 內層才是照片與金框。兩個 transform 寫在同一層會互相蓋掉，效果只會剩一個。 */}
@@ -4198,12 +4217,12 @@ const App: React.FC = () => {
                     <img
                       src={aboutImageUrl}
                       alt="和聖壇介紹"
-                      className="relative z-10 rounded-lg shadow-2xl w-full h-64 sm:h-[500px] object-cover"
+                      className="relative z-10 rounded-lg shadow-2xl w-full h-48 sm:h-[500px] object-cover"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
                     // 同尺寸佔位：還沒決定要載哪一張時先撐住高度，避免版面跳動
-                    <div className="relative z-10 rounded-lg shadow-2xl w-full h-64 sm:h-[500px] bg-temple-gold/10" aria-hidden="true" />
+                    <div className="relative z-10 rounded-lg shadow-2xl w-full h-48 sm:h-[500px] bg-temple-gold/10" aria-hidden="true" />
                   )}
                 </div>
               </div>
@@ -4224,7 +4243,8 @@ const App: React.FC = () => {
                 <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
                 <span className="w-20 h-px bg-temple-gold/70" />
               </div>
-              <p className="sr sr-up sr-d2 text-gray-600 mb-8 leading-relaxed text-lg">
+              {/* 手機只顯示 4 行，完整的在 /about（2026-12-07 首頁縮短） */}
+              <p className="sr sr-up sr-d2 text-gray-600 mb-6 sm:mb-8 leading-relaxed text-lg line-clamp-4 sm:line-clamp-none">
                 {renderInline(
                   splitParagraphs(aboutLead?.body || '')[0]
                   || '和聖壇創立近四十年，秉持著天上聖母傳道的精神。我們深信，心中有善不畏苦；家有溫暖路有光。信仰不止於燒香祈福，更是落實於日常的為人處世。以信仰安頓身心，以善念引領前行，將媽祖的教誨實踐於生活之中，讓慈悲與善念一路延續。'
@@ -4285,7 +4305,7 @@ const App: React.FC = () => {
       <Suspense fallback={null}><PhotoClothesline /></Suspense>
 
 {/* Deities Section */}
-      <section id="deities" className="py-12 sm:py-20 bg-white relative overflow-hidden">
+      <section id="deities" className="py-10 sm:py-20 bg-white relative overflow-hidden">
         {/* 神尊是置中的卡片格狀排列，兩側一樣空；放左邊是為了不讓公告、關於、神尊
             連著三段都落在右邊，變成一條直的 */}
         <PatternMedallion motif="dragon" side="l" />
@@ -4304,7 +4324,8 @@ const App: React.FC = () => {
             </div>
           </div>
           {deityHalls.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-2 mb-8">
+            // 殿別篩選手機不顯示（2026-12-07 首頁縮短：手機只放兩尊，篩選沒有意義，完整篩選在 /deities）
+            <div className="hidden sm:flex flex-wrap justify-center gap-2 mb-8">
               {/* 切換殿別要把展開數量歸零，否則從 12 尊的殿切到 3 尊的殿，
                   「更多」的剩餘數會算成負值、按鈕該收卻不收 */}
               <button
@@ -4347,7 +4368,10 @@ const App: React.FC = () => {
                 // 曾經給單數欄 30px 的視差做高低錯落，結果捲動時四張卡上緣會差到 18px，
                 // 廟方看到的是「牌卡沒有排整齊」——整齊的網格比錯落的動態重要。
                 // 卡片高度靠 grid 的 stretch ＋ 內層 h-full 撐成等高，不要拿掉 h-full。
-                <DeityCard key={deity.id} deity={deity} index={di} compact />
+                // 手機只放前兩尊（一列），其餘看「看全部神尊」（2026-12-07 廟方：首頁過長）
+                <div key={deity.id} className={di >= 2 ? 'hidden lg:block' : undefined}>
+                  <DeityCard deity={deity} index={di} compact />
+                </div>
               ))}
             </div>
             {/*
@@ -4379,8 +4403,8 @@ const App: React.FC = () => {
           內容取自後台「遷址募款」第一個顯示中的段落，與 /relocation 同一份資料。
           版型比照「關於和聖壇」，但不放數字卡——那兩張是關於我們專屬的。
           後台還沒有任何段落時整區不渲染，首頁不會出現空殼。 */}
-      {relocationLead && (
-      <section id="relocation-intro" className="py-12 sm:py-20 bg-white relative overflow-hidden">
+      {relocationLead && !homeVideo && (
+      <section id="relocation-intro" className="py-10 sm:py-20 bg-white relative overflow-hidden">
         <PatternMedallion motif="phoenix" side="l" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* 照片在右、文字在左，與上方「關於和聖壇」左右相反，版面才不會一成不變 */}
@@ -4431,7 +4455,7 @@ const App: React.FC = () => {
       )}
 
       {/* Services Section */}
-      <section id="services" className="py-12 sm:py-20 bg-white relative overflow-hidden">
+      <section id="services" className="py-10 sm:py-20 bg-white relative overflow-hidden">
         <PatternMedallion motif="dragon" side="r" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
           <h2 className="sr sr-up text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
@@ -6520,7 +6544,7 @@ const App: React.FC = () => {
 
       {/* ── 常見問題（首頁；內容來自 content/faq.json，與結構化資料共用同一份）── */}
       {page === 'home' && (
-      <section id="faq" className="py-12 sm:py-20 bg-white relative overflow-hidden">
+      <section id="faq" className="py-10 sm:py-20 bg-white relative overflow-hidden">
         {/* 兩側各 240px 空邊界。2026-10-23 隨喜捐獻那一塊（鳳左）從首頁移除之後，
             這一塊直接接在 #bulletin（龍右）之後，所以換成鳳左才維持左右交錯。 */}
         <PatternMedallion motif="phoenix" side="l" />
@@ -6553,8 +6577,9 @@ const App: React.FC = () => {
             樣式在 index.css 的 .faq-item（箭頭是用邊框畫的，沒有多一個圖檔）。
           */}
           <div className="divide-y divide-temple-gold/20 border-y border-temple-gold/20">
-            {faqItems.map((item) => (
-              <details key={item.q} className="faq-item sr sr-up">
+            {/* 先列前 3 題，其餘仍在 DOM 裡（FAQPage 結構化資料不變），只是收起來 */}
+            {faqItems.map((item, qi) => (
+              <details key={item.q} className={`faq-item sr sr-up${!faqAll && qi >= 3 ? ' hidden' : ''}`}>
                 <summary>
                   <span className="text-temple-red mr-3 select-none" aria-hidden="true">問</span>
                   <span className="flex-1">{item.q}</span>
@@ -6575,6 +6600,15 @@ const App: React.FC = () => {
               </details>
             ))}
           </div>
+          {!faqAll && faqItems.length > 3 && (
+            <div className="text-center mt-6">
+              <button type="button" onClick={() => setFaqAll(true)}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-temple-gold/60 text-temple-red hover:bg-temple-gold/10 transition-colors">
+                看其餘 {faqItems.length - 3} 個問題
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           <p className="text-center text-sm text-gray-500 mt-8">
             還有其他問題，歡迎透過{' '}
             <a
