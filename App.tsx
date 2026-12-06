@@ -3350,7 +3350,8 @@ const App: React.FC = () => {
               合成一段少一整個標題區。文字沿用後台「遷址募款」首頁摘要，照片不放（影片就是這一段的圖）。
               沒有影片時，下面的 #relocation-intro 照舊單獨出現。 */}
           {homeVideo && relocationLead && (
-            <div className="sr sr-up mt-6 text-center">
+            // 靠左（2026-12-07 廟方：「這段應該要靠左，置中很怪」）：多行內文置中，每行起頭不齊很難讀
+            <div className="sr sr-up mt-6 text-left">
               <p className="text-gray-600 leading-relaxed sm:text-lg">
                 {renderInline(relocationHome.body || splitParagraphs(relocationLead.body)[0] || '')}
               </p>
@@ -6656,10 +6657,7 @@ const App: React.FC = () => {
                 <img src="/logo.png" alt="和聖壇 Logo" className="mourning-keep w-10 h-10 object-contain" referrerPolicy="no-referrer" />
                 <span className="text-xl font-bold font-serif tracking-widest">和聖壇</span>
               </div>
-              <p className="text-gray-400 leading-relaxed mb-4 md:mb-6">
-                神明慈悲為懷，庇佑十方善信。<br />
-                歡迎各界善男信女蒞臨參香指導，共沐神恩。
-              </p>
+              {/* 原本這裡有「神明慈悲為懷…共沐神恩」兩句，2026-12-07 廟方要求刪掉（頁尾縮短） */}
               {/* LINE 用官方那顆「加入好友」按鈕，其餘維持圓形圖示（廟方 2026-10-16）。
                   **不是在圓圈旁邊再加一顆**——同一個帳號在同一區塊出現兩次是同一件事
                   講兩次；是把那顆圓圈換掉。圓圈只寫著「LINE」，沒有動詞，看的人不知道
