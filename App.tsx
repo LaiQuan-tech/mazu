@@ -6647,15 +6647,16 @@ const App: React.FC = () => {
 
       {/* Footer（各分頁共用） */}
       {/* mourning-dark-bg：logo 要保留原色（2026-11-29 廟方），頁尾就成了 logo 的祖先、不會被灰階，底色要自己換成灰 */}
-      <footer id="contact" className="mourning-dark-bg bg-temple-dark text-white border-t border-white/10 pt-16 pb-8">
+      <footer id="contact" className="mourning-dark-bg bg-temple-dark text-white border-t border-white/10 pt-10 md:pt-16 pb-6 md:pb-8">
+        {/* 手機縮短（2026-12-07 廟方：「頁尾能的話也縮短，但保留 google map」）：間距、標題下距、地圖高度只在手機收小，md 以上照舊 */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-3 gap-12 mb-12">
+          <div className="grid md:grid-cols-3 gap-8 md:gap-12 mb-8 md:mb-12">
             <div>
-              <div className="flex items-center space-x-3 mb-6">
+              <div className="flex items-center space-x-3 mb-4 md:mb-6">
                 <img src="/logo.png" alt="和聖壇 Logo" className="mourning-keep w-10 h-10 object-contain" referrerPolicy="no-referrer" />
                 <span className="text-xl font-bold font-serif tracking-widest">和聖壇</span>
               </div>
-              <p className="text-gray-400 leading-relaxed mb-6">
+              <p className="text-gray-400 leading-relaxed mb-4 md:mb-6">
                 神明慈悲為懷，庇佑十方善信。<br />
                 歡迎各界善男信女蒞臨參香指導，共沐神恩。
               </p>
@@ -6708,8 +6709,8 @@ const App: React.FC = () => {
             </div>
 
             <div>
-              <h4 className="text-lg font-bold font-serif text-temple-gold mb-6">聯絡資訊</h4>
-              <div className="space-y-4">
+              <h4 className="text-lg font-bold font-serif text-temple-gold mb-3 md:mb-6">聯絡資訊</h4>
+              <div className="space-y-2 md:space-y-4">
                 <div className="flex items-start space-x-3 text-gray-400">
                   <MapPin className="w-5 h-5 mt-1 text-temple-red" />
                   <span>{siteInfo.address}</span>
@@ -6726,12 +6727,12 @@ const App: React.FC = () => {
             </div>
 
             <div>
-              <h4 className="text-lg font-bold font-serif text-temple-gold mb-6">交通指引</h4>
+              <h4 className="text-lg font-bold font-serif text-temple-gold mb-3 md:mb-6">交通指引</h4>
               <a
                 href={`https://www.google.com/maps/search/${encodeURIComponent(siteInfo.address)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block w-full h-52 rounded-lg overflow-hidden border border-gray-700 hover:opacity-90 transition-opacity"
+                className="block w-full h-44 md:h-52 rounded-lg overflow-hidden border border-gray-700 hover:opacity-90 transition-opacity"
               >
                 <iframe
                   title="和聖壇地圖"
@@ -6743,13 +6744,13 @@ const App: React.FC = () => {
                   loading="lazy"
                 />
               </a>
-              <p className="text-sm text-gray-500 mt-3">
+              <p className="text-sm text-gray-500 mt-2 md:mt-3">
                 點擊地圖可在 Google Maps 中開啟導航
               </p>
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm gap-4">
+          <div className="border-t border-white/10 pt-5 md:pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm gap-2 md:gap-4">
             <p>&copy; {new Date().getFullYear()} 和聖壇. All rights reserved. 網站設計：和聖壇管理委員會</p>
             <div className="flex items-center gap-4">
               {/* py-2 把點擊區從 20px 撐到 36px：WCAG 的最小目標是 24px，
