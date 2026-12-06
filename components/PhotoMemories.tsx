@@ -19,24 +19,25 @@ interface Memory { src: string; caption: string }
  * 15 張照片，不分類（2026-12-06 廟方：「同資料夾的照片放在一起即可，不分類」）。
  * 雲端資料夾原本分過去／公益／環島三個子資料夾＋根目錄 4 張；這裡把老照片、公益、環島、活動穿插排，
  * 繩上相鄰的兩張不會是同一類。檔名的 past／charity／island／more 只是來源資料夾，畫面上不顯示。
- * caption 是暫代文字（見檔頭）。
+ * caption：廟方給了正式文字的照原文（換行照原文，畫面用 whitespace-pre-line 保留），其餘仍是暫代（見檔頭）。
+ * 廟方是「從左到右第幾張」在講，就是這個陣列的順序——**不要再調換順序**，不然對不上。
  */
 const PHOTOS: Memory[] = [
   { src: '/memories/past-1.jpg',    caption: '早年身著黃衣的信眾，手持令旗隨香爐出巡' },
-  { src: '/memories/charity-1.jpg', caption: '萬華區糖廍里愛心物資捐贈活動' },
+  { src: '/memories/charity-1.jpg', caption: '幹部們凝聚每一份善念將愛化作實際行動\n大家一起到社區發愛心物資，齊心做公益' },
   { src: '/memories/more-3.jpg',    caption: '信眾與志工在壇前的大合照' },
   { src: '/memories/island-1.jpg',  caption: '揹著神轎徒步前行，一步一腳印' },
   { src: '/memories/past-2.jpg',    caption: '民國 90 年 2 月，和聖壇的前身「聖鳳壇」' },
   { src: '/memories/more-1.jpg',    caption: '壇內的濟公扮相' },
-  { src: '/memories/charity-2.jpg', caption: '愛心物資捐贈，送到山邊的人家' },
+  { src: '/memories/charity-2.jpg', caption: '送物資到毛小孩之家\n將每一份善心大德的愛分享出去讓善循環' },
   { src: '/memories/island-2.jpg',  caption: '捧著媽祖搭船出海' },
   { src: '/memories/past-3.jpg',    caption: '壇內長輩，一桌家常菜的溫暖' },
   { src: '/memories/more-2.jpg',    caption: '活動現場，長輩開心比個 YA' },
-  { src: '/memories/charity-3.jpg', caption: '第 35 屆亞特盃運動會志工服務' },
+  { src: '/memories/charity-3.jpg', caption: '2026年亞特盃心智障礙運動會\n熱血的一天！在這場運動會並肩一起\n將愛與溫暖傳遞給每位天使勇者' },
   { src: '/memories/island-3.jpg',  caption: '環島途中，與媽祖在山頂合影' },
   { src: '/memories/past-4.jpg',    caption: '長輩與孩子，信仰在家人之間傳承' },
   { src: '/memories/more-4.jpg',    caption: '濟公與信眾' },
-  { src: '/memories/charity-4.jpg', caption: '在壇內舉辦的分享課程' },
+  { src: '/memories/charity-4.jpg', caption: '感謝書子老師無私分享ESG 環保課題\n從認識到實踐，讓環保不只是口號\n而是生活中的每一份用心' },
 ];
 
 /**
@@ -80,7 +81,8 @@ const JUTE_FUZZ = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='120' he
 
 /** 掛在繩上的節奏：擺動角度、照片寬度、往下垂的距離、夾子角度與位置，依序號輪替（固定，不隨機） */
 const SWINGS = [-4, 3, -2, 5, -3, 2, -5, 4];
-const WIDTHS = ['w-36 sm:w-48', 'w-32 sm:w-40', 'w-40 sm:w-52', 'w-32 sm:w-44', 'w-36 sm:w-48'];
+// 2026-12-06 廟方：「照片大一點」→ 手機約 2/3 螢幕寬、桌機 240～300px
+const WIDTHS = ['w-56 sm:w-72', 'w-52 sm:w-64', 'w-60 sm:w-[300px]', 'w-52 sm:w-[260px]', 'w-56 sm:w-72'];
 const DROPS = [6, 16, 2, 12, 20, 8];
 const CLIP_TILTS = [-10, 8, -5, 12, -8, 4, 10];
 const CLIP_X = ['44%', '56%', '40%', '52%', '60%', '47%', '54%'];
@@ -147,13 +149,15 @@ const PhotoClothesline: React.FC = () => {
               <figure key={i} aria-hidden={dup || undefined}
                 className={`hang-photo relative shrink-0 ${WIDTHS[k % WIDTHS.length]}`}
                 style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
-                <Clothespin className="absolute -top-8 sm:-top-9 z-10 w-5 sm:w-6 h-auto mourning-keep"
+                {/* 夾子只夾住相紙上方的白邊（2026-12-06 廟方：「木頭夾子小一點，不要遮到照片中的人物」）：
+                    寬 14／16px（高約 51／58px），往上推到下緣只吃進白邊 8px 左右 */}
+                <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto mourning-keep"
                   style={{ left: CLIP_X[k % CLIP_X.length], transform: `translateX(-50%) rotate(${CLIP_TILTS[k % CLIP_TILTS.length]}deg)` }} />
                 <button type="button" onClick={() => setZoom(m)} tabIndex={dup ? -1 : 0} aria-label={`放大看：${m.caption}`}
-                  className="block w-full text-left bg-[#FBF8F1] p-2 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
+                  className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
                   {/* 第二輪的 alt 也要有字：喪期灰階把 alt="" 當裝飾圖轉灰，會變成半條繩子是灰的（整個 figure 已經 aria-hidden，讀屏不會念兩次） */}
                   <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="w-full block" />
-                  <span className="block mt-2 text-[13px] text-[#4A3F33] leading-snug font-serif tracking-wide">{m.caption}</span>
+                  <span className="block mt-2 text-[13px] sm:text-sm text-[#4A3F33] leading-relaxed font-serif tracking-wide whitespace-pre-line">{m.caption}</span>
                 </button>
               </figure>
             );
@@ -169,7 +173,7 @@ const PhotoClothesline: React.FC = () => {
             <X className="w-6 h-6" />
           </button>
           <img src={zoom.src} alt={zoom.caption} className="max-w-full max-h-[78vh] rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
-          <p className="mt-4 text-white/90 text-center max-w-xl">{zoom.caption}</p>
+          <p className="mt-4 text-white/90 text-center max-w-xl whitespace-pre-line leading-relaxed">{zoom.caption}</p>
         </div>
       )}
     </section>
