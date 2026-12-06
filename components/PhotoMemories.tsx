@@ -4,13 +4,13 @@
  * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，不分類（不標主題）
  * （廟方：「不要放在關於我們圖文的下面，然後又分三個分類，這樣會看不到」）。
  * 放在首頁「關於我們」摘要之後，只佔一張照片的高度；手機左右滑、也會慢慢自己來回飄（每張只出現一次），
- * 手指或滑鼠一碰就停，放開幾秒後再繼續。開了「減少動態效果」的裝置不會自己動。
+ * 只有手指或滑鼠在拖的時候停，放開 1.5 秒後繼續；開了「減少動態效果」的裝置也照樣動（廟方要求）。
  * 照片與說明來自後台「和聖壇的足跡」（photo_memories 表，AdminMemoriesTab）；表還沒建或讀不到時用下面內建的 PHOTOS。
  *
  * 照片已縮到最長邊 1200px、去掉 EXIF（手機照片帶 GPS 定位），放在 public/memories/。
  * 說明文字全部是廟方小編寫的正式文字（2026-12-06），一字不改、換行照原文。
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getPhotoMemories, memoryImageUrl } from '../services/supabase';
 
@@ -110,17 +110,47 @@ const PhotoClothesline: React.FC = () => {
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
 
-  // 慢慢飄：每幀 0.35px，飄到底停 2.5 秒再往回飄（廟方：「重複的照片移除」——原本排兩輪做無限循環，看起來每張都出現兩次）
+  /**
+   * 一直慢慢「由左往右」移動、不停、不回頭（2026-12-06 廟方：「手機、桌機都要慢慢從左向右移動，
+   * 點大圖回來後，要繼續移動，輪播不要停」）。
+   *
+   * **每張只出現一次的無限輪播**：不再排兩輪（那樣看起來每張重複）。照片往右移，最右邊那張整張出了畫面，
+   * 就把它搬到最左邊；畫面上看不出來，因為同一刻 scrollLeft 補上它的寬度。用 start（從第幾張開始排）
+   * 轉動順序，每張照片的大小、角度仍照自己原本的序號，不會一轉就變樣。
+   * 使用者手動滑到最右邊時反過來（第一張搬到最後），兩個方向都接得起來。
+   */
+  const [start, setStart] = useState(0);
+  const pending = useRef<null | { kind: 'prepend' } | { kind: 'append'; px: number }>(null);
+  useLayoutEffect(() => {
+    const el = trackRef.current; const p = pending.current;
+    if (!el || !p) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    if (p.kind === 'prepend') el.scrollLeft += (el.firstElementChild as HTMLElement).offsetWidth + gap;
+    else el.scrollLeft -= p.px;
+    pending.current = null;
+  }, [start]);
+
   useEffect(() => {
     const el = trackRef.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let raf = 0; let acc = 0; let dir = 1;
+    // **不看「減少動態效果」**：Android 的「移除動畫」、省電模式都會打開它，原本一開就整條不動，
+    // 廟方要手機桌機都在動（2026-12-06）。每秒約 21px，比文字捲動還慢，不是會讓人不舒服的那種動畫
+    if (!el || photos.length < 2) return;
+    let raf = 0; let acc = 0;
     const step = () => {
       const max = el.scrollWidth - el.clientWidth;
-      if (max > 0 && performance.now() > pausedUntil.current) {
-        acc += 0.35;
-        if (acc >= 1) { el.scrollLeft += dir * Math.floor(acc); acc -= Math.floor(acc); }
-        if ((dir > 0 && el.scrollLeft >= max - 1) || (dir < 0 && el.scrollLeft <= 0)) { dir = -dir; pausedUntil.current = performance.now() + 2500; }
+      if (max > 0 && !pending.current) {
+        if (performance.now() > pausedUntil.current) {
+          acc += 0.35;
+          if (acc >= 1) { el.scrollLeft -= Math.floor(acc); acc -= Math.floor(acc); }
+        }
+        if (el.scrollLeft <= 1) {
+          pending.current = { kind: 'prepend' };
+          setStart(s => (s - 1 + photos.length) % photos.length);
+        } else if (el.scrollLeft >= max - 1) {
+          const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+          pending.current = { kind: 'append', px: (el.firstElementChild as HTMLElement).offsetWidth + gap };
+          setStart(s => (s + 1) % photos.length);
+        }
       }
       raf = requestAnimationFrame(step);
     };
@@ -153,12 +183,23 @@ const PhotoClothesline: React.FC = () => {
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
-    <section aria-labelledby="memories-h" className="py-12 sm:py-16 relative overflow-hidden"
+    <section aria-labelledby="memories-h" className="py-12 sm:py-20 relative overflow-hidden"
       style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center">
-        <p className="text-[11px] sm:text-xs tracking-[.45em] text-[#8A7458] uppercase pl-[.45em]">Memories</p>
-        <h2 id="memories-h" className="mt-2 text-2xl sm:text-3xl font-medium text-[#3E3226] font-serif tracking-[.2em] pl-[.2em]">和聖壇的足跡</h2>
-        <p className="mt-3 text-sm sm:text-base text-[#7A6A55] tracking-wider">過去的歲月・公益的腳步・隨媽祖環島</p>
+      {/* 標題跟首頁其他區塊同一套（2026-12-06 廟方：「首頁的標題風格要一致」）：紅色小標夾兩條金槓 → 大標 → 金線菱形，
+          抄的是 App.tsx「祀奉神尊」那段，改那邊要一起改 */}
+      <div className="sr sr-up max-w-6xl mx-auto px-4 sm:px-6 text-center">
+        <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
+          <span className="w-8 h-1 bg-temple-gold" />
+          照片回顧
+          <span className="w-8 h-1 bg-temple-gold" />
+        </h2>
+        <h3 id="memories-h" className="text-4xl font-bold text-temple-dark font-serif">和聖壇的足跡</h3>
+        <div className="flex items-center justify-center gap-3 mt-3 mb-2" aria-hidden="true">
+          <span className="w-12 h-px bg-temple-gold/70" />
+          <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
+          <span className="w-12 h-px bg-temple-gold/70" />
+        </div>
+        <p className="mt-3 text-gray-600">過去的歲月・公益的腳步・隨媽祖環島</p>
       </div>
 
       {/* pt-10 留給夾子的上半截（2026-12-06 廟方：「木頭小夾子上半部要完整顯示」）：橫向捲動的容器會把上緣以外的東西切掉，
@@ -169,11 +210,14 @@ const PhotoClothesline: React.FC = () => {
           style={{ backgroundImage: `${JUTE_FUZZ}, repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
             boxShadow: '0 2px 2px rgba(70,50,20,.2)' }} />
         <div ref={trackRef}
-          onPointerDown={() => pause(6000)} onWheel={() => pause()} onTouchStart={() => pause(6000)}
-          onMouseEnter={() => pause(86_400_000)} onMouseLeave={() => pause(1500)} onFocus={() => pause(86_400_000)}
+          // 只有「手指或滑鼠正在拖」才停，放開 1.5 秒（讓手機慣性滑完）就繼續；滑鼠移上去、點照片放大都不停
+          onPointerDown={() => pause(86_400_000)} onPointerUp={() => pause(1500)} onPointerCancel={() => pause(1500)}
+          onTouchStart={() => pause(86_400_000)} onTouchEnd={() => pause(1500)} onWheel={() => pause(1500)}
           className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pt-10 pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
-          {photos.map((m, k) => {
+          {photos.map((_, i) => {
+            const k = (start + i) % photos.length;   // 原本的序號：大小、角度、夾子都跟著照片走
+            const m = photos[k];
             return (
               <figure key={m.src}
                 className={`hang-photo relative shrink-0 w-max ${WIDTHS[k % WIDTHS.length]}`}
