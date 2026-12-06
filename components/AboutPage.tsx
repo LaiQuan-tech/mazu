@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import StoryPage, { StoryBlock, splitParagraphs } from './StoryPage';
+import PhotoMemories from './PhotoMemories';
 import { getAboutSections, getSiteImagePublicUrl } from '../services/supabase';
 import { AboutSection } from '../types';
 
@@ -53,7 +54,12 @@ const AboutPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   // blocks 尚未載入時先給保底，避免標題閃一下才出現內容
   // 載入中用「無圖版」的保底：有圖的話會立刻下載 419KB，而資料庫幾乎一定有值、
   // 回來就把它換掉，等於白載（同樣的坑在 App.tsx 的 aboutImageUrl 也修過）。
-  return <StoryPage eyebrow="關於和聖壇" title="關於我們" blocks={blocks ?? LOADING_BLOCKS} onBack={onBack} medallion="phoenix" />;
+  return (
+    <StoryPage eyebrow="關於和聖壇" title="關於我們" blocks={blocks ?? LOADING_BLOCKS} onBack={onBack} medallion="phoenix">
+      {/* 照片回顧（2026-12-06 試作）：沿革讀完接著看照片 */}
+      <PhotoMemories />
+    </StoryPage>
+  );
 };
 
 export default AboutPage;

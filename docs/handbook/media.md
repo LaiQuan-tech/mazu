@@ -57,3 +57,8 @@
 - **EXIF 方向（`shrinkImage`，`services/supabase.ts`）**：`createImageBitmap(file)` 沒有傳 `{ imageOrientation: 'from-image' }`，方向完全交給瀏覽器預設值。2026-09-26 拿一張 `Orientation=6` 的手機直拍照（儲存 3088×2316、應顯示 2316×3088）實測，現行 Chromium **三種寫法都回 2316×3088**（連 `'none'` 都無效），`uploadBulletinImage` 輸出 1200×1600 是正的——所以**現代瀏覽器上沒有壞**。但這是靠瀏覽器預設值，不是靠程式；真要保險就把那個參數補上。
   另外注意 `shrinkImage` 有四條早退路徑會**原檔直傳、EXIF 原封不動**（GIF、`createImageBitmap` 失敗、縮放比為 1 且 ≤800KB、壓完比原檔大），那些檔案的方向是靠瀏覽器渲染 `<img>` 時處理的。
   **還有五支上傳完全沒走 `shrinkImage`**（`uploadSiteImage`／`uploadHeroSlide`／`uploadScriptureImage`／`uploadBlessingImage`／`uploadLampImage`），改 `shrinkImage` 只會影響公佈欄、神尊、修復專案、關於我們這四支。
+
+- **和聖壇的足跡（照片回顧，2026-12-06 試作）**：`components/PhotoMemories.tsx`，放在 /about 的段落之後。廟方的 Google 雲端資料夾分「過去／公益／環島」三個子資料夾，照片用 sharp（裝在暫存資料夾，同 build-og-hero.js 的作法）縮到最長邊 1200px、**去掉 EXIF（手機照片帶 GPS）**，存 `public/memories/{past,charity,island}-N.jpg`。版面是「釘在牆上的照片」（同日廟方：「活潑一點，像手動圖釘照片，歪歪斜斜，大大小小」）：白邊拍立得＋木夾子（同日再改：「如果改用 wooden clamp 木夾子呢」；`Clothespin` 是內嵌 SVG，mourning-keep 保留木頭色；廟方：「夾子也會歪歪斜斜，人沒辦法做出都是筆直的」→ 每個夾子自己的角度與左右位置 CLIP_TILTS／CLIP_X，不跟照片同步），角度／寬度／上下錯位依序號輪替（TILTS／SIZES／OFFSETS，**固定不隨機**，重畫才不會跳），滑過轉正浮起（index.css 的 .pin-photo）。照片不裁切，點了放大。
+  - **說明文字目前是暫代**：廟方說每張都有說明，但在雲端硬碟的檔案說明欄、未登入讀不到；暫代文字只寫照片上看得到的（布條、日期戳記），不寫人名、不猜年份。給了正式文字直接改 THEMES 裡的 caption。
+  - 「過去」第 2 張照片拍到「聖鳳壇」匾額＝和聖壇前身（關於我們的沿革有寫），日期戳記 90 2 13。
+  - 照片有 alt，喪期灰階會自動保留原色。之後照片多了，可以考慮改由後台上傳（同神尊、關於我們）。

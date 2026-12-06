@@ -637,3 +637,9 @@ html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddd
 /* 和聖壇 logo 保留原色（2026-11-29 廟方：「和聖壇的 logo 要彩色的」）：頁尾因此成了 logo 的祖先、不會被灰階，
    深褐底色換成同亮度的深灰（#2E2A22 → #2a2a2a） */
 html.mourning .mourning-dark-bg { background-color: #2a2a2a !important; }
+
+/* 照片回顧的釘照片（components/PhotoMemories.tsx）：滑過或點按時轉正浮起。
+   transform 寫在行內（各自的角度），這裡用 !important 蓋過去 */
+.pin-photo { transition: transform .25s ease, box-shadow .25s ease; }
+.pin-photo:hover, .pin-photo:focus-within { transform: rotate(0deg) scale(1.04) !important; z-index: 20; }
+@media (prefers-reduced-motion: reduce) { .pin-photo { transition: none; } }
