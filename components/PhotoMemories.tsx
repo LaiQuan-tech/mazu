@@ -1,7 +1,7 @@
 /**
  * 和聖壇的足跡：照片回顧（2026-12-06 廟方試作）。
  *
- * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，三個主題不分頁、混在一起
+ * **曬衣繩版**：一條麻繩橫過畫面，照片用木夾子夾在繩上，不分類（不標主題）
  * （廟方：「不要放在關於我們圖文的下面，然後又分三個分類，這樣會看不到」）。
  * 放在首頁「關於我們」摘要之後，只佔一張照片的高度；手機左右滑、桌機會慢慢自己往左飄，
  * 手指或滑鼠一碰就停，放開幾秒後再繼續。開了「減少動態效果」的裝置不會自己動。
@@ -14,35 +14,29 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface Memory { src: string; caption: string }
-interface Theme { key: string; label: string; intro: string; items: Memory[] }
 
-const THEMES: Theme[] = [
-  {
-    key: 'past', label: '過去', intro: '早年的壇務與信眾，一起走過的歲月。',
-    items: [
-      { src: '/memories/past-1.jpg', caption: '早年身著黃衣的信眾，手持令旗隨香爐出巡' },
-      { src: '/memories/past-2.jpg', caption: '民國 90 年 2 月，和聖壇的前身「聖鳳壇」' },
-      { src: '/memories/past-3.jpg', caption: '壇內長輩，一桌家常菜的溫暖' },
-      { src: '/memories/past-4.jpg', caption: '長輩與孩子，信仰在家人之間傳承' },
-    ],
-  },
-  {
-    key: 'charity', label: '公益', intro: '行善積德，廣結善緣，把媽祖的慈悲帶到需要的地方。',
-    items: [
-      { src: '/memories/charity-1.jpg', caption: '萬華區糖廍里愛心物資捐贈活動' },
-      { src: '/memories/charity-2.jpg', caption: '愛心物資捐贈，送到山邊的人家' },
-      { src: '/memories/charity-3.jpg', caption: '第 35 屆亞特盃運動會志工服務' },
-      { src: '/memories/charity-4.jpg', caption: '在壇內舉辦的分享課程' },
-    ],
-  },
-  {
-    key: 'island', label: '環島', intro: '隨媽祖走遍台灣，一步一腳印。',
-    items: [
-      { src: '/memories/island-1.jpg', caption: '揹著神轎徒步前行，一步一腳印' },
-      { src: '/memories/island-2.jpg', caption: '捧著媽祖搭船出海' },
-      { src: '/memories/island-3.jpg', caption: '環島途中，與媽祖在山頂合影' },
-    ],
-  },
+/**
+ * 15 張照片，不分類（2026-12-06 廟方：「同資料夾的照片放在一起即可，不分類」）。
+ * 雲端資料夾原本分過去／公益／環島三個子資料夾＋根目錄 4 張；這裡把老照片、公益、環島、活動穿插排，
+ * 繩上相鄰的兩張不會是同一類。檔名的 past／charity／island／more 只是來源資料夾，畫面上不顯示。
+ * caption 是暫代文字（見檔頭）。
+ */
+const PHOTOS: Memory[] = [
+  { src: '/memories/past-1.jpg',    caption: '早年身著黃衣的信眾，手持令旗隨香爐出巡' },
+  { src: '/memories/charity-1.jpg', caption: '萬華區糖廍里愛心物資捐贈活動' },
+  { src: '/memories/more-3.jpg',    caption: '信眾與志工在壇前的大合照' },
+  { src: '/memories/island-1.jpg',  caption: '揹著神轎徒步前行，一步一腳印' },
+  { src: '/memories/past-2.jpg',    caption: '民國 90 年 2 月，和聖壇的前身「聖鳳壇」' },
+  { src: '/memories/more-1.jpg',    caption: '壇內的濟公扮相' },
+  { src: '/memories/charity-2.jpg', caption: '愛心物資捐贈，送到山邊的人家' },
+  { src: '/memories/island-2.jpg',  caption: '捧著媽祖搭船出海' },
+  { src: '/memories/past-3.jpg',    caption: '壇內長輩，一桌家常菜的溫暖' },
+  { src: '/memories/more-2.jpg',    caption: '活動現場，長輩開心比個 YA' },
+  { src: '/memories/charity-3.jpg', caption: '第 35 屆亞特盃運動會志工服務' },
+  { src: '/memories/island-3.jpg',  caption: '環島途中，與媽祖在山頂合影' },
+  { src: '/memories/past-4.jpg',    caption: '長輩與孩子，信仰在家人之間傳承' },
+  { src: '/memories/more-4.jpg',    caption: '濟公與信眾' },
+  { src: '/memories/charity-4.jpg', caption: '在壇內舉辦的分享課程' },
 ];
 
 /**
@@ -91,10 +85,10 @@ const DROPS = [6, 16, 2, 12, 20, 8];
 const CLIP_TILTS = [-10, 8, -5, 12, -8, 4, 10];
 const CLIP_X = ['44%', '56%', '40%', '52%', '60%', '47%', '54%'];
 
-const ALL: Array<Memory & { theme: string }> = THEMES.flatMap(t => t.items.map(m => ({ ...m, theme: t.label })));
+const ALL = PHOTOS;
 
 const PhotoClothesline: React.FC = () => {
-  const [zoom, setZoom] = useState<(Memory & { theme: string }) | null>(null);
+  const [zoom, setZoom] = useState<Memory | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
 
@@ -159,9 +153,7 @@ const PhotoClothesline: React.FC = () => {
                   className="block w-full text-left bg-[#FBF8F1] p-2 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
                   {/* 第二輪的 alt 也要有字：喪期灰階把 alt="" 當裝飾圖轉灰，會變成半條繩子是灰的（整個 figure 已經 aria-hidden，讀屏不會念兩次） */}
                   <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="w-full block" />
-                  {/* 主題：牛皮紙小標籤 */}
-                  <span className="inline-block mt-2 px-1.5 py-px text-[10px] tracking-[.2em] text-[#6B5434] bg-[#D9C3A0] rounded-[1px] mourning-keep">{m.theme}</span>
-                  <span className="block mt-1 text-[13px] text-[#4A3F33] leading-snug font-serif tracking-wide">{m.caption}</span>
+                  <span className="block mt-2 text-[13px] text-[#4A3F33] leading-snug font-serif tracking-wide">{m.caption}</span>
                 </button>
               </figure>
             );
@@ -177,7 +169,7 @@ const PhotoClothesline: React.FC = () => {
             <X className="w-6 h-6" />
           </button>
           <img src={zoom.src} alt={zoom.caption} className="max-w-full max-h-[78vh] rounded-lg shadow-2xl" onClick={e => e.stopPropagation()} />
-          <p className="mt-4 text-white/90 text-center max-w-xl"><span className="text-temple-gold mr-2">{zoom.theme}</span>{zoom.caption}</p>
+          <p className="mt-4 text-white/90 text-center max-w-xl">{zoom.caption}</p>
         </div>
       )}
     </section>
