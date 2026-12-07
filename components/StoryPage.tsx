@@ -20,6 +20,13 @@ export interface StoryBlock {
   imageAlt?: string;
   /** 照片說明，會以細字排在照片下方 */
   caption?: string;
+  /** 說明變成連結（例如認識媽祖頁的插圖連到聖母經那一段） */
+  captionHref?: string;
+  /**
+   * 去背插圖（聖母經的逐段插圖）：不裁切、不加金框與陰影，整張完整顯示。
+   * 照片用 object-cover 會把人物的頭冠、腳下的浪切掉。
+   */
+  illustration?: boolean;
 }
 
 /**
@@ -106,8 +113,25 @@ const Rule: React.FC<{ center?: boolean }> = ({ center = false }) => (
 
 /** fromRight：照片在版面右側時從右邊滑入，方向跟著版型走才不會覺得動線亂。
     進場（.sr）與視差（.sr-figure）分屬兩層——兩者都寫 transform，同一層會互相覆蓋。 */
-const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; eager?: boolean; fromRight?: boolean; keepColor?: boolean }> = ({ src, alt, caption, eager = false, fromRight = false, keepColor = false }) => (
+const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; captionHref?: string; illustration?: boolean; eager?: boolean; fromRight?: boolean; keepColor?: boolean }> = ({ src, alt, caption, captionHref, illustration = false, eager = false, fromRight = false, keepColor = false }) => (
   <div className={`sr ${fromRight ? 'sr-right' : 'sr-left'}`}>
+    {illustration ? (
+      <figure className="flex flex-col items-center">
+        <img
+          src={src}
+          alt={alt}
+          loading={eager ? 'eager' : 'lazy'}
+          className={`${keepColor ? 'mourning-keep ' : ''}w-auto h-80 sm:h-[26rem] max-w-full object-contain drop-shadow-sm`}
+        />
+        {caption && (
+          <figcaption className="mt-3 text-sm text-gray-500 text-center">
+            {captionHref
+              ? <a href={captionHref} className="underline decoration-temple-gold/60 underline-offset-4 hover:text-temple-red">{caption}</a>
+              : caption}
+          </figcaption>
+        )}
+      </figure>
+    ) : (
     <div className="sr-figure">
       <figure className="relative">
         {/* 偏移的金框：與首頁「關於我們」的照片同一個語彙 */}
@@ -123,6 +147,7 @@ const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; eager?
         {caption && <figcaption className="relative z-10 mt-3 text-sm text-gray-500 leading-relaxed">{caption}</figcaption>}
       </figure>
     </div>
+    )}
   </div>
 );
 
@@ -185,7 +210,7 @@ const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], top, k
                 // 有照片：左右交錯。md 以下一律照片在上、文字在下，直式螢幕硬要兩欄會兩邊都太窄
                 <div className="grid md:grid-cols-2 gap-8 sm:gap-12 items-center">
                   <div className={i % 2 === 1 ? 'md:order-2' : ''}>
-                    <StoryFigure src={b.image} alt={b.imageAlt || b.heading || title} caption={b.caption} eager={i === 0} fromRight={i % 2 === 1} keepColor={keepPhotoColor} />
+                    <StoryFigure src={b.image} alt={b.imageAlt || b.heading || title} caption={b.caption} captionHref={b.captionHref} illustration={b.illustration} eager={i === 0} fromRight={i % 2 === 1} keepColor={keepPhotoColor} />
                   </div>
                   <div className={`sr-counter ${i % 2 === 1 ? 'md:order-1' : ''}`}>
                     {b.heading && (

@@ -204,6 +204,8 @@ const ROUTES = [
     h1: '認識媽祖',
     body: MAZU.lead,
     faq: 'mazu',
+    // 分節旁的聖母經插圖，與畫面同一份（content/mazu.json 的 figures），進 noscript 與圖片 sitemap
+    images: MAZU.figures.map((f) => ({ src: f.src, alt: `${f.alt}｜和聖壇` })),
     // 這一頁講的是媽祖這位神明，不是宮廟本體（宮廟是 publisher），見 JSON-LD 的 about
     aboutDeity: true,
   },

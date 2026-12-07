@@ -158,6 +158,8 @@
 
 - 廟方：「用『媽祖』這個關鍵字，AI SEO 衝衝看」。單打「媽祖」搶不過維基百科與大廟（比的是外部名氣不是網站），所以這頁對準「媽祖＋具體問題」：媽祖是誰、生日哪天、大媽二媽三媽、怎麼拜。
 - **內容只有一份 `content/mazu.json`**：`components/MazuPage.tsx`（畫面）與 `scripts/prerender.js`（noscript、FAQPage）共用。改文字只改這個檔，然後重新部署。
+- **分節旁的聖母經插圖**（2026-12-07 廟方：「認識媽祖頁目前純文字」「名默娘可以放 16 的圖、天后位可以放 132 的圖、其他依你」）：`content/mazu.json` 的 `figures`（section＝分節標題、verse＝經文段號）。媽祖是誰→16、稱號→132、生日→3（母親抱著嬰兒）、千里眼順風耳→18。圖檔從正式站 /si/scripture 複製到 `public/mazu/scripture-段號.png`，**不直接連 storage**：後台換掉那段的插圖時檔名會變，這頁就破圖。圖是去背 PNG，StoryPage 的 `illustration` 模式不裁切、不加金框陰影（照片模式 object-cover 會切掉頭冠與浪）。圖下「出自《天上聖母經》第 N 段 →」連 `/scripture#sN`，把讀者帶進聖母經。prerender 的 route `images` 也讀同一份，進 noscript 與圖片 sitemap。**第 4 段（名默娘）的圖是一位老師、第 21 段（天后位）是玉帝，不要照段名對應**。
+- **羽化年歲用二十九歲**（2026-12-07 廟方：「依據天上聖母經，應該是二十九歲」，經文「廿九歲。丹熟時」）。原寫二十八歲，mazu.json 內文與 FAQ 兩處都改了。
 - 聖誕日期不寫死：`{{nextBirthday}}`／`{{nextAscension}}` 依當天算「下一次」。前台 `fillMazuDates` 與 prerender 的 `fillMazuDates` 是同一套句子，改一邊要改另一邊。noscript 是建置快照，跨過聖誕後要重新發布才會換成下一年。
 - JSON-LD 的 `about` 綁維基百科「媽祖」條目（`aboutDeity`），publisher 是宮廟。
 - 接法是 SitePage／PAGE_PATHS（同 /calendar），另外手動改了：vercel.json rewrite、public/llms.txt「其他」、index.html 首頁 noscript 清單、lib/kb-search.ts 的主題詞。

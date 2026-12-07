@@ -41,10 +41,22 @@ export const fillMazuDates = (text: string, today = new Date()): string => {
 };
 
 const MazuPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const blocks: StoryBlock[] = mazu.sections.map(s => ({
-    heading: s.heading,
-    paragraphs: s.paragraphs.map(p => fillMazuDates(p)),
-  }));
+  // 插圖取自本壇《天上聖母經》的逐段插圖（2026-12-07 廟方：「名默娘可以放 16 的圖、天后位可以放 132 的圖」），
+  // 圖下連回經文那一段（/scripture#s段號），讓讀「認識媽祖」的人走進聖母經
+  const blocks: StoryBlock[] = mazu.sections.map(s => {
+    const fig = mazu.figures.find(f => f.section === s.heading);
+    return {
+      heading: s.heading,
+      paragraphs: s.paragraphs.map(p => fillMazuDates(p)),
+      ...(fig ? {
+        image: fig.src,
+        imageAlt: fig.alt,
+        caption: `出自《天上聖母經》第 ${fig.verse} 段 →`,
+        captionHref: `/scripture#s${fig.verse}`,
+        illustration: true,
+      } : {}),
+    };
+  });
 
   return (
     <StoryPage
