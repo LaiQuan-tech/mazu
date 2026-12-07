@@ -117,29 +117,31 @@ const PhotoClothesline: React.FC = () => {
   const release = (ms = 1500) => { pausedUntil.current = performance.now() + ms; };
 
   /**
-   * 一直慢慢「由左往右」移動、不停、不回頭（2026-12-06 廟方：「手機、桌機都要慢慢從左向右移動，
-   * 點大圖回來後，要繼續移動，輪播不要停」）。
+   * 一直慢慢「由左往右」移動、不停（2026-12-06）；左右滑都要無限循環——滑到最後一張接著就是第一張
+   * （2026-12-07 廟方：「滑到最後一張時，要自動又變第一張」「左右滑都是」）。
    *
-   * **每張只出現一次的無限輪播**：不再排兩輪（那樣看起來每張重複）。照片往右移，最右邊那張整張出了畫面，
-   * 就把它搬到最左邊；畫面上看不出來，因為同一刻 scrollLeft 補上它的寬度。用 start（從第幾張開始排）
-   * 轉動順序，每張照片的大小、角度仍照自己原本的序號，不會一轉就變樣。
-   * 使用者手動滑到最右邊時反過來（第一張搬到最後），兩個方向都接得起來。
+   * **三份照片排成一列，人永遠在中間那份**。前一版是「每張只排一次、碰到邊再把照片搬到另一頭」，但為了
+   * 不打斷手機的慣性（同日另一台修的「甩一下連跳好幾張」），只在沒人捲的時候搬——結果連續快速滑幾下就滑到底。
+   * 現在左右各多一整份當緩衝（手機上一份約 3,400px），怎麼滑都還有照片；停下來時把位置跳回中間那份的同一處，
+   * 內容一模一樣，看不出跳。真的捲到最邊緣（< 1 份的 5%）才不等停下、立刻跳回。
+   * 同一張照片的三個分身相隔一整份寬，畫面上不會同時出現兩張一樣的。左右兩份 aria-hidden、不能 Tab 到。
    */
-  const [start, setStart] = useState(0);
+  const COPIES = 3;
   const [portrait, setPortrait] = useState<Set<string>>(() => new Set());
   const markPortrait = (src: string) => setPortrait(prev => (prev.has(src) ? prev : new Set(prev).add(src)));
-  const pending = useRef<null | { kind: 'prepend' } | { kind: 'append'; px: number }>(null);
-  /** 上一幀結束時 scrollLeft 該在哪；跟實際差太多就是手指或慣性在捲（見下面 step） */
+  /** 上一幀結束時 scrollLeft 該在哪；跟實際差太多就是手指或慣性在捲 */
   const lastLeft = useRef(0);
+  /** 一份照片的寬（含間距）：第 n 張到第 2n 張的距離 */
+  const copyWidth = (el: HTMLElement) => {
+    const n = photos.length;
+    const a = el.children[0] as HTMLElement | undefined, b = el.children[n] as HTMLElement | undefined;
+    return a && b ? b.offsetLeft - a.offsetLeft : 0;
+  };
+  // 一開始（和照片換了之後）放到中間那份的開頭
   useLayoutEffect(() => {
-    const el = trackRef.current; const p = pending.current;
-    if (!el || !p) return;
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-    if (p.kind === 'prepend') el.scrollLeft += (el.firstElementChild as HTMLElement).offsetWidth + gap;
-    else el.scrollLeft -= p.px;
-    lastLeft.current = el.scrollLeft;   // 這是我們自己搬的，不算使用者在捲
-    pending.current = null;
-  }, [start]);
+    const el = trackRef.current; if (!el) return;
+    el.scrollLeft = copyWidth(el); lastLeft.current = el.scrollLeft;
+  }, [photos]);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -149,37 +151,24 @@ const PhotoClothesline: React.FC = () => {
     let raf = 0; let acc = 0;
     lastLeft.current = el.scrollLeft;
     /**
-     * **使用者在捲的時候（含放手後的慣性）完全不碰 scrollLeft、也不搬照片**（2026-12-07 廟方：
-     * 「手機上左右滑動會一次滑很多照片，像反應延遲後又快速補完」）。
-     * 原本只在 touchstart～touchend＋1.5 秒內停自動移動，但「碰到邊就搬一張照片」的判斷不受暫停限制：
-     * 手機一甩，慣性把捲軸推到邊，每一幀都搬一張、改一次 scrollLeft，慣性又再推到邊——
-     * 一口氣連搬好幾張，而且程式改 scrollLeft 會打斷瀏覽器的慣性，手感變成卡一下再暴衝。
-     * 現在用「scrollLeft 跟上一幀我們留下的位置差多少」判斷有沒有人在捲（慣性沒有 touch 事件，只能這樣看），
-     * 有就延後 800ms；捲到邊就自然停在邊上，等手放開、慣性停了，才由自動移動接手搬照片。
+     * 使用者在捲的時候（含放手後的慣性）不自動移動、也不跳回中間（2026-12-07 另一台修的：程式改 scrollLeft
+     * 會打斷瀏覽器的慣性，手感變成卡一下再暴衝）。用「scrollLeft 跟上一幀差多少」判斷有沒有人在捲，有就延後 800ms。
      */
     const step = () => {
-      const max = el.scrollWidth - el.clientWidth;
-      if (max > 0 && !pending.current) {
+      const W = copyWidth(el);
+      if (W > 0) {
         if (Math.abs(el.scrollLeft - lastLeft.current) > 1.5) pause(800);
-        if (performance.now() > pausedUntil.current) {
+        const idle = performance.now() > pausedUntil.current;
+        if (idle) {
           acc += 0.35;
           if (acc >= 1) { el.scrollLeft -= Math.floor(acc); acc -= Math.floor(acc); }
         }
+        // 離開中間那份就跳回同一處：停著的時候馬上跳；在捲的時候，只有快碰到最邊緣才跳（不然會撞底）
+        const max = el.scrollWidth - el.clientWidth;
+        const nearEdge = el.scrollLeft < W * 0.05 || el.scrollLeft > max - W * 0.05;
+        if (el.scrollLeft < W * 0.5 && (idle || nearEdge)) el.scrollLeft += W;
+        else if (el.scrollLeft > W * 1.5 && (idle || nearEdge)) el.scrollLeft -= W;
         lastLeft.current = el.scrollLeft;
-        // 兩側各留約 1.5 個螢幕寬的照片當緩衝（2026-12-07 廟方：「左右滑動可以循環嗎？很容易到底跳出回上一頁」）：
-        // 原本等真的碰到邊才搬，手機用力一甩就直接撞到底，多出來的那一下被瀏覽器當成「上一頁」。
-        // 現在沒人在捲的時候就把位置維持在中段，甩一次怎樣都撞不到邊；在捲的時候照舊不搬（見上面那段）
-        const edge = Math.min(Math.max(el.clientWidth * 1.5, 600), max / 2 - 40);
-        if (performance.now() <= pausedUntil.current) {
-          // 使用者在捲：不搬照片
-        } else if (el.scrollLeft < edge) {
-          pending.current = { kind: 'prepend' };
-          setStart(s => (s - 1 + photos.length) % photos.length);
-        } else if (el.scrollLeft > max - edge) {
-          const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-          pending.current = { kind: 'append', px: (el.firstElementChild as HTMLElement).offsetWidth + gap };
-          setStart(s => (s + 1) % photos.length);
-        }
       }
       raf = requestAnimationFrame(step);
     };
@@ -243,18 +232,19 @@ const PhotoClothesline: React.FC = () => {
           onTouchStart={() => pause(86_400_000)} onTouchEnd={() => release()} onWheel={() => pause(1500)}
           className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pt-10 pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ overscrollBehaviorX: 'contain', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
-          {photos.map((_, i) => {
-            const k = (start + i) % photos.length;   // 原本的序號：大小、角度、夾子都跟著照片走
+          {Array.from({ length: photos.length * COPIES }, (_, i) => {
+            const k = i % photos.length;   // 原本的序號：大小、角度、夾子都跟著照片走
             const m = photos[k];
+            const side = Math.floor(i / photos.length) !== 1;   // 左右兩份是緩衝的分身
             return (
-              <figure key={m.src}
+              <figure key={i} aria-hidden={side || undefined}
                 className={`hang-photo relative shrink-0 w-max ${portrait.has(m.src) ? PORTRAIT_W : WIDTHS[k % WIDTHS.length]}`}
                 style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
                 {/* 夾子只夾住相紙上方的白邊（2026-12-06 廟方：「木頭夾子小一點，不要遮到照片中的人物」）：
                     寬 14／16px（高約 51／58px），往上推到下緣只吃進白邊 8px 左右 */}
                 <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto mourning-keep"
                   style={{ left: CLIP_X[k % CLIP_X.length], transform: `translateX(-50%) rotate(${CLIP_TILTS[k % CLIP_TILTS.length]}deg)` }} />
-                <button type="button" onClick={() => openZoom(m)} aria-label={`放大看：${m.caption}`}
+                <button type="button" onClick={() => openZoom(m)} tabIndex={side ? -1 : undefined} aria-label={`放大看：${m.caption}`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
                   {/* w-0＋min-w-full：照片不參與量寬（不然 1200px 的原圖會把 w-max 的相紙撐爆），寬度只由 min-w 與說明文字決定 */}
                   {/* **照片一律撐滿相紙寬、左右只留細白邊**（2026-12-07 廟方：「直式照片的左右留白，可以跟橫式照片一樣細細的嗎？
