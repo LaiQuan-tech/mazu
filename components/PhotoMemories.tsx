@@ -83,6 +83,8 @@ const JUTE_FUZZ = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='120' he
 const SWINGS = [-4, 3, -2, 5, -3, 2, -5, 4];
 // 2026-12-06 廟方：「照片大一點」→ 手機約 2/3 螢幕寬、桌機 240～300px
 // 這是「最小」寬度：說明某一行比照片寬時，相紙跟著變寬、照片也跟著放大，**文字絕不自動換行**（見 caption 那段）
+/** 直式照片的相紙基準寬：比橫式窄，照片撐滿寬時才不會太高（實際寬通常由說明那一行決定） */
+const PORTRAIT_W = 'min-w-[10rem] sm:min-w-[12rem]';
 const WIDTHS = ['min-w-[14rem] sm:min-w-[18rem]', 'min-w-[13rem] sm:min-w-[16rem]', 'min-w-[15rem] sm:min-w-[300px]', 'min-w-[13rem] sm:min-w-[260px]', 'min-w-[14rem] sm:min-w-[18rem]'];
 const DROPS = [6, 16, 2, 12, 20, 8];
 const CLIP_TILTS = [-10, 8, -5, 12, -8, 4, 10];
@@ -124,6 +126,8 @@ const PhotoClothesline: React.FC = () => {
    * 使用者手動滑到最右邊時反過來（第一張搬到最後），兩個方向都接得起來。
    */
   const [start, setStart] = useState(0);
+  const [portrait, setPortrait] = useState<Set<string>>(() => new Set());
+  const markPortrait = (src: string) => setPortrait(prev => (prev.has(src) ? prev : new Set(prev).add(src)));
   const pending = useRef<null | { kind: 'prepend' } | { kind: 'append'; px: number }>(null);
   /** 上一幀結束時 scrollLeft 該在哪；跟實際差太多就是手指或慣性在捲（見下面 step） */
   const lastLeft = useRef(0);
@@ -240,7 +244,7 @@ const PhotoClothesline: React.FC = () => {
             const m = photos[k];
             return (
               <figure key={m.src}
-                className={`hang-photo relative shrink-0 w-max ${WIDTHS[k % WIDTHS.length]}`}
+                className={`hang-photo relative shrink-0 w-max ${portrait.has(m.src) ? PORTRAIT_W : WIDTHS[k % WIDTHS.length]}`}
                 style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
                 {/* 夾子只夾住相紙上方的白邊（2026-12-06 廟方：「木頭夾子小一點，不要遮到照片中的人物」）：
                     寬 14／16px（高約 51／58px），往上推到下緣只吃進白邊 8px 左右 */}
@@ -249,10 +253,12 @@ const PhotoClothesline: React.FC = () => {
                 <button type="button" onClick={() => openZoom(m)} aria-label={`放大看：${m.caption}`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 pb-2 rounded-[2px] shadow-[0_6px_16px_rgba(70,50,20,.18)]">
                   {/* w-0＋min-w-full：照片不參與量寬（不然 1200px 的原圖會把 w-max 的相紙撐爆），寬度只由 min-w 與說明文字決定 */}
-                  {/* 高度上限（2026-12-07 廟方：「和聖壇的足跡感覺不需要這麼高」）：整條繩的高度由最高的那張決定，
-                      一張直式照片就把整區撐到 430px。超過上限的（直式、或說明很寬把相紙撐寬的）縮進框裡置中，
-                      兩側露出相紙底色，**不裁切**（照片不裁是之前的規則） */}
-                  <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="block w-0 min-w-full max-h-[190px] sm:max-h-[230px] object-contain" />
+                  {/* **照片一律撐滿相紙寬、左右只留細白邊**（2026-12-07 廟方：「直式照片的左右留白，可以跟橫式照片一樣細細的嗎？
+                      這樣直式照片可能會變大，是可以接受的」）。同日稍早為了讓區塊變矮加過高度上限＋object-contain，
+                      直式照片因此縮成窄窄一條、兩側露出大片相紙底色，拿掉。高度改由寬度控制：直式照片的相紙基準寬比較窄
+                      （PORTRAIT_W），通常就是說明那一行的寬。照片載入時看長寬比判斷直橫（portrait） */}
+                  <img src={m.src} alt={m.caption} loading="lazy" draggable={false} className="block w-0 min-w-full"
+                    onLoad={e => { const im = e.currentTarget; if (im.naturalHeight > im.naturalWidth) markPortrait(m.src); }} />
                   {/* **只在小編打的換行處換行**（2026-12-06 廟方：「文字已經有小編精心排版，不要擅自換行，變更排版」）：
                       whitespace-pre＝不自動折行；一行比照片寬時，是相紙變寬，不是字被折下去 */}
                   <span className="block mt-2 text-[13px] sm:text-sm text-[#4A3F33] leading-relaxed font-serif tracking-wide whitespace-pre">{stripCaptionPunct(m.caption)}</span>
