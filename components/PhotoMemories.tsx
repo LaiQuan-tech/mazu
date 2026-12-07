@@ -166,12 +166,16 @@ const PhotoClothesline: React.FC = () => {
           if (acc >= 1) { el.scrollLeft -= Math.floor(acc); acc -= Math.floor(acc); }
         }
         lastLeft.current = el.scrollLeft;
+        // 兩側各留約 1.5 個螢幕寬的照片當緩衝（2026-12-07 廟方：「左右滑動可以循環嗎？很容易到底跳出回上一頁」）：
+        // 原本等真的碰到邊才搬，手機用力一甩就直接撞到底，多出來的那一下被瀏覽器當成「上一頁」。
+        // 現在沒人在捲的時候就把位置維持在中段，甩一次怎樣都撞不到邊；在捲的時候照舊不搬（見上面那段）
+        const edge = Math.min(Math.max(el.clientWidth * 1.5, 600), max / 2 - 40);
         if (performance.now() <= pausedUntil.current) {
           // 使用者在捲：不搬照片
-        } else if (el.scrollLeft <= 1) {
+        } else if (el.scrollLeft < edge) {
           pending.current = { kind: 'prepend' };
           setStart(s => (s - 1 + photos.length) % photos.length);
-        } else if (el.scrollLeft >= max - 1) {
+        } else if (el.scrollLeft > max - edge) {
           const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
           pending.current = { kind: 'append', px: (el.firstElementChild as HTMLElement).offsetWidth + gap };
           setStart(s => (s + 1) % photos.length);
@@ -238,7 +242,7 @@ const PhotoClothesline: React.FC = () => {
           onPointerDown={() => pause(86_400_000)} onPointerUp={() => release()} onPointerCancel={() => release()}
           onTouchStart={() => pause(86_400_000)} onTouchEnd={() => release()} onWheel={() => pause(1500)}
           className="relative z-10 flex items-start gap-5 sm:gap-8 overflow-x-auto pt-10 pb-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
+          style={{ overscrollBehaviorX: 'contain', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)', maskImage: 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)' }}>
           {photos.map((_, i) => {
             const k = (start + i) % photos.length;   // 原本的序號：大小、角度、夾子都跟著照片走
             const m = photos[k];
