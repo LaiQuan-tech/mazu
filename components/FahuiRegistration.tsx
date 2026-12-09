@@ -6,6 +6,7 @@ import LineLinkCard from './LineLinkCard';
 import { getLineUrl, trackLine } from '../services/lineLink';
 import { ZodiacSign } from '../types';
 import BirthDatePicker from './BirthDatePicker';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 
 const ZODIAC_OPTIONS = Object.values(ZodiacSign);
 const GENDER_OPTIONS = ['信士', '信女'];
@@ -407,9 +408,8 @@ export default function FahuiRegistration({ onBack, onVolunteer, onJoinMember }:
       return;
     }
     // 電話格式（台灣手機／市話，9~10 碼、0 開頭）
-    const phoneDigits = contact.phone.replace(/\D/g, '');
-    if (!/^0\d{8,9}$/.test(phoneDigits)) {
-      setError('請填寫正確的電話號碼（例：0912345678 或 02-12345678）');
+    if (!isValidPhone(contact.phone)) {
+      setError(PHONE_FORMAT_HINT);
       return;
     }
     // 電子郵件必填（上面已擋空白），這裡只驗格式——格式錯的信箱寄不到，比空白更難補救

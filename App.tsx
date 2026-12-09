@@ -63,6 +63,7 @@ import SilkSheen from './components/SilkSheen';
 import IncenseSmoke from './components/IncenseSmoke';
 import AboutPage from './components/AboutPage';
 import { renderInline, plainInline, splitParagraphs } from './components/StoryPage';
+import { isValidPhone, PHONE_FORMAT_HINT } from './services/phone';
 import RelocationPage from './components/RelocationPage';
 import { visibleSocials } from './components/SocialLinks';
 import { openLine, setLineUrl, getLineUrl, trackLine } from './services/lineLink';
@@ -2614,11 +2615,20 @@ const App: React.FC = () => {
   const relationCls = (label?: string) => label ? 'border-gray-300' : 'border-temple-red ring-1 ring-temple-red/30';
 
   const requireMemberPhone = (): boolean => {
-    if (member && !memberProfile?.phone) {
-      alert('請先至會員中心填寫聯絡電話，以便廟方與您聯繫。');
+    if (member && !isValidPhone(memberProfile?.phone)) {
+      // 2026-12-09 起也看格式：會員資料裡打「1」「無」的，一樣聯絡不到人
+      alert(memberProfile?.phone
+        ? `會員資料的聯絡電話「${memberProfile.phone}」格式不正確，請至會員中心修正，以便廟方與您聯繫。`
+        : '請先至會員中心填寫聯絡電話，以便廟方與您聯繫。');
       setShowMemberPortal(true);
       return false;
     }
+    return true;
+  };
+  /** 送出前的電話檢查：會員看會員資料、訪客看表單上的電話欄（services/phone.ts） */
+  const requirePhone = (): boolean => {
+    if (member) return requireMemberPhone();
+    if (!isValidPhone(guestPhone)) { alert(PHONE_FORMAT_HINT); return false; }
     return true;
   };
 
@@ -2632,7 +2642,7 @@ const App: React.FC = () => {
     e.preventDefault();
     const invalid = lampPersons.find(p => !p.serviceId || !p.name.trim());
     if (invalid) { alert('請填寫所有人員的服務項目與姓名。'); return; }
-    if (!requireMemberPhone()) return;
+    if (!requirePhone()) return;
     if (!confirmSelfLabels(lampPersons)) return;
     // 名額：送出前重抓一次計數再比——頁面開著的這段時間可能已經有人把最後幾盞報走
     if (lampPersons.some(p => p.choice && lampChoices[p.serviceId]?.quotas)) {
@@ -2671,7 +2681,7 @@ const App: React.FC = () => {
     if (!selectedSessionId) { alert('請選擇問事場次。'); return; }
     const selectedSession = bookingSessions.find(s => s.id === selectedSessionId);
     if (!selectedSession) { alert('場次不存在，請重新選擇。'); return; }
-    if (!requireMemberPhone()) return;
+    if (!requirePhone()) return;
     if (!confirmSelfLabels(bookingPersons)) return;
     // 送出前重抓一次即時名額，降低超賣機率
     const freshCounts = await getBookingCountsBySession().catch(() => sessionCounts);
@@ -2710,7 +2720,7 @@ const App: React.FC = () => {
     if (donationHasRelocation) { alert('護持遷址有專屬的匯款帳戶，請到「遷址募款」頁登記。'); return; }
     const invalid = donationPersons.find(p => !p.name.trim() || p.amount <= 0);
     if (invalid) { alert('請填寫所有人員的姓名與捐款金額。'); return; }
-    if (!requireMemberPhone()) return;
+    if (!requirePhone()) return;
     if (!confirmSelfLabels(donationPersons)) return;
     setDonationStatus('loading');
     const ids = await submitSequentially(donationPersons, (p: DonationPersonEntry) => {
@@ -2752,7 +2762,7 @@ const App: React.FC = () => {
       alert('請為每位報名者選擇護持方案');
       return;
     }
-    if (!requireMemberPhone()) return;
+    if (!requirePhone()) return;
     if (!confirmSelfLabels(blessingPersons)) return;
     setBlessingStatus('loading');
     // 加購金額已包含在報名記錄的 selected_addons 內，後台應收管理會直接計算；
@@ -3025,6 +3035,8 @@ const App: React.FC = () => {
 
   const handleSubmitSharedSession = async () => {
     if (!sharedSession || sharedSession.entries.length === 0) return;
+    // 沒填電話的團員會用主揪的會員電話，所以主揪的要先是對的
+    if (!requireMemberPhone()) return;
     // 揪團是先收名單、主揪最後才一起送，中間可能隔好幾天——名額要在送出這一刻再比一次
     if (sharedSession.serviceType === 'lamp') {
       const picks = sharedSession.entries.map(e => ({ serviceId: e.serviceId ?? '', choice: readChoiceTag(e.notes)?.value }));
@@ -6248,6 +6260,7 @@ const App: React.FC = () => {
                 <form onSubmit={async (e) => {
                   e.preventDefault();
                   if (!repairSelectedProj) return;
+                  if (!requirePhone()) return;
                   setRepairFormStatus('loading');
                   try {
                     const did = await submitDonation({

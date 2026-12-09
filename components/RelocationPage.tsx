@@ -7,6 +7,7 @@ import BirthDatePicker from './BirthDatePicker';
 import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImagePublicUrl, submitDonation, RelocationReport } from '../services/supabase';
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 
 /** 會員已填過的資料，由 App 往下傳（這一頁是懶載入的，不能反向 import App） */
 export interface RelocationDonorDefaults {
@@ -293,6 +294,7 @@ const RelocationDonationForm: React.FC<{
     e.preventDefault();
     if (!plan || !tier) return;
     if (amount <= 0) { alert('請填寫護持金額。'); return; }
+    if (!isValidPhone(phone)) { alert(PHONE_FORMAT_HINT); return; }
     if (floor && amount < floor) { alert(`這一級的金額要 ${floor.toLocaleString()} 元以上。`); return; }
     setStatus('loading');
     try {

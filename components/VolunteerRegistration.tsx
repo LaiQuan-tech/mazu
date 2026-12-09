@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { submitVolunteerRegistration } from '../services/supabase';
 import { getLineUrl, trackLine } from '../services/lineLink';
 import BirthDatePicker from './BirthDatePicker';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 
 // ── 草稿與預填 ────────────────────────────────────────────────────────────────
 const VOL_DRAFT_KEY = 'volunteer_registration_draft_v1';
@@ -198,9 +199,8 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
       setError('請至少選擇一個可出勤時段，或填寫其他時段說明');
       return;
     }
-    const phoneDigits = contact.phone.replace(/\D/g, '');
-    if (!/^0\d{8,9}$/.test(phoneDigits)) {
-      setError('請填寫正確的電話號碼（例：0912345678 或 02-12345678）');
+    if (!isValidPhone(contact.phone)) {
+      setError(PHONE_FORMAT_HINT);
       return;
     }
     setSubmitting(true);

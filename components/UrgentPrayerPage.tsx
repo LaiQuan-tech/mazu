@@ -29,6 +29,7 @@ import BirthDatePicker from './BirthDatePicker';
 import PatternMedallion from './PatternMedallion';
 import { submitUrgentPrayer, urgentPrayersReady } from '../services/supabase';
 import { UrgentPrayerData, UrgentPrayerKind, ZodiacSign } from '../types';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 
 /**
  * 版型外殼。三種畫面（表單／送出成功／資料表還沒建好）共用，**團紋才不會漏掉**
@@ -130,6 +131,7 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
     if (!form.name.trim()) return `請填寫${NAME_LABEL[form.kind]}`;
     if (!form.birthDate) return '請選擇農曆生日';
     if (!form.phone.trim()) return '請留下聯絡電話，廟方才回得了電';
+    if (!isValidPhone(form.phone)) return PHONE_FORMAT_HINT;
     if (form.kind === 'memorial') {
       if (!form.deathDate) return '請選擇農曆卒日';
       if (!form.kinConfirmed) return '冥福接引限三等親內親屬，請勾選確認';

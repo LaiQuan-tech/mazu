@@ -9,6 +9,7 @@ import { SharedSessionRecord, SharedServiceType } from '../types';
 import { TAG_GOLD, TAG_BROWN, TAG_GOLD_OUTLINE, TAG_STATE_OPEN, TAG_STATE_DONE, TAG_STATE_OVER } from './tagStyles';
 import { MemberContact, MemberContactData, ProfileData, ZodiacSign, LampRegistrationStatus, BookingStatus, BlessingStatus } from '../types';
 import BirthDatePicker from './BirthDatePicker';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 
 /**
  * Supabase 的 user 轉成畫面要顯示的身分。
@@ -291,6 +292,8 @@ const ProfileFormInline = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) { alert('請填寫姓名'); return; }
+    // 報名時用的就是這支電話（requireMemberPhone），這裡打錯，每一張報名都聯絡不到人
+    if (!isValidPhone(form.phone)) { alert(PHONE_FORMAT_HINT); return; }
     setSaving(true);
     setSaved(false);
     try {
@@ -679,6 +682,8 @@ const MemberPortal: React.FC<MemberPortalProps> = ({ onClose, pendingPhone, onSh
       alert('本人資料需填寫電話號碼。');
       return;
     }
+    // 其他親友電話選填，但填了就要是電話（前台帶入聯絡人時會一併帶電話）
+    if (data.phone?.trim() && !isValidPhone(data.phone)) { alert(PHONE_FORMAT_HINT); return; }
     setSaving(true);
     try {
       if (editingContact) {
