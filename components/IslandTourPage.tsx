@@ -111,8 +111,36 @@ const CSS = `
 .tour-drop{animation:pinDrop .6s cubic-bezier(.3,1.3,.5,1) both}
 .tour-hop{animation:pinHop 1.1s ease-in-out infinite}
 .tour-pulse{animation:pinPulse 1.6s ease-out infinite}
-@media (prefers-reduced-motion:reduce){.tour-drop,.tour-hop,.tour-pulse{animation:none}}
+@keyframes fwSpark{0%{transform:rotate(var(--a)) translateX(0) scale(1);opacity:1}70%{opacity:1}100%{transform:rotate(var(--a)) translateX(var(--r)) translateY(10px) scale(.5);opacity:0}}
+@keyframes fwFlash{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.6);opacity:0}}
+@keyframes fwCard{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}18%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.fw-spark{animation:fwSpark 1.3s cubic-bezier(.15,.7,.3,1) both}
+.fw-flash{animation:fwFlash .5s ease-out both}
+.fw-card{animation:fwCard 5.2s ease-out both}
+@media (prefers-reduced-motion:reduce){.tour-drop,.tour-hop,.tour-pulse,.fw-spark,.fw-flash{animation:none}.fw-spark,.fw-flash{display:none}}
 `;
+
+/** 煙火：位置（地圖框的百分比）、顏色、延遲（毫秒）。顏色用廟方的紅金加喜氣的粉、橙 */
+const FIREWORKS = [
+  { x: 28, y: 30, c: '#E8B84A', d: 0 }, { x: 72, y: 24, c: '#E5484D', d: 350 },
+  { x: 50, y: 16, c: '#FFD36E', d: 800 }, { x: 20, y: 52, c: '#FF8FA3', d: 1250 },
+  { x: 80, y: 48, c: '#FFB347', d: 1600 }, { x: 40, y: 34, c: '#E5484D', d: 2100 },
+  { x: 64, y: 38, c: '#E8B84A', d: 2500 }, { x: 34, y: 20, c: '#FF8FA3', d: 3000 },
+  { x: 76, y: 30, c: '#FFD36E', d: 3300 },
+];
+const Fireworks: React.FC = () => (
+  <div className="mourning-keep absolute inset-0 z-30 pointer-events-none overflow-hidden" aria-hidden="true">
+    {FIREWORKS.map((f, i) => (
+      <div key={i} className="absolute" style={{ left: `${f.x}%`, top: `${f.y}%` }}>
+        <span className="fw-flash absolute -left-6 -top-6 w-12 h-12 rounded-full" style={{ background: `radial-gradient(circle, #fff 0%, ${f.c} 40%, transparent 70%)`, animationDelay: `${f.d}ms` }} />
+        {Array.from({ length: 16 }, (_, j) => (
+          <span key={j} className="fw-spark absolute -left-1.5 -top-1.5 w-3 h-3 rounded-full"
+            style={{ background: j % 3 ? f.c : '#fff', boxShadow: `0 0 8px 2px ${f.c}`, animationDelay: `${f.d}ms`, ['--a' as string]: `${j * 22.5}deg`, ['--r' as string]: `${70 + (j % 2) * 26}px` } as React.CSSProperties} />
+        ))}
+      </div>
+    ))}
+  </div>
+);
 
 const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const [today] = useState<number | null>(todayIndex);
@@ -122,7 +150,17 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const [hoverPin, setHoverPin] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   /** 播放中媽祖走到當天第幾站（dayWalk 的索引）；null＝停在當天最後一站 */
-  const [walk, setWalk] = useState<number | null>(null);
+  // 一進來有選到日期（活動期間＝今天）也從當天第一站走起
+  const [walk, setWalk] = useState<number | null>(today === null ? null : 0);
+  /** 按了暫停：媽祖停在原地，不再往下一站走（選別天或再按出發才解除） */
+  const [hold, setHold] = useState(false);
+  /** 出發一路播到最後一天、回到和聖壇：放煙火＋「圓滿」收尾（2026-12-13 廟方選這個，不要無限輪播） */
+  const [finale, setFinale] = useState(false);
+  useEffect(() => {
+    if (!finale) return;
+    const t = window.setTimeout(() => setFinale(false), 5200);
+    return () => window.clearTimeout(t);
+  }, [finale]);
   /** 手機底部面板展開（看每日行程）；桌機沒有作用 */
   const [sheetOpen, setSheetOpen] = useState(false);
   /** 桌機左側面板收起（像 Google 地圖面板邊上的小箭頭），地圖變全寬 */
@@ -233,7 +271,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
 
   const showDay = (di: number | null, keepPlaying = false) => {
     setDay(di);
-    setWalk(keepPlaying ? 0 : null);
+    // 不管是播放、點日期列、點清單的日期，都從那天第一站依序走到最後一站（2026-12-13 廟方）
+    setWalk(di === null ? null : 0);
+    setHold(false);
+    setFinale(false);
     setOpenPin(null);
     setSheetOpen(false);
     if (!keepPlaying) setPlaying(false);
@@ -249,21 +290,25 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   }, [day]);
 
   /**
-   * 自動播放：媽祖從當天第一站依序走到最後一站（2026-12-13 廟方），走完再換下一天，最後一天走完停。
-   * 暫停時 walk 留著，媽祖停在原地；再按出發從那裡接著走。
+   * 媽祖走路（2026-12-13 廟方）：只要換到某一天——播放、點日期列、點清單日期、今日行程、一進頁面——
+   * 都從當天第一站依序走到最後一站，停在最後一站。播放中走完再換下一天，最後一天走完停。
+   * 按暫停（hold）停在原地；再按出發從那裡接著走。
    */
   useEffect(() => {
-    if (!playing) return;
+    if (hold) return;
     let t: number;
-    if (day === null) t = window.setTimeout(() => showDay(0, true), 300);
-    else if (walk === null) { setWalk(0); return; }
-    else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1), 1500);
-    else if (day === days.length - 1) t = window.setTimeout(() => setPlaying(false), 1500);
+    if (day === null) { if (playing) t = window.setTimeout(() => showDay(0, true), 300); else return; }
+    else if (walk === null) { if (playing) setWalk(0); return; }
+    else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1), walk === 0 ? 1300 : 1500);
+    // 走到最後一站：沒在播放就停在這，廟名留一下再收（walk 設成站數＝走完）
+    else if (!playing) { if (walk >= dayWalk(day).length) return; t = window.setTimeout(() => setWalk(dayWalk(day).length), 1800); }
+    // 最後一天走完＝回到和聖壇：停下來放煙火，地圖拉回全台灣
+    else if (day === days.length - 1) t = window.setTimeout(() => { setPlaying(false); setWalk(dayWalk(day).length); setFinale(true); fitAll(); }, 1500);
     else t = window.setTimeout(() => showDay(day + 1, true), 2200);
     return () => window.clearTimeout(t);
-    // showDay 每次渲染都是新的，只認 playing、day、walk
+    // showDay 每次渲染都是新的，只認 playing、day、walk、hold
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, day, walk]);
+  }, [playing, day, walk, hold]);
 
   /** 點圖釘：鏡頭移過去，免得被手機底部面板或標題蓋住 */
   const selectPin = (pi: number | null) => {
@@ -388,6 +433,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const walkSeq = day === null ? [] : dayWalk(day);
   const walkStop = walk !== null && walkSeq.length ? walkSeq[Math.min(walk, walkSeq.length - 1)] : null;
   const travelPi = walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
+  /** 正在走（還沒走到當天最後一站、或播放中）：那尊跳動＋頭上廟名；走完就收掉廟名，回到整組一起跳 */
+  const visiting = walkStop !== null && (walk ?? 0) < walkSeq.length ? walkStop : null;
   const travelOff = travelPi === homePi ? 64 : facesOf(travelPi).length * 17 + 30;
   const TRAVEL_H = hOf(deityFiles[HOME][0]);
 
@@ -447,7 +494,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const goToday = () => {
     if (today === null) return;
     setDay(today);
-    setWalk(null);
+    setWalk(0);
+    setHold(false);
     setOpenPin(null);
     setPlaying(false);
     requestAnimationFrame(() => focusPins(dayPins(today)));
@@ -505,7 +553,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       <ol className="flex flex-wrap gap-2">
         {days[day].stops.map((st, si) => (
           <li key={`${st.name}-${si}`}>
-            <a href={mapsHref(st.name)} target="_blank" rel="noopener noreferrer" className={chipCls(st)}>
+            {/* 媽祖正走到這站：面板裡這顆也亮起來，地圖和清單對得上 */}
+            <a href={mapsHref(st.name)} target="_blank" rel="noopener noreferrer" aria-current={visiting === st.name ? 'step' : undefined}
+              className={`${chipCls(st)} ${visiting === st.name ? 'mourning-keep !bg-temple-red !text-white !border-temple-red' : ''}`}>
               <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {st.name}
               {homeTag(st.name, day) && <span className="text-xs font-normal">（{homeTag(st.name, day)!.slice(3)}）</span>}
@@ -587,7 +637,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const playBtn = (
     <button type="button" aria-pressed={playing} aria-label={playing ? '暫停' : '出發（自動一天一天播放）'}
-      onClick={() => { if (playing) setPlaying(false); else { if (day === null || (day === days.length - 1 && (walk === null || walk >= dayWalk(day).length - 1))) { setDay(0); setWalk(0); } setPlaying(true); } }}
+      onClick={() => {
+        if (playing) { setPlaying(false); setHold(true); return; }
+        setHold(false);
+        if (day === null || (day === days.length - 1 && (walk === null || walk >= dayWalk(day).length - 1))) { setDay(0); setWalk(0); }
+        setPlaying(true);
+      }}
       className="mourning-keep w-10 h-12 rounded-xl bg-temple-red text-white shadow-lg flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
       {playing
         ? <Pause className="w-5 h-5" fill="currentColor" aria-hidden="true" />
@@ -700,20 +755,31 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 {/* 腳下的小影子：顏色＝寺廟紅、淨灘藍、和聖壇金；目前這一天一圈一圈擴散 */}
                 <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-11 h-3 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />
                 {isCur && <span className="tour-pulse absolute bottom-0 left-1/2 -ml-6 translate-y-1/2 w-12 h-4 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />}
-                <span className={`relative flex items-end ${(isCur || isOpen) && walkStop === null ? 'tour-hop' : walkStop !== null && isCur ? '' : 'tour-drop'}`}
+                <span className={`relative flex items-end ${(isCur || isOpen) && visiting === null ? 'tour-hop' : visiting !== null && isCur ? '' : 'tour-drop'}`}
                   style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms` }}>
                   {faces.length > 0 ? faces.map(f => {
-                    const here = walkStop !== null && fileStop(f) === walkStop;
+                    const here = visiting !== null && fileStop(f) === visiting;
                     return (
                       <span key={f} className={`relative block mx-px ${here ? 'tour-hop' : ''}`}>
                         <img src={deityUrl(f)} alt="" draggable={false} style={{ height: hOf(f), width: 'auto', filter: STICKER }} className="mourning-keep block max-w-none" />
                         {/* 播放中：正在參拜的那尊頭上顯示廟名（三清宮三尊只標中間那尊） */}
                         {here && !/-(左|右)$/.test(f) && (
-                          <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{walkStop}</span>
+                          <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{visiting}</span>
                         )}
                       </span>
                     );
-                  }) : <PinIcon color={color} ring={isCur || isOpen} big={isHome} />}
+                  }).concat(
+                    // 這站沒有神明圖、但跟有圖的廟畫在同一組（例如麥寮拱範宮）：廟名標在整組上方
+                    visiting !== null && p.stops.includes(visiting) && !faces.some(f => fileStop(f) === visiting) ? [
+                      <span key="visit" className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{visiting}</span>,
+                    ] : [],
+                  ) : <>
+                    <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
+                    {/* 沒有神明圖的站（例如和聖壇、笨港港口宮）媽祖走到時也標廟名 */}
+                    {visiting !== null && p.stops.includes(visiting) && !isHome && (
+                      <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{visiting}</span>
+                    )}
+                  </>}
                 </span>
                 {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
                 {isHome && (
@@ -776,6 +842,17 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
 
         {/* 縮放鈕：在地圖右下角（2026-12-13 廟方：放右上會擋到日期列）。手機放在底部面板正上方 */}
         {wide && <div className="absolute right-4 bottom-4 z-10">{mapCtl}</div>}
+        {finale && (
+          <>
+            <Fireworks />
+            <div role="status" className="fw-card mourning-keep absolute left-1/2 top-[38%] z-30 pointer-events-none flex flex-col items-center rounded-2xl bg-white/95 px-6 pt-3 pb-4 shadow-2xl ring-2 ring-temple-gold/60">
+              <img src={deityUrl(deityFiles[HOME][0])} alt="" className="h-16 w-auto -mt-10 tour-hop" style={{ filter: STICKER }} />
+              <span className="mt-1 text-2xl font-bold font-serif text-temple-red tracking-widest">環島圓滿</span>
+              <span className="mt-1 text-sm text-temple-dark whitespace-nowrap">{days.length} 天・{templeCount} 間宮廟</span>
+              <span className="text-sm text-temple-dark whitespace-nowrap">平安回到和聖壇</span>
+            </div>
+          </>
+        )}
         {wide && (
           <button type="button" onClick={togglePanel} onPointerDown={ev => ev.stopPropagation()}
             aria-label={panelOpen ? '收起側邊面板' : '展開側邊面板'} aria-expanded={panelOpen}
