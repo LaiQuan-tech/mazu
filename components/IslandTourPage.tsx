@@ -33,6 +33,8 @@ const days = tour.days as Day[];
 const pins = tour.pins as Pin[];
 /** 站名 → 神明 Q 版圖檔名（public/island-tour/deities/，檔名＝站名；三清宮有左中右三張） */
 const deityFiles = tour.deities as Record<string, string[]>;
+/** 每尊的高度倍數，讓每尊「看起來一樣大」（說明見 island-tour.json 的 _deityScale說明） */
+const deityScale = (tour as { deityScale?: Record<string, number> }).deityScale ?? {};
 const deityUrl = (f: string) => `/island-tour/deities/${encodeURI(f)}.webp`;
 const MAP_W = 1400;
 const MAP_H = 2000;
@@ -345,14 +347,19 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 圖釘在畫面上的實際大小係數：縮小時收小一點，不然擠在一起；放大到 1 倍以上就固定 */
   const k = Math.min(1.15, 0.42 + 0.7 * view.s);
 
-  /** 神明的高度（畫面像素，乘 k 之前）：一次好幾尊時縮小一點 */
-  const faceH = (n: number) => 66 / (n > 3 ? 1.45 : n > 1 ? 1.25 : 1);
+  /**
+   * 神明的高度（畫面像素，乘 k 之前）：**每一尊都一樣高**，和聖壇的也是、一組好幾尊也不縮
+   * （2026-12-13 廟方：「神明有大有小會感覺不尊重」）。圖檔都裁到神明本身、高 320px，所以設高度就一致。
+   */
+  const FACE_H = 62;
+  /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
+  const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
   /** 跟著環島走的和聖壇神明：當晚在哪一站（沒選日期在和聖壇），站在那站神明的右邊 */
   const homePi = pins.findIndex(p => p.stops.includes(HOME));
   const lastPi = day === null ? -1 : pinOf(days[day].stops[days[day].stops.length - 1].name);
   const travelPi = lastPi >= 0 ? lastPi : homePi;
   const travelOff = travelPi === homePi ? 64 : facesOf(travelPi).length * 17 + 30;
-  const TRAVEL_H = 78;
+  const TRAVEL_H = hOf(deityFiles[HOME][0]);
 
   /**
    * 神明不互相遮住（2026-12-13 廟方：「地圖上的神明不要互相遮住，和聖壇的也是」）。
@@ -365,7 +372,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     pins.forEach((_, pi) => {
       const n = facesOf(pi).length;
       if (!n) return;
-      const a = anchorOf(pi), h = faceH(n);
+      const a = anchorOf(pi), h = Math.max(...facesOf(pi).map(hOf));
       bs.push({ key: `p${pi}`, x: a.x * view.s, y: a.y * view.s, w: (n * h * 0.9 + n * 2) * k, h: (h + 8) * k });
     });
     const ta = anchorOf(travelPi);
@@ -538,16 +545,25 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     </div>
   );
 
-  /** 播放環島：地圖左下角的實心按鈕（跟右下角的縮放鈕對稱），播放中顯示走到哪天 */
+  /**
+   * 出發（自動播放）：學 Google 地圖——「路線」菱形轉彎圖示，跟縮放鈕一起放在右下角（2026-12-13 廟方）。
+   * 圖示是 Material Icons 的 directions（Apache 2.0）。播放中換成暫停＋日期。
+   */
   const playBtn = (
-    <button type="button" aria-pressed={playing}
+    <button type="button" aria-pressed={playing} aria-label={playing ? '暫停' : '出發（自動一天一天播放）'}
       onClick={() => { if (playing) setPlaying(false); else { if (day === null || day === days.length - 1) setDay(0); setPlaying(true); } }}
-      className="mourning-keep inline-flex items-center gap-2 h-11 pl-1.5 pr-4 rounded-full bg-temple-red text-white font-bold shadow-lg ring-2 ring-white active:scale-95 transition-transform">
-      <span className="w-8 h-8 rounded-full bg-white text-temple-red flex items-center justify-center" aria-hidden="true">
-        {playing ? <Pause className="w-4 h-4" fill="currentColor" /> : <Play className="w-4 h-4 ml-0.5" fill="currentColor" />}
+      className="mourning-keep w-10 h-12 rounded-xl bg-temple-red text-white shadow-lg flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+      {playing
+        ? <Pause className="w-5 h-5" fill="currentColor" aria-hidden="true" />
+        : <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true"><path d="M21.71 11.29l-9-9a.996.996 0 0 0-1.41 0l-9 9a.996.996 0 0 0 0 1.41l9 9c.39.39 1.02.39 1.41 0l9-9a.996.996 0 0 0 0-1.41zM14 14.5V12h-4v3H8v-4c0-.55.45-1 1-1h5V7.5l3.5 3.5-3.5 3.5z" /></svg>}
+      <span className="text-[10px] font-bold leading-none">
+        {playing ? (day !== null ? `${fmt(days[day].date).m}/${fmt(days[day].date).d}` : '暫停') : '出發'}
       </span>
-      {playing ? <>暫停{day !== null && <span className="font-normal">・{fmt(days[day].date).m}/{fmt(days[day].date).d}</span>}</> : '播放環島'}
     </button>
+  );
+  /** 右下角一欄：出發在上、縮放在下（Google 地圖的排法） */
+  const mapCtl = (
+    <div className="flex flex-col items-end gap-3" onPointerDown={ev => ev.stopPropagation()}>{playBtn}{zoomCtl}</div>
   );
 
   /** 標題與說明放在面板裡（一般網頁的寫法），地圖上不放標題 */
@@ -608,7 +624,6 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             const faces = facesOf(pi);
             const an = anchorOf(pi), sh = shift.get(`p${pi}`);
             const px = an.x + (sh?.dx ?? 0), py = an.y + (sh?.dy ?? 0);
-            const hs = faceH(faces.length);
             return (
               <button
                 key={pi}
@@ -636,7 +651,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 <span className={`relative flex items-end ${isCur || isOpen ? 'tour-hop' : 'tour-drop'}`}
                   style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms` }}>
                   {faces.length > 0 ? faces.map(f => (
-                    <img key={f} src={deityUrl(f)} alt="" draggable={false} style={{ height: hs, width: 'auto', filter: STICKER }} className="mourning-keep max-w-none mx-px" />
+                    <img key={f} src={deityUrl(f)} alt="" draggable={false} style={{ height: hOf(f), width: 'auto', filter: STICKER }} className="mourning-keep max-w-none mx-px" />
                   )) : <PinIcon color={color} ring={isCur || isOpen} big={isHome} />}
                 </span>
                 {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
@@ -699,8 +714,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
         </div>
 
         {/* 縮放鈕：在地圖右下角（2026-12-13 廟方：放右上會擋到日期列）。手機放在底部面板正上方 */}
-        {wide && <div className="absolute right-4 bottom-4 z-10">{zoomCtl}</div>}
-        {wide && <div className="absolute left-4 bottom-4 z-10" onPointerDown={ev => ev.stopPropagation()}>{playBtn}</div>}
+        {wide && <div className="absolute right-4 bottom-4 z-10">{mapCtl}</div>}
 
         {/* 手機：底部面板 */}
         {!wide && (
@@ -709,8 +723,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             className={`absolute inset-x-0 bottom-0 z-10 rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(60,35,10,.18)] border-t border-temple-gold/30 flex flex-col touch-auto cursor-auto ${sheetOpen ? 'h-[78%]' : 'max-h-[40%]'}`}
             onPointerDown={ev => ev.stopPropagation()}
           >
-            <div className="absolute right-3 bottom-full mb-3">{zoomCtl}</div>
-            <div className="absolute left-3 bottom-full mb-3">{playBtn}</div>
+            <div className="absolute right-3 bottom-full mb-3">{mapCtl}</div>
             <button type="button" onClick={() => setSheetOpen(o => !o)} aria-label={sheetOpen ? '收起' : '展開全部行程'}
               className="shrink-0 w-full pt-2 pb-2 flex justify-center">
               <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />

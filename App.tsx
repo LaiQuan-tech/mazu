@@ -457,7 +457,20 @@ interface NavItem {
   id: string;
   label: string;
   kind: 'section' | 'page';
+  /** 選單項目後面的小紅標（例如環島「1月出發」「進行中」）；沒有就不顯示 */
+  tag?: string | null;
 }
+
+/**
+ * 環島在選單上的小紅標（2026-12-13 廟方：選單名稱不要「2027」，但要凸顯）。
+ * 依台灣日期自動換：出發前「1月出發」、期間「進行中」、結束後不顯示。
+ */
+const islandTourTag = (): string | null => {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  if (ymd < '2027-01-03') return '1月出發';
+  if (ymd <= '2027-01-24') return '進行中';
+  return null;
+};
 
 /**
  * 常見問題的**保底內容**。正式來源是資料庫 `faq_items`（後台「常見問題」分頁可編輯）；
@@ -1505,7 +1518,7 @@ const NAV_MORE: NavItem[] = [
   // 由 ENABLE_CALENDAR 控制；關閉時整個項目不出現（桌機下拉與手機選單共用這份資料）
   ...(ENABLE_CALENDAR ? [{ id: 'calendar', label: '歲時節慶', kind: 'page' } as NavItem] : []),
   { id: 'mazu', label: '認識媽祖', kind: 'page' },
-  { id: 'islandTour', label: '2027 承心環島', kind: 'page' },
+  { id: 'islandTour', label: '承心環島', kind: 'page', tag: islandTourTag() },
   // 上面那一列放不下的那一個落在這裡：旺季是關於我們、淡季是新春點燈（見 isLampSeason）
   isLampSeason() ? ABOUT_NAV : LAMP_NAV,
   // 神尊修復由 ENABLE_REPAIR 控制；關閉時整個項目不出現在導覽列（桌機下拉與手機選單共用這份資料）
@@ -3473,6 +3486,8 @@ const App: React.FC = () => {
                       : (navSolid ? navIdle : 'text-white/90 hover:bg-white/10 hover:text-white')}`}
                 >
                   更多
+                  {/* 下拉裡有帶小紅標的項目（環島）：「更多」上加一個小紅點提示 */}
+                  {NAV_MORE.some(m => m.tag) && !moreOpen && <span className="mourning-keep absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-red-500" aria-hidden="true" />}
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {moreOpen && (
@@ -3504,6 +3519,7 @@ const App: React.FC = () => {
                             : 'text-[#3D2800] hover:bg-[#C49820]/15 hover:text-temple-red'}`}
                       >
                         {item.label}
+                        {item.tag && <span className="mourning-keep ml-1.5 inline-block align-middle px-1.5 py-px rounded-full bg-temple-red text-white text-[10px] font-sans font-bold leading-4">{item.tag}</span>}
                       </button>
                     ))}
 
@@ -3678,6 +3694,7 @@ const App: React.FC = () => {
                     : 'text-[#3D2800]/80 hover:bg-[#C49820]/10 hover:text-temple-red'}`}
               >
                 {item.label}
+                {item.tag && <span className="mourning-keep ml-2 inline-block align-middle px-2 py-px rounded-full bg-temple-red text-white text-xs font-bold leading-5">{item.tag}</span>}
               </button>
             ))}
 
