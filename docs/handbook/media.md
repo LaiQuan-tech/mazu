@@ -86,3 +86,5 @@
     **說明大改後重切小檔**（不重切也不會漏字，只是多載 1.5MB）：把所有說明的字存成 chars.txt，然後
     `pyftsubset KurewaGothicCjkTc-Regular.ttf --text-file=chars.txt --unicodes=U+0020-007E,U+3000-303F,U+FF00-FFEF --flavor=woff2 --no-hinting --layout-features='*' --output-file=public/fonts/kurewa-tc-captions.woff2`
     （pyftsubset 在 fonttools，woff2 要 `pip install fonttools brotli`），**再把 `CAPTION_RANGE` 換成同一組字的 unicode-range**，兩邊不一致會讓小檔有的字也去抓大檔。
+
+- **換新版 logo**（2026-12-12 廟方：「換 logo 跟 favicon」）：新檔（上方珠簾 8 串，原本 7 串；透明底 681×706）覆蓋 `public/logo.png`，再跑 `scripts/build-icons.js` 重產 favicon.ico／favicon-32／icon-96／apple-touch-icon／icon-192／icon-512（@napi-rs/canvas 裝在暫存資料夾、把 node_modules 路徑當參數，用法在檔頭）。檔名都沒變，所以程式、index.html、結構化資料的 logo 網址都不用改。Google 搜尋結果的小圖示要等它重新抓，通常幾天到幾週。
