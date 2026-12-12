@@ -538,8 +538,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 每日行程：選到的那天（沒選就是今天）有底色，展開時自動捲到那一天；點日期＝在地圖上看那天 */
   const listDay = day ?? today;
   const dayList = (
-    <section aria-labelledby="tour-days">
-      <h2 id="tour-days" className="text-lg font-bold text-temple-dark font-serif mb-3">全部行程</h2>
+    // 「全部行程」小標拿掉（2026-12-13 廟方：手機桌機都多餘，滑就看得到）；讀屏仍用 aria-label 知道這是什麼
+    <section aria-label="全部行程">
       <ol className="space-y-1">
         {days.map((d, di) => {
           const f = fmt(d.date);
