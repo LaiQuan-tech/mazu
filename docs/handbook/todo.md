@@ -63,3 +63,5 @@
 - **`supabase/migrations/thanks_certificates_merge.sql` 要跑**（2026-11-27 合開感謝狀）：快照改成一個編號一張。沒跑之前按預覽的列印／複製連結／發送會跳提示。
 - **LINE 報名確認（2026-11-27）要三件事才會動**：跑 `supabase/migrations/line_links.sql`；Vercel 加 `LINE_CHANNEL_SECRET` 後重新部署；LINE Developers 設 Webhook URL `https://heshengtan.tw/api/line` 並開啟。缺任何一件，完成頁的綠卡不會出現或傳了沒反應（報名本身不受影響）。
 - 【已完成 2026-12-12：使用者已執行】**`supabase/migrations/line_links_more_tables.sql` 要跑**（2026-12-12）：讓緊急祈願燈、志工的完成頁也拿得到 LINE 確認碼。沒跑之前那兩張表的綠卡不出現（志工退回原本的「加入 LINE 官方帳號」按鈕），報名照常。神尊修復不需要這段。
+
+- 【已完成 2026-12-12：廟方給了無字底圖並改成程式畫圖釘與標題】**環島路線圖等無字原圖**（2026-12-12）：廟方想讓地圖不顯示站名、滑鼠指到才出現。站名畫在插畫裡拿不掉，已請廟方向繪者要「沒有站名、沒有標題、沒有外框、沒有紅色圖釘的版本」（同尺寸、底圖位置不變；路線虛線、神明人物、山海保留；圖釘改由網頁畫，座標沿用 JSON 的 pins，行程增減站不用改圖；四周的海往外多畫一些，拖到邊才不會露底色；左上印章也拿掉，網頁另放）。標題改由網頁文字疊在地圖上，學 Google 地圖無邊框。拿到後換掉 `public/island-tour/route-map-*.webp`，在 `IslandTourPage.tsx` 的圖釘加 hover 提示（站名＋第幾天）；手機維持點一下。圖釘座標要重新核對（見 media.md）。

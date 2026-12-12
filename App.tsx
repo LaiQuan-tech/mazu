@@ -3203,7 +3203,8 @@ const App: React.FC = () => {
                              : 'text-[#3D2800] hover:bg-[#C49820]/10 hover:text-temple-red';
 
   // LINE 浮動鈕只在首頁的 Hero 期間收起來；其他分頁沒有 Hero，一進來就顯示。
-  const hideLineFloat = page === 'home' && !pastHero;
+  // 環島頁是全螢幕地圖（2026-12-12 廟方：「我要全版，無論是手機跟桌機」），浮動鈕會蓋住手機的底部面板，整組收起
+  const hideLineFloat = (page === 'home' && !pastHero) || page === 'islandTour';
   /** 有全螢幕覆蓋層時，浮動鈕要讓位——那時捲的不是底下這一頁 */
   const overlayOpen = showMemberPortal || !!blessingModal || !!posterUrl;
   /** 回頂鈕現在看得到沒有。LINE 鈕要據此往上讓位，所以兩邊共用同一個條件 */
@@ -6677,7 +6678,8 @@ const App: React.FC = () => {
 
       {/* Footer（各分頁共用） */}
       {/* mourning-dark-bg：logo 要保留原色（2026-11-29 廟方），頁尾就成了 logo 的祖先、不會被灰階，底色要自己換成灰 */}
-      <footer id="contact" className="mourning-dark-bg bg-temple-dark text-white border-t border-white/10 pt-10 md:pt-16 pb-6 md:pb-8">
+      {/* 環島頁是全螢幕地圖，不接頁尾（地圖吃掉觸控捲動，手機根本滑不到頁尾） */}
+      <footer id="contact" hidden={page === 'islandTour'} className="mourning-dark-bg bg-temple-dark text-white border-t border-white/10 pt-10 md:pt-16 pb-6 md:pb-8">
         {/* 手機縮短（2026-12-07 廟方：「頁尾能的話也縮短，但保留 google map」）：間距、標題下距、地圖高度只在手機收小，md 以上照舊 */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-3 gap-8 md:gap-12 mb-8 md:mb-12">
