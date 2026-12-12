@@ -94,6 +94,8 @@ const BATH_ORIGIN = 'https://17bath.org';
  * 建置是快照：跨過聖誕後 noscript 仍是舊的那一次，直到下一次部署或後台「重新發布」。
  */
 const MAZU = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'mazu.json'), 'utf8'));
+// 2027 承心環島（/island-tour）。與 components/IslandTourPage.tsx 讀同一份
+const TOUR = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'island-tour.json'), 'utf8'));
 const fillMazuDates = (text) => {
   const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   const next = (month, day) => {
@@ -208,6 +210,24 @@ const ROUTES = [
     images: MAZU.figures.map((f) => ({ src: f.src, alt: `${f.alt}｜和聖壇` })),
     // 這一頁講的是媽祖這位神明，不是宮廟本體（宮廟是 publisher），見 JSON-LD 的 about
     aboutDeity: true,
+  },
+  {
+    // 2027 承心環島路線圖（2026-12-12 廟方：「有機會做成網頁版嗎」）。站名逐字照路線圖，內容在 content/island-tour.json。
+    // 分享圖是直式路線圖置中、左右補上路線圖外框的米白色，做成 1200x630（LINE／FB 會裁直式圖）。
+    enabled: true,
+    path: '/island-tour',
+    priority: '0.6',
+    title: '2027 承心環島路線圖｜1/3–1/24 台灣一圈參拜宮廟｜和聖壇',
+    desc: '2027 年 1 月 3 日至 1 月 24 日，台北和聖壇承心環島：從台北出發順時針，經宜蘭、花蓮、台東繞過南端，再沿西部北上回到台北，沿途參拜鹿耳門天后宮、北港朝天宮、鹿港天后宮、白沙屯拱天宮等宮廟並淨灘。附每日行程。',
+    h1: '承心環島路線圖',
+    image: '/og-island-tour.jpg',
+    imageAlt: '2027 台北和聖壇承心環島路線圖',
+    body: [
+      '2027 年 1 月 3 日（星期日）至 1 月 24 日（星期日），台北和聖壇承心環島。從台北和聖壇出發，順時針經宜蘭、花蓮、台東，繞過南端後沿西部北上，回到台北。',
+      ...TOUR.days.map((d) => { const [, m, dd] = d.date.split('-').map(Number); return `${m}/${dd}：${d.stops.map((x) => x.name).join('、')}（約 ${d.km} 公里）。`; }),
+      '行程可能依天候與路況調整，以和聖壇公告為準。',
+    ],
+    images: [{ src: '/island-tour/route-map-1400.webp', alt: '2027 台北和聖壇承心環島路線圖｜和聖壇' }],
   },
   {
     // 隱私權政策。**這一頁存在的理由是「要有一個網址可以填給別人」**：

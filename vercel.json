@@ -127,6 +127,10 @@
       "destination": "/mazu.html"
     },
     {
+      "source": "/island-tour",
+      "destination": "/island-tour.html"
+    },
+    {
       "source": "/shower",
       "destination": "/shower.html"
     },

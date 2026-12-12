@@ -91,6 +91,8 @@ const VolunteerRegistration = lazy(() => import('./components/VolunteerRegistrat
 const CalendarPage = lazy(() => import('./components/CalendarPage'));
 // 認識媽祖（/mazu）。帶著農曆換算套件，拆成自己的 chunk
 const MazuPage = lazy(() => import('./components/MazuPage'));
+// 2027 承心環島路線（/island-tour，2026-12-12）
+const IslandTourPage = lazy(() => import('./components/IslandTourPage'));
 const BulletinsPage = lazy(() => import('./components/BulletinsPage'));
 // 首頁的照片曬衣繩：在首屏之下，拆成自己的 chunk
 const PhotoClothesline = lazy(() => import('./components/PhotoMemories'));
@@ -180,7 +182,7 @@ const ENABLE_GROUP_BOOKING = true;
 // ── 頁面路由 ─────────────────────────────────────────────────────────────────
 // 四項服務各自獨立成頁（有自己的網址、可單獨分享、瀏覽器上一頁可返回），
 // 其餘內容仍是首頁上的區塊，靠捲動抵達。
-type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation' | 'mazu';
+type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation' | 'mazu' | 'islandTour';
 
 const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   booking: '/booking',
@@ -208,6 +210,7 @@ const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   calendar: '/calendar',
   // 認識媽祖（2026-12-03）：衝「媽祖＋具體問題」的知識頁，內容在 content/mazu.json
   mazu: '/mazu',
+  islandTour: '/island-tour',
   /**
    * 公佈欄完整清單。首頁 #bulletin 只放置頂＋最新 5 則，其餘在這裡。
    * **刻意不進導覽列**：它是首頁那個區塊的「更多」，不是一個獨立的服務；
@@ -1502,6 +1505,7 @@ const NAV_MORE: NavItem[] = [
   // 由 ENABLE_CALENDAR 控制；關閉時整個項目不出現（桌機下拉與手機選單共用這份資料）
   ...(ENABLE_CALENDAR ? [{ id: 'calendar', label: '歲時節慶', kind: 'page' } as NavItem] : []),
   { id: 'mazu', label: '認識媽祖', kind: 'page' },
+  { id: 'islandTour', label: '2027 承心環島', kind: 'page' },
   // 上面那一列放不下的那一個落在這裡：旺季是關於我們、淡季是新春點燈（見 isLampSeason）
   isLampSeason() ? ABOUT_NAV : LAMP_NAV,
   // 神尊修復由 ENABLE_REPAIR 控制；關閉時整個項目不出現在導覽列（桌機下拉與手機選單共用這份資料）
@@ -1647,6 +1651,7 @@ const App: React.FC = () => {
       privacy:    '隱私權政策｜和聖壇',
       // 與 scripts/prerender.js 的 ROUTES 一致
       mazu:       '認識媽祖｜媽祖是誰、媽祖生日與大媽二媽三媽｜和聖壇',
+      islandTour: '2027 承心環島路線圖｜1/3–1/24 台灣一圈參拜宮廟｜和聖壇',
     };
     // 聖母經與志工報名各有網址但不是 PAGE_PATHS 的一員，要各自給標題——
     // 不給的話分享 /scripture 出去，分頁上顯示的會是法會報名的標題。
@@ -5928,6 +5933,7 @@ const App: React.FC = () => {
           入口是首頁「關於我們」區塊的「更多」按鈕；導覽列的「關於我們」仍捲到首頁區塊 */}
       {page === 'about' && <AboutPage onBack={() => goToPage('home')} />}
       {page === 'mazu' && <Suspense fallback={<PageLoading />}><MazuPage onBack={() => goToPage('home')} /></Suspense>}
+      {page === 'islandTour' && <Suspense fallback={<PageLoading />}><IslandTourPage onBack={() => goToPage('home')} /></Suspense>}
 
       {/* ── 歲時節慶（獨立分頁 /calendar）──
           入口在導覽列的「更多」下拉最上方。聖誕來自 deity_feasts（存農曆規則，
