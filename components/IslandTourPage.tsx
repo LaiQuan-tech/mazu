@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Maximize2, MapPin, Minus, Pause, Play, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, MapPin, Minus, Pause, Play, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
 
@@ -66,6 +66,13 @@ const pinMinDay = (pi: number) => Math.min(...pins[pi].stops.flatMap(n => daysOf
 const pinKind = (pi: number) => pins[pi].stops.includes(HOME) ? 'home'
   : pins[pi].stops.every(n => allStops.find(x => x.name === n)?.kind === 'cleanup') ? 'cleanup' : 'temple';
 const pinOf = (name: string) => pins.findIndex(p => p.stops.includes(name));
+/**
+ * 當天依行程順序的站（地圖上有的）：出發播放時媽祖照這個順序一站一站走。
+ * 好幾間廟畫在同一組時媽祖不用移動，改成正在參拜的那尊跳動＋頭上顯示廟名。
+ */
+const dayWalk = (di: number) => days[di].stops.map(st => st.name).filter(n => pinOf(n) >= 0);
+/** 圖檔名 → 站名（三清宮的 -左／-中／-右 是同一站） */
+const fileStop = (f: string) => f.replace(/-(左|中|右)$/, '');
 const dayPins = (di: number) => [...new Set(days[di].stops.map(st => pinOf(st.name)).filter(i => i >= 0))];
 
 /** 今天是第幾天（台灣時間；海外或午夜前後用裝置時區會差一天）。測試：?day=2027-01-11 */
@@ -114,8 +121,21 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 滑鼠指到的圖釘（只有滑鼠；手指沒有「指到」） */
   const [hoverPin, setHoverPin] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  /** 播放中媽祖走到當天第幾站（dayWalk 的索引）；null＝停在當天最後一站 */
+  const [walk, setWalk] = useState<number | null>(null);
   /** 手機底部面板展開（看每日行程）；桌機沒有作用 */
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** 桌機左側面板收起（像 Google 地圖面板邊上的小箭頭），地圖變全寬 */
+  const [panelOpen, setPanelOpen] = useState(true);
+  /** 手機面板：手指在上緣往上滑展開、往下滑收起（Google 地圖的底部面板） */
+  const sheetDrag = useRef<{ y: number; moved: boolean } | null>(null);
+  const onSheetDown = (ev: React.PointerEvent) => { sheetDrag.current = { y: ev.clientY, moved: false }; };
+  const onSheetUp = (ev: React.PointerEvent) => {
+    const d = sheetDrag.current;
+    if (!d) return;
+    const dy = ev.clientY - d.y;
+    if (Math.abs(dy) > 30) { d.moved = true; setSheetOpen(dy < 0); }
+  };
   const [view, setView] = useState<View>({ s: 0.3, tx: 0, ty: 0 });
   const [animate, setAnimate] = useState(false);
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
@@ -213,6 +233,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
 
   const showDay = (di: number | null, keepPlaying = false) => {
     setDay(di);
+    setWalk(keepPlaying ? 0 : null);
     setOpenPin(null);
     setSheetOpen(false);
     if (!keepPlaying) setPlaying(false);
@@ -227,15 +248,22 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     if (row && el) row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
   }, [day]);
 
-  /** 自動播放：一天一天走，走到最後一天停 */
+  /**
+   * 自動播放：媽祖從當天第一站依序走到最後一站（2026-12-13 廟方），走完再換下一天，最後一天走完停。
+   * 暫停時 walk 留著，媽祖停在原地；再按出發從那裡接著走。
+   */
   useEffect(() => {
     if (!playing) return;
-    if (day === days.length - 1) { setPlaying(false); return; }
-    const t = window.setTimeout(() => showDay(day === null ? 0 : day + 1, true), day === null ? 300 : 3200);
+    let t: number;
+    if (day === null) t = window.setTimeout(() => showDay(0, true), 300);
+    else if (walk === null) { setWalk(0); return; }
+    else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1), 1500);
+    else if (day === days.length - 1) t = window.setTimeout(() => setPlaying(false), 1500);
+    else t = window.setTimeout(() => showDay(day + 1, true), 2200);
     return () => window.clearTimeout(t);
-    // showDay 每次渲染都是新的，只認 playing 與 day
+    // showDay 每次渲染都是新的，只認 playing、day、walk
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, day]);
+  }, [playing, day, walk]);
 
   /** 點圖釘：鏡頭移過去，免得被手機底部面板或標題蓋住 */
   const selectPin = (pi: number | null) => {
@@ -357,7 +385,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 跟著環島走的和聖壇神明：當晚在哪一站（沒選日期在和聖壇），站在那站神明的右邊 */
   const homePi = pins.findIndex(p => p.stops.includes(HOME));
   const lastPi = day === null ? -1 : pinOf(days[day].stops[days[day].stops.length - 1].name);
-  const travelPi = lastPi >= 0 ? lastPi : homePi;
+  const walkSeq = day === null ? [] : dayWalk(day);
+  const walkStop = walk !== null && walkSeq.length ? walkSeq[Math.min(walk, walkSeq.length - 1)] : null;
+  const travelPi = walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
   const travelOff = travelPi === homePi ? 64 : facesOf(travelPi).length * 17 + 30;
   const TRAVEL_H = hOf(deityFiles[HOME][0]);
 
@@ -408,10 +438,16 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     </div>
   );
 
+  const togglePanel = () => {
+    setPanelOpen(o => !o);
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  };
+
   /** 回到今天：不收起面板（展開著就讓清單捲到今天） */
   const goToday = () => {
     if (today === null) return;
     setDay(today);
+    setWalk(null);
     setOpenPin(null);
     setPlaying(false);
     requestAnimationFrame(() => focusPins(dayPins(today)));
@@ -551,7 +587,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const playBtn = (
     <button type="button" aria-pressed={playing} aria-label={playing ? '暫停' : '出發（自動一天一天播放）'}
-      onClick={() => { if (playing) setPlaying(false); else { if (day === null || day === days.length - 1) setDay(0); setPlaying(true); } }}
+      onClick={() => { if (playing) setPlaying(false); else { if (day === null || (day === days.length - 1 && (walk === null || walk >= dayWalk(day).length - 1))) { setDay(0); setWalk(0); } setPlaying(true); } }}
       className="mourning-keep w-10 h-12 rounded-xl bg-temple-red text-white shadow-lg flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
       {playing
         ? <Pause className="w-5 h-5" fill="currentColor" aria-hidden="true" />
@@ -579,12 +615,28 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     // 導覽列 h-20 是固定的，地圖佔它以下的整個畫面；svh：手機網址列收合時高度不會跳
     <div className="mt-20 h-[calc(100svh-5rem)] flex overflow-hidden" style={{ background: SEA }}>
       <style>{CSS}</style>
+      {/* 桌機：左側面板（Google 地圖的排法）：上面標題與按鈕固定，下面全部行程自己捲 */}
+      {wide && panelOpen && (
+        <aside className="w-[380px] lg:w-[408px] shrink-0 border-r border-temple-gold/30 bg-temple-bg flex flex-col shadow-[4px_0_16px_rgba(60,35,10,.08)] z-20">
+          <div className="shrink-0 p-5 pb-4 space-y-3 border-b border-temple-gold/20">
+            {summary}
+            {today !== null && actions}
+          </div>
+          <div data-scroll className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4">
+            {/* 點開的圖釘放最上面；選到的那天在清單裡有底色 */}
+            {pop && current}
+            {dayList}
+          </div>
+        </aside>
+      )}
       {/* 地圖 */}
       <div
         ref={boxRef}
         className="relative flex-1 overflow-hidden touch-none cursor-grab active:cursor-grabbing select-none"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onPointerUpCapture={onPointerUpCapture} onClickCapture={onClickCapture}
+        // overflow-hidden 的盒子仍會被瀏覽器捲動（面板展開、焦點移動時），整個地圖和面板被往上推：一捲就歸零
+        onScroll={ev => { const el = ev.currentTarget; if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }}
       >
         <div
           className="absolute left-0 top-0 origin-top-left"
@@ -648,11 +700,20 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 {/* 腳下的小影子：顏色＝寺廟紅、淨灘藍、和聖壇金；目前這一天一圈一圈擴散 */}
                 <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-11 h-3 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />
                 {isCur && <span className="tour-pulse absolute bottom-0 left-1/2 -ml-6 translate-y-1/2 w-12 h-4 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />}
-                <span className={`relative flex items-end ${isCur || isOpen ? 'tour-hop' : 'tour-drop'}`}
+                <span className={`relative flex items-end ${(isCur || isOpen) && walkStop === null ? 'tour-hop' : walkStop !== null && isCur ? '' : 'tour-drop'}`}
                   style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms` }}>
-                  {faces.length > 0 ? faces.map(f => (
-                    <img key={f} src={deityUrl(f)} alt="" draggable={false} style={{ height: hOf(f), width: 'auto', filter: STICKER }} className="mourning-keep max-w-none mx-px" />
-                  )) : <PinIcon color={color} ring={isCur || isOpen} big={isHome} />}
+                  {faces.length > 0 ? faces.map(f => {
+                    const here = walkStop !== null && fileStop(f) === walkStop;
+                    return (
+                      <span key={f} className={`relative block mx-px ${here ? 'tour-hop' : ''}`}>
+                        <img src={deityUrl(f)} alt="" draggable={false} style={{ height: hOf(f), width: 'auto', filter: STICKER }} className="mourning-keep block max-w-none" />
+                        {/* 播放中：正在參拜的那尊頭上顯示廟名（三清宮三尊只標中間那尊） */}
+                        {here && !/-(左|右)$/.test(f) && (
+                          <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{walkStop}</span>
+                        )}
+                      </span>
+                    );
+                  }) : <PinIcon color={color} ring={isCur || isOpen} big={isHome} />}
                 </span>
                 {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
                 {isHome && (
@@ -715,6 +776,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
 
         {/* 縮放鈕：在地圖右下角（2026-12-13 廟方：放右上會擋到日期列）。手機放在底部面板正上方 */}
         {wide && <div className="absolute right-4 bottom-4 z-10">{mapCtl}</div>}
+        {wide && (
+          <button type="button" onClick={togglePanel} onPointerDown={ev => ev.stopPropagation()}
+            aria-label={panelOpen ? '收起側邊面板' : '展開側邊面板'} aria-expanded={panelOpen}
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-6 h-12 rounded-r-lg bg-white shadow-md border border-l-0 border-temple-gold/30 flex items-center justify-center text-temple-dark hover:bg-temple-gold/10">
+            {panelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </button>
+        )}
 
         {/* 手機：底部面板 */}
         {!wide && (
@@ -723,35 +791,27 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             className={`absolute inset-x-0 bottom-0 z-10 rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(60,35,10,.18)] border-t border-temple-gold/30 flex flex-col touch-auto cursor-auto ${sheetOpen ? 'h-[78%]' : 'max-h-[40%]'}`}
             onPointerDown={ev => ev.stopPropagation()}
           >
-            <div className="absolute right-3 bottom-full mb-3">{mapCtl}</div>
-            <button type="button" onClick={() => setSheetOpen(o => !o)} aria-label={sheetOpen ? '收起' : '展開全部行程'}
-              className="shrink-0 w-full pt-2 pb-2 flex justify-center">
-              <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />
-            </button>
-            <div data-scroll className="overflow-y-auto overscroll-contain px-4 pb-4 space-y-3">
+            {/* 面板拉高時按鈕會被擠到日期列附近，Google 地圖也是展開就收起地圖按鈕 */}
+            {!sheetOpen && <div className="absolute right-3 bottom-full mb-3">{mapCtl}</div>}
+            {/* 上緣固定：拖拉條＋標題＋按鈕；可以上下滑開合，清單在下面自己捲 */}
+            <div className="shrink-0 px-4 pb-3 border-b border-temple-gold/15 touch-none" onPointerDown={onSheetDown} onPointerUp={onSheetUp}>
+              <button type="button" onClick={() => { if (!sheetDrag.current?.moved) setSheetOpen(o => !o); sheetDrag.current = null; }}
+                aria-label={sheetOpen ? '收起' : '展開全部行程'} className="w-full pt-2 pb-2 flex justify-center">
+                <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />
+              </button>
               {summary}
-              {actions}
+              <div className="mt-2.5">{actions}</div>
+            </div>
+            <div data-scroll className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 space-y-3">
               {/* 收起時看當天；展開時每日行程已經標出那一天，不重複 */}
               {!sheetOpen && stepper}
               {(pop || !sheetOpen) && current}
-              {sheetOpen && <div className="pt-3 border-t border-temple-gold/20">{dayList}</div>}
+              {sheetOpen && dayList}
             </div>
           </div>
         )}
       </div>
 
-      {/* 桌機：右側面板 */}
-      {wide && (
-        <aside data-scroll className="w-[380px] lg:w-[420px] shrink-0 border-l border-temple-gold/30 bg-temple-bg overflow-y-auto overscroll-contain">
-          <div className="p-5 space-y-4">
-            {summary}
-            {today !== null && actions}
-            {/* 桌機的每日行程一直在，選到的那天在清單裡有底色；這裡只放點開的圖釘 */}
-            {pop && current}
-            <div className="pt-4 border-t border-temple-gold/20">{dayList}</div>
-          </div>
-        </aside>
-      )}
     </div>
   );
 };
