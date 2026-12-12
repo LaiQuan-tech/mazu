@@ -2614,6 +2614,7 @@ const VolunteerTab = ({ registrations, onRefresh }: { registrations: VolunteerRe
               <div className="flex-1 min-w-[13rem]">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-gray-800">{r.name}</span>
+                  <LineName table="volunteer_registrations" id={r.id} />
                   {/* 出勤是志工清單最重要的資料，跟名字同一行常駐；電話收進「更多資料」（2026-11-18 廟方更正） */}
                   {fmtAvailability(r.availability) && <span className="text-sm text-[#7C5C1E]">出勤：{fmtAvailability(r.availability)}</span>}
                   {r.lineId && <span className="text-xs bg-[#06C755]/10 text-[#06C755] px-2 py-0.5 rounded-full">LINE: {r.lineId}</span>}

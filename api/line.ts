@@ -34,7 +34,8 @@ interface ReqLike extends AsyncIterable<Buffer | string> {
   body?: unknown;
 }
 
-const TABLES = new Set(['bookings', 'lamp_registrations', 'blessing_registrations', 'donations', 'fahui_registrations']);
+// 後兩張 2026-12-12 補；line_link_codes 的 CHECK 也要有（line_links_more_tables.sql），沒跑 SQL 時插入失敗、前台整張卡不顯示
+const TABLES = new Set(['bookings', 'lamp_registrations', 'blessing_registrations', 'donations', 'fahui_registrations', 'urgent_prayers', 'volunteer_registrations']);
 /** 確認碼字母：去掉 0/O、1/I/L 這些長輩容易看錯的 */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_RE = /報名確認\s*([A-Za-z0-9]{6})/;

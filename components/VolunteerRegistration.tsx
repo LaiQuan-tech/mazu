@@ -4,6 +4,7 @@ import { submitVolunteerRegistration } from '../services/supabase';
 import { getLineUrl, trackLine } from '../services/lineLink';
 import BirthDatePicker from './BirthDatePicker';
 import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
+import LineLinkCard from './LineLinkCard';
 
 // ── 草稿與預填 ────────────────────────────────────────────────────────────────
 const VOL_DRAFT_KEY = 'volunteer_registration_draft_v1';
@@ -138,6 +139,7 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
   const [showPrefillHint, setShowPrefillHint] = useState(source !== 'none');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedId, setSubmittedId] = useState('');
   const [error, setError] = useState('');
 
   // 自動暫存
@@ -205,7 +207,7 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
     }
     setSubmitting(true);
     try {
-      await submitVolunteerRegistration({
+      const newId = await submitVolunteerRegistration({
         name: contact.name.trim(),
         phone: contact.phone.trim(),
         address: contact.address.trim(),
@@ -217,6 +219,7 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
         availabilityNote: availabilityNote.trim() || undefined,
       });
       clearDraft();
+      setSubmittedId(newId);
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -243,6 +246,8 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
             您的報名已送出，廟方人員將於近日與您聯繫服務細節。<br />
             志工功德無量，願您福慧增長、諸事順遂。
           </div>
+          {/* 2026-12-12 起改成「加好友＋確認碼」綠卡（後台看得到他的 LINE 名稱）；拿不到碼時退回原本那顆按鈕 */}
+          <LineLinkCard table="volunteer_registrations" ids={submittedId ? [submittedId] : []} fallback={
           <a
             href={getLineUrl()}
             onClick={() => trackLine('volunteer-success')}
@@ -251,7 +256,7 @@ export default function VolunteerRegistration({ open = true, onBack, prefill }: 
             className="flex items-center justify-center gap-2 w-full py-4 rounded-2xl bg-[#06C755] text-white font-bold text-base shadow-md hover:bg-[#05b04c] active:scale-[0.98] transition-all"
           >
             加入和聖壇 LINE 官方帳號
-          </a>
+          </a>} />
           {onBack && (
             <button
               onClick={onBack}

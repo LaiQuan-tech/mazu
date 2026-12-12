@@ -30,6 +30,8 @@ import PatternMedallion from './PatternMedallion';
 import { submitUrgentPrayer, urgentPrayersReady } from '../services/supabase';
 import { UrgentPrayerData, UrgentPrayerKind, ZodiacSign } from '../types';
 import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
+import LineLinkCard from './LineLinkCard';
+import LineLoginHint from './LineLoginHint';
 
 /**
  * 版型外殼。三種畫面（表單／送出成功／資料表還沒建好）共用，**團紋才不會漏掉**
@@ -108,6 +110,7 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [doneKind, setDoneKind] = useState<UrgentPrayerKind | null>(null);
+  const [doneId, setDoneId] = useState('');
   // null＝還在確認。表還沒建時不要先畫表單（理由見 urgentPrayersReady）
   const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => { urgentPrayersReady().then(setReady).catch(() => setReady(false)); }, []);
@@ -147,7 +150,7 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
     setSending(true);
     setError('');
     try {
-      await submitUrgentPrayer(form);
+      setDoneId(await submitUrgentPrayer(form));
       setDoneKind(form.kind);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch (err) {
@@ -172,6 +175,7 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
           </p>
           {/* 不收費這件事在送出後要再講一次：這一刻最容易冒出「那要付多少」的疑問 */}
           <p className="mt-4 text-sm text-temple-red font-medium">本服務不收取任何費用。</p>
+          {doneId && <LineLinkCard table="urgent_prayers" ids={[doneId]} className="mt-8" />}
           <button
             type="button"
             onClick={() => { setDoneKind(null); setForm({ ...emptyForm, phone: form.phone, email: form.email }); setBKey(k => k + 1); }}
@@ -232,6 +236,8 @@ const UrgentPrayerPage: React.FC<Props> = ({ defaults, templePhone }) => {
           </p>
         </div>
 
+        {/* 會員資料會帶入姓名、地址、電話（defaults） */}
+        <LineLoginHint className="mb-6" />
         <h2 className="font-serif text-xl font-bold text-temple-dark mb-3">請選擇祈願情況</h2>
         <div className="grid sm:grid-cols-3 gap-3 mb-8">
           {KINDS.map(({ id, label, hint, Icon }) => {

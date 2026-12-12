@@ -13,10 +13,13 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
-export type LineLinkTable = 'bookings' | 'lamp_registrations' | 'blessing_registrations' | 'donations' | 'fahui_registrations';
+// urgent_prayers／volunteer_registrations 2026-12-12 補（廟方：「盡可能鼓勵使用者用 LINE」），要先跑 line_links_more_tables.sql
+export type LineLinkTable = 'bookings' | 'lamp_registrations' | 'blessing_registrations' | 'donations' | 'fahui_registrations' | 'urgent_prayers' | 'volunteer_registrations';
 
-const LineLinkCard: React.FC<{ table: LineLinkTable; ids: string[]; className?: string }> = ({ table, ids, className }) => {
+/** fallback：拿不到確認碼時改顯示的東西（例如志工完成頁原本那顆「加入 LINE 官方帳號」），拿到就不顯示，免得同一件事兩顆按鈕 */
+const LineLinkCard: React.FC<{ table: LineLinkTable; ids: string[]; className?: string; fallback?: React.ReactNode }> = ({ table, ids, className, fallback }) => {
   const [got, setGot] = useState<{ code: string; basicId: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const asked = useRef('');
 
   useEffect(() => {
@@ -29,11 +32,11 @@ const LineLinkCard: React.FC<{ table: LineLinkTable; ids: string[]; className?: 
       body: JSON.stringify({ action: 'code', table, ids }),
     })
       .then(r => r.json())
-      .then(j => { if (j?.ok && j.code && j.basicId) setGot({ code: j.code, basicId: j.basicId }); })
-      .catch(() => { /* 拿不到就不顯示 */ });
+      .then(j => { if (j?.ok && j.code && j.basicId) setGot({ code: j.code, basicId: j.basicId }); else setFailed(true); })
+      .catch(() => setFailed(true));   // 拿不到就不顯示（有 fallback 就顯示 fallback）
   }, [table, ids]);
 
-  if (!got) return null;
+  if (!got) return failed && fallback ? <>{fallback}</> : null;
   const text = `報名確認 ${got.code}`;
   // basicId 的 @ 不要編碼：LINE 官方文件的寫法就是 /oaMessage/@xxxx/，編成 %40 有的版本認不得
   const href = `https://line.me/R/oaMessage/${got.basicId.replace(/[^@A-Za-z0-9_.-]/g, '')}/?${encodeURIComponent(text)}`;

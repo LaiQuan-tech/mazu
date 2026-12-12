@@ -79,6 +79,7 @@ import { TAG_BROWN, TAG_SOLID, TAG_STATE_OVER } from './components/tagStyles';
 import { withKeptParams } from './services/attribution';
 import faqContent from './content/faq.json';
 import { useScrollMotion } from './hooks/useScrollMotion';
+import LineLoginHint from './components/LineLoginHint';
 
 // 大型功能按需要才下載：後台含 Excel 套件，若跟首頁一起打包會讓每位訪客先載入用不到的程式。
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
@@ -2108,6 +2109,8 @@ const App: React.FC = () => {
   const [repairAmount, setRepairAmount] = useState(0);
   const [repairNotes, setRepairNotes] = useState('');
   const [repairFormStatus, setRepairFormStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  /** 剛送出的修復護持那一筆：完成頁拿它換 LINE 確認碼（2026-12-12 補） */
+  const [repairDoneId, setRepairDoneId] = useState('');
   // ── 訪客（未登入）電話 ──
   const [guestPhone, setGuestPhone] = useState('');
   /**
@@ -4671,6 +4674,7 @@ const App: React.FC = () => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {!member && <LineLoginHint />}
                   {/* ── 場次選擇 ──
                       **排在最前面**（廟方 2026-10-12）：先決定「哪一場」再填「誰要來」才是
                       信眾腦中的順序。原本排在人員卡片與「新增人員」之後，等於要人先把
@@ -5049,6 +5053,7 @@ const App: React.FC = () => {
                   </div>
                 ) : (
                   <form onSubmit={handleLampSubmit} className="space-y-4">
+                    {!member && <LineLoginHint />}
                     {/* 人員卡片列表 */}
                     {lampPersons.map((p, idx) => (
                       <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
@@ -5516,6 +5521,7 @@ const App: React.FC = () => {
                   </div>
                 ) : (
                   <form onSubmit={handleBlessingSubmit} className="space-y-4">
+                    {!member && <LineLoginHint />}
                     {/* 人員卡片列表 */}
                     {blessingPersons.map((p, idx) => (
                       <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
@@ -6250,8 +6256,9 @@ const App: React.FC = () => {
                   <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
                   <p className="text-lg font-bold text-gray-900 mb-1">感謝您護持修復「{repairSelectedProj.name}」！</p>
                   <p className="text-sm text-gray-500 mb-4">廟方人員將與您聯繫後續事宜。</p>
+                  {repairDoneId && <LineLinkCard table="donations" ids={[repairDoneId]} className="mb-5" />}
                   <button type="button"
-                    onClick={() => { setRepairSelectedProj(null); setRepairName(''); setRepairAmount(0); setRepairNotes(''); setRepairFormStatus('idle'); }}
+                    onClick={() => { setRepairDoneId(''); setRepairSelectedProj(null); setRepairName(''); setRepairAmount(0); setRepairNotes(''); setRepairFormStatus('idle'); }}
                     className="px-5 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm">
                     返回
                   </button>
@@ -6276,6 +6283,7 @@ const App: React.FC = () => {
                     // 這張表沒有信箱欄位（它只收姓名與金額），但電話可能對得上
                     // 用信箱註冊的會員——後端會去對，對不上就安靜跳過
                     sendDonationThanks([did]);
+                    setRepairDoneId(did);
                     setRepairFormStatus('success');
                     // 重新載入進度
                     getRepairProjectTotals().then(setRepairProjectTotals).catch(() => {});
@@ -6283,6 +6291,7 @@ const App: React.FC = () => {
                     setRepairFormStatus('error');
                   }
                 }} className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 sm:p-6 space-y-4">
+                  {!member && <LineLoginHint />}
                   {/* 神尊名稱與大圖已在視窗上方，這裡不重複 */}
                   <div className="flex items-center gap-2">
                     <label className="block flex-1">
@@ -6403,6 +6412,7 @@ const App: React.FC = () => {
                 </div>
               ) : (
                 <form onSubmit={handleDonationSubmit} className="space-y-4">
+                  {!member && <LineLoginHint />}
                   {/* ── 人員卡片 ── */}
                   {donationPersons.map((p, idx) => (
                     <div key={p.id} className="p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">

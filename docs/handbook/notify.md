@@ -115,6 +115,9 @@
 - 收到「報名確認 XXXXXX」→ 向 LINE 拿顯示名稱；**拿不到＝還沒加好友**（LINE 只給好友資料），回一句請他先加再傳。拿到就寫 `line_links`、回「收到了」（回覆訊息不計則數）。**其他訊息一律不回**，聊天留給廟方的人。一組碼第一個用的人之後只有他能再用。
 - **綁的是那幾筆報名，不是電話**：任何人都能拿別人的電話報名，以電話綁的話冒名報一次就能把那支電話之後的通知（姓名、金額、感謝狀）收走。代價是下次報名要再按一次（已是好友就只是按傳送）。
 - **用途**：後台名單姓名旁「LINE：美玲」（`AdminLineName.tsx`，問事、點燈、祈福、法會、捐獻、應收）；`notify-confirm` 的確認通知與感謝狀優先推到綁定的 LINE（`linkedLines()`）。cron 提醒與匯款資訊（送出當下、還沒綁）仍走電話對會員。
+- **2026-12-12 補三張表**（廟方：「我們應該盡可能鼓勵使用者用 LINE，不太可能強制」）：神尊修復護持（寫在 donations，原本就收）、緊急祈願燈（`urgent_prayers`）、志工（`volunteer_registrations`）的完成頁也放綠卡，後台緊急祈願燈與志工名單姓名旁顯示 LINE 名稱。後兩張要先跑 `supabase/migrations/line_links_more_tables.sql`（只放寬 `line_link_codes.source_table` 的 CHECK）；沒跑的話 api/line 插入確認碼失敗、綠卡不顯示，報名照常。`api/line.ts` 的 `TABLES` 與 `LineLinkTable` 型別要跟 CHECK 同步。
+  `LineLinkCard` 多了 `fallback`：拿不到確認碼時顯示的替代內容。志工完成頁原本那顆「加入和聖壇 LINE 官方帳號」改成 fallback，拿到碼就只顯示綠卡，同一件事不放兩顆按鈕。
+  志工名單會同時有「LINE: xxx」（志工自己填的 LINE ID）與「LINE：名稱」（用確認碼綁到的顯示名稱），兩個不一樣。
 - 資料表：`supabase/migrations/line_links.sql`（line_link_codes 零政策只有 service role；line_links 只給 is_admin 讀）。
 - **設定（廟方做）**：LINE Developers → Messaging API channel → Webhook URL `https://heshengtan.tw/api/line`、開「Use webhook」、按 Verify；Vercel 環境變數 `LINE_CHANNEL_SECRET`（不加 VITE_）。LINE 官方帳號後台的自動回應／聊天可以與 webhook 並存，開了 webhook 後要確認回應設定還在。`GET /api/line` 會回三個變數設了沒。
 - **會員資訊、信眾資訊也顯示 LINE 名稱**（2026-11-27 廟方追加）：`LineNameOf`（AdminLineName.tsx）收一個人的多個來源——會員帳號用 LINE 登入時的名稱（RPC `get_member_line_names`，讀 auth.identities `custom:line` 的 identity_data.name，限 is_admin，寫在 line_links.sql）＋他**本人**那幾筆報名的 line_links。名冊的 `DevoteeRecord.ref` 記來源列（`表:id`、會員是 `member:<user_id>`）。**親友那幾筆不算**：家人報名時確認的是報名人的 LINE，掛到兒女身上會被當成兒女的 LINE。（各服務的報名名單則每一列都顯示，那是「這一筆要聯絡的 LINE」。）

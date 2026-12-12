@@ -2514,7 +2514,7 @@ export const deleteUrgentPrayer = async (id: string): Promise<void> => {
   if (error) { console.error('Error deleting urgent prayer:', error); throw error; }
 };
 
-export const submitVolunteerRegistration = async (data: VolunteerRegistrationData): Promise<void> => {
+export const submitVolunteerRegistration = async (data: VolunteerRegistrationData): Promise<string> => {
   // 同法會：anon 僅有 INSERT 權限，不做 .select() 讀回
   const id = newUuid();
   const { error } = await supabase
@@ -2534,6 +2534,7 @@ export const submitVolunteerRegistration = async (data: VolunteerRegistrationDat
     }]);
   if (error) { console.error('Error submitting volunteer registration:', error); throw error; }
   notifyRegistration('volunteer_registrations', id);
+  return id;   // 完成頁拿它換 LINE 確認碼（LineLinkCard）
 };
 
 export const getVolunteerRegistrations = async (): Promise<VolunteerRegistrationRecord[]> => {

@@ -18,6 +18,7 @@ import { getUrgentPrayers, updateUrgentPrayerStatus } from '../services/supabase
 import { queueConfirmEmail } from '../services/notifyConfirm';
 import { UrgentPrayerKind, UrgentPrayerRecord, UrgentPrayerStatus } from '../types';
 import { TAG_GOLD, TAG_STATE_DONE, TAG_STATE_OPEN, TAG_STATE_OVER } from './tagStyles';
+import { LineName } from './AdminLineName';
 
 const KIND_META: Record<UrgentPrayerKind, { label: string; Icon: React.FC<{ className?: string }> }> = {
   hospital: { label: '手術或住院', Icon: Hospital },
@@ -170,6 +171,7 @@ const AdminUrgentTab: React.FC<{
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   <Icon className="w-4 h-4 text-temple-red shrink-0" aria-hidden="true" />
                   <span className="font-bold text-gray-800">{r.name}</span>
+                  <LineName table="urgent_prayers" id={r.id} />
                   <span className={`px-2 py-0.5 rounded-full text-xs ${TAG_GOLD}`}>{label}</span>
                   <span className={`px-2 py-0.5 rounded-full text-xs ${statusClass(r.status)}`}>{r.status}</span>
                   <span className="text-xs text-gray-400 ml-auto">{fmt(r.createdAt)}</span>

@@ -8,6 +8,7 @@ import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImage
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';
 import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
+import LineLoginHint from './LineLoginHint';
 
 /** 會員已填過的資料，由 App 往下傳（這一頁是懶載入的，不能反向 import App） */
 export interface RelocationDonorDefaults {
@@ -361,6 +362,8 @@ const RelocationDonationForm: React.FC<{
       </p>
 
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 p-5 sm:p-10 space-y-5">
+        {/* 會員資料會帶入護持人（donorDefaults） */}
+        <LineLoginHint />
         {/* **方案選在最前面**（廟方 2026-10-24）。先決定「要哪一個方案」再填「我是誰」
             才是信眾腦中的順序；而且金額是跟著方案走的，填完一整頁姓名生辰才發現
             這一級不是自己要的，等於白填。同問事表單把場次移到人員卡片之前那一次
