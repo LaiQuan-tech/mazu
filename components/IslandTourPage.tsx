@@ -430,6 +430,17 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const FACE_H = 84;   // 62 → 84（2026-12-13 廟方：神明大一點、凸顯）
   /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
   const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
+  /** 每張神明圖的寬高比（載入後才知道，先用 0.8）；用來算一組合照實際多寬，和聖壇媽祖才貼得緊 */
+  const [aspect, setAspect] = useState<Record<string, number>>({});
+  const noteAspect = (f: string) => (ev: React.SyntheticEvent<HTMLImageElement>) => {
+    const im = ev.currentTarget; const r = im.naturalWidth / im.naturalHeight;
+    if (r > 0) setAspect(a => (a[f] ? a : { ...a, [f]: r }));
+  };
+  const wOf = (f: string) => hOf(f) * (aspect[f] ?? 0.8);
+  /** 一組合照疊在一起的比例（faces.map 的 marginLeft 也用這個） */
+  const OVERLAP = 0.16;
+  /** 一組神明實際寬度（畫面像素、乘 k 之前） */
+  const groupW = (fs: string[]) => fs.reduce((t, f, i) => t + wOf(f) - (i ? hOf(f) * OVERLAP : 0), 0);
   /** 跟著環島走的和聖壇神明：當晚在哪一站（沒選日期在和聖壇），站在那站神明的右邊 */
   const homePi = pins.findIndex(p => p.stops.includes(HOME));
   const lastPi = day === null ? -1 : pinOf(days[day].stops[days[day].stops.length - 1].name);
@@ -448,8 +459,16 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const ns = pins[pi].stops.filter(n => reached.has(n) && n !== HOME);
     return ns.length ? ns.join('、') : null;
   };
-  const travelOff = travelPi === homePi ? 74 : facesOf(travelPi).length * 17 + 30;
   const TRAVEL_H = hOf(deityFiles[HOME][0]);
+  const TRAVEL_W = wOf(deityFiles[HOME][0]);
+  /**
+   * **和聖壇媽祖跟當站神明站在一起拍合照**（2026-12-14 廟方：「像去拜訪老朋友拍照，應該站在一起，而不是有間隔」）：
+   * 緊貼在那組的右邊、疊一點點（同組內的 OVERLAP），整組（含媽祖）在避讓時當成一個框一起移動，
+   * 所以合照不會被拆開、也不會蓋到地名。在和聖壇（沒選日期）時照舊站在「像家的媽祖廟」小旗右邊。
+   */
+  const hostFaces = facesOf(travelPi);
+  const attached = travelPi !== homePi && hostFaces.length > 0;
+  const travelOff = attached ? groupW(hostFaces) / 2 + TRAVEL_W / 2 - TRAVEL_H * OVERLAP : 74;
 
   /**
    * 神明不互相遮住（2026-12-13 廟方：「地圖上的神明不要互相遮住，和聖壇的也是」）。
@@ -458,7 +477,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const shift = (() => {
     // fixed：只有別人讓它、它自己不動（小圖釘上的廟名、起點小旗）
-    type B = { key: string; x: number; y: number; w: number; h: number; fixed?: boolean };
+    type B = { key: string; x: number; y: number; w: number; h: number; fixed?: boolean; bx?: number };
     const bs: B[] = [];
     /** 廟名小標（11px 粗體＋左右內距）的寬度，畫面像素、乘 k 之前 */
     const labelW = (t: string) => t.length * 11.5 + 22;
@@ -472,14 +491,19 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
         if (lab && !p.stops.includes(HOME)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
         return;
       }
-      const h = Math.max(...facesOf(pi).map(hOf));
-      const w = n * h * 0.9 + n * 2;
-      bs.push({ key: `p${pi}`, x: a.x * view.s, y: a.y * view.s, w: Math.max(w, lab ? labelW(lab) : 0) * k, h: (h + 8 + (lab ? LABEL_H : 0)) * k });
+      const h = Math.max(...facesOf(pi).map(hOf), attached && pi === travelPi ? TRAVEL_H : 0);
+      // 和聖壇媽祖站在這組旁邊時，框往右加寬把她包進來（中心也跟著右移），整組一起避讓
+      const extra = attached && pi === travelPi ? TRAVEL_W - TRAVEL_H * OVERLAP : 0;
+      // 框要同時包住：合照（以錨點為中心、右邊多出媽祖）與地名（以合照為中心，可能比合照寬）
+      const gw = groupW(facesOf(pi)) + 6, lw = lab ? labelW(lab) : 0;
+      const left = Math.min(-gw / 2, -lw / 2), right = Math.max(gw / 2 + extra, lw / 2);
+      const cx = (a.x * view.s) + ((left + right) / 2) * k;
+      bs.push({ key: `p${pi}`, x: cx, y: a.y * view.s, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H : 0)) * k, bx: cx });
     });
     // 和聖壇的「起點・終點」小旗
     { const a = anchorOf(homePi); bs.push({ key: 'flag', x: a.x * view.s, y: a.y * view.s - 40 * k, w: 92 * k, h: 26 * k, fixed: true }); }   // 字改成「像家的媽祖廟」（6 字）後加寬
     const ta = anchorOf(travelPi);
-    bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_H * 0.72 * k, h: (TRAVEL_H + 8) * k });
+    if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
     for (let it = 0; it < 80; it++) {
       let moved = false;
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
@@ -500,9 +524,11 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     bs.forEach(b => {
       if (b.fixed) return;
       const base = b.key === 'travel' ? { x: ta.x * view.s + travelOff * k, y: ta.y * view.s }
-        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: a.x * view.s, y: (b.key[0] === 'l' ? a.y - 34 : a.y) * view.s }; })();
+        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: b.bx ?? a.x * view.s, y: (b.key[0] === 'l' ? a.y - 34 : a.y) * view.s }; })();
       out.set(b.key, { dx: (b.x - base.x) / view.s, dy: (b.y - base.y) / view.s });
     });
+    // 站在合照裡的媽祖跟著那組一起移動
+    if (attached) out.set('travel', out.get(`p${travelPi}`) ?? { dx: 0, dy: 0 });
     return out;
   })();
 
@@ -763,8 +789,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     const lift = n === 1 ? 0 : LIFTS[(fi + pi) % LIFTS.length];
                     return (
                       <span key={f} className={`relative block ${here ? 'tour-hop' : ''}`}
-                        style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * 0.16, zIndex: n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
-                        <img src={deityUrl(f)} alt="" draggable={false}
+                        style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * OVERLAP, zIndex: n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
+                        <img src={deityUrl(f)} alt="" draggable={false} onLoad={noteAspect(f)}
                           style={{ height: hOf(f), width: 'auto', filter: STICKER, transform: `translateY(${-lift}px) rotate(${rot}deg)`, transformOrigin: '50% 100%' }}
                           className="mourning-keep block max-w-none" />
                       </span>
@@ -818,7 +844,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   transform: `translate(-50%, -100%) scale(${k / view.s}) translateX(${off}px)`,
                   transition: animate ? `${move}, transform 450ms cubic-bezier(.2,.7,.2,1)` : move,
                 }}>
-                <img src={deityUrl(deityFiles[HOME][0])} alt="" draggable={false}
+                <img src={deityUrl(deityFiles[HOME][0])} alt="" draggable={false} onLoad={noteAspect(deityFiles[HOME][0])}
                   className={`mourning-keep relative block max-w-none ${day !== null ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: STICKER }} />
               </div>
             );
