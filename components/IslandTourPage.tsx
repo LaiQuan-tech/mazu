@@ -467,7 +467,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       const lab = labelOf(pi);
       const a = anchorOf(pi);
       if (!n) {
-        if (lab && !p.stops.includes(HOME)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k, fixed: true });
+        if (lab && !p.stops.includes(HOME)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
         return;
       }
       const h = Math.max(...facesOf(pi).map(hOf));
@@ -478,7 +478,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     { const a = anchorOf(homePi); bs.push({ key: 'flag', x: a.x * view.s, y: a.y * view.s - 40 * k, w: 92 * k, h: 26 * k, fixed: true }); }   // 字改成「像家的媽祖廟」（6 字）後加寬
     const ta = anchorOf(travelPi);
     bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_H * 0.72 * k, h: (TRAVEL_H + 8) * k });
-    for (let it = 0; it < 40; it++) {
+    for (let it = 0; it < 80; it++) {
       let moved = false;
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
         const A = bs[i], B = bs[j];
@@ -498,7 +498,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     bs.forEach(b => {
       if (b.fixed) return;
       const base = b.key === 'travel' ? { x: ta.x * view.s + travelOff * k, y: ta.y * view.s }
-        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: a.x * view.s, y: a.y * view.s }; })();
+        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: a.x * view.s, y: (b.key[0] === 'l' ? a.y - 34 : a.y) * view.s }; })();
       out.set(b.key, { dx: (b.x - base.x) / view.s, dy: (b.y - base.y) / view.s });
     });
     return out;
@@ -734,9 +734,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
               >
                 {/* 腳下原本有一條同色的短橫線（小影子），2026-12-13 廟方：「紅黃藍圖釘下面的線都是重複的視覺干擾」→ 移除。
                     只留當天那圈擴散動畫 */}
-                {isCur && <span className="tour-pulse absolute bottom-0 left-1/2 -ml-6 translate-y-1/2 w-12 h-4 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />}
+                {/* 當天的標記：原本腳下一圈圈擴散的光圈（廟方 2026-12-13：「很奇怪」）改成整個標記外圍一層柔和的白光 */}
                 <span className={`relative flex items-end ${(isCur || isOpen) && visiting === null ? 'tour-hop' : visiting !== null && isCur ? '' : 'tour-drop'}`}
-                  style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms` }}>
+                  style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms`,
+                    filter: isCur ? 'drop-shadow(0 0 6px rgba(255,255,255,.95)) drop-shadow(0 0 12px rgba(255,236,170,.8))' : undefined }}>
                   {faces.length > 0 ? faces.map(f => {
                     const here = visiting !== null && fileStop(f) === visiting;
                     return (
@@ -752,9 +753,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   ) : <>
                     <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
                     {/* 沒有神明圖的站（例如和聖壇、笨港港口宮）媽祖走到時也標廟名 */}
-                    {labelOf(pi) && !isHome && (
-                      <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>
-                    )}
+                    {labelOf(pi) && !isHome && (() => {
+                      // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
+                      const ls = shift.get(`l${pi}`); const f = view.s / k;
+                      return (
+                      <span style={{ transform: `translate(calc(-50% + ${(ls?.dx ?? 0) * f}px), ${(ls?.dy ?? 0) * f}px)` }}
+                        className="mourning-keep absolute left-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>
+                      );
+                    })()}
                   </>}
                 </span>
                 {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
@@ -856,9 +862,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
               {/* 收合時只留一行提示（2026-12-13 廟方：「手機版台灣可以大一點，行程只要讓使用者知道可以滑動看更多即可」）：
                   面板從最高 40% 縮成標題＋這一行，地圖多出來的空間讓台灣放大 */}
               {!sheetOpen && (
+                // 用全站的次要按鈕樣式（金框、紅字、圓角），箭頭上下輕輕跳提示可以往上滑（2026-12-13 廟方：要凸顯）
                 <button type="button" onClick={() => setSheetOpen(true)}
-                  className="mt-1.5 inline-flex items-center gap-1 text-sm text-gray-500">
-                  <ChevronUp className="w-4 h-4" aria-hidden="true" />往上滑，看每日行程
+                  className="mourning-keep mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-temple-gold/60 bg-temple-gold/10 text-temple-red text-sm font-bold">
+                  <ChevronUp className="w-4 h-4 tour-hop" aria-hidden="true" />往上滑，看每日行程
                 </button>
               )}
             </div>
