@@ -732,8 +732,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   zIndex: showTip ? 400 : isCur || isOpen ? 300 : 10 + Math.round(p.y / 10),
                 }}
               >
-                {/* 腳下的小影子：顏色＝寺廟紅、淨灘藍、和聖壇金；目前這一天一圈一圈擴散 */}
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-11 h-3 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />
+                {/* 腳下原本有一條同色的短橫線（小影子），2026-12-13 廟方：「紅黃藍圖釘下面的線都是重複的視覺干擾」→ 移除。
+                    只留當天那圈擴散動畫 */}
                 {isCur && <span className="tour-pulse absolute bottom-0 left-1/2 -ml-6 translate-y-1/2 w-12 h-4 rounded-full" style={{ background: color, opacity: 0.5 }} aria-hidden="true" />}
                 <span className={`relative flex items-end ${(isCur || isOpen) && visiting === null ? 'tour-hop' : visiting !== null && isCur ? '' : 'tour-drop'}`}
                   style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms` }}>
@@ -787,7 +787,6 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   transform: `translate(-50%, -100%) scale(${k / view.s}) translateX(${off}px)`,
                   transition: animate ? `${move}, transform 450ms cubic-bezier(.2,.7,.2,1)` : move,
                 }}>
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-12 h-3 rounded-full" style={{ background: PIN_GOLD, opacity: 0.55 }} />
                 <img src={deityUrl(deityFiles[HOME][0])} alt="" draggable={false}
                   className={`mourning-keep relative block max-w-none ${day !== null ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: STICKER }} />
               </div>
