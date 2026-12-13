@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
 
@@ -418,13 +418,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 標記實際畫在哪：有神明時在排開後的位置，小圖釘在真實位置 */
   const anchorOf = (pi: number) => facesOf(pi).length ? { x: pins[pi].x, y: pins[pi].y } : { x: pins[pi].gx, y: pins[pi].gy };
   /** 圖釘在畫面上的實際大小係數：縮小時收小一點，不然擠在一起；放大到 1 倍以上就固定 */
-  const k = Math.min(1.15, 0.42 + 0.7 * view.s);
+  // 下限 0.42 → 0.5（2026-12-13 廟方：「無論手機或桌機，神明都可以大一點，凸顯」）
+  const k = Math.min(1.15, 0.5 + 0.7 * view.s);
 
   /**
    * 神明的高度（畫面像素，乘 k 之前）：**每一尊都一樣高**，和聖壇的也是、一組好幾尊也不縮
    * （2026-12-13 廟方：「神明有大有小會感覺不尊重」）。圖檔都裁到神明本身、高 320px，所以設高度就一致。
    */
-  const FACE_H = 62;
+  const FACE_H = 84;   // 62 → 84（2026-12-13 廟方：神明大一點、凸顯）
   /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
   const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
   /** 跟著環島走的和聖壇神明：當晚在哪一站（沒選日期在和聖壇），站在那站神明的右邊 */
@@ -435,7 +436,17 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const travelPi = walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
   /** 正在走（還沒走到當天最後一站、或播放中）：那尊跳動＋頭上廟名；走完就收掉廟名，回到整組一起跳 */
   const visiting = walkStop !== null && (walk ?? 0) < walkSeq.length ? walkStop : null;
-  const travelOff = travelPi === homePi ? 64 : facesOf(travelPi).length * 17 + 30;
+  /**
+   * **走到過的站名留著，不再消失**（2026-12-13 廟方：「地名跑出來後不要消失，我們已經只顯示當天了」）：
+   * 原本只標「正在走到」的那一站，走到下一站或走完就收掉。現在當天已經走到的站都留著廟名；
+   * 換日期或回到「全部」才清掉（walk 跟著 day 重設）。
+   */
+  const reached = new Set(walk === null ? [] : walkSeq.slice(0, Math.min(walk + 1, walkSeq.length)));
+  const labelOf = (pi: number): string | null => {
+    const ns = pins[pi].stops.filter(n => reached.has(n) && n !== HOME);
+    return ns.length ? ns.join('、') : null;
+  };
+  const travelOff = travelPi === homePi ? 74 : facesOf(travelPi).length * 17 + 30;
   const TRAVEL_H = hOf(deityFiles[HOME][0]);
 
   /**
@@ -453,7 +464,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     pins.forEach((p, pi) => {
       const n = facesOf(pi).length;
       // 媽祖不能蓋到地點名稱（2026-12-13 廟方）：有廟名小標的那組，框往上加高、寬度至少蓋住小標
-      const lab = visiting !== null && p.stops.includes(visiting) ? visiting : null;
+      const lab = labelOf(pi);
       const a = anchorOf(pi);
       if (!n) {
         if (lab && !p.stops.includes(HOME)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k, fixed: true });
@@ -464,7 +475,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       bs.push({ key: `p${pi}`, x: a.x * view.s, y: a.y * view.s, w: Math.max(w, lab ? labelW(lab) : 0) * k, h: (h + 8 + (lab ? LABEL_H : 0)) * k });
     });
     // 和聖壇的「起點・終點」小旗
-    { const a = anchorOf(homePi); bs.push({ key: 'flag', x: a.x * view.s, y: a.y * view.s - 40 * k, w: 78 * k, h: 26 * k, fixed: true }); }
+    { const a = anchorOf(homePi); bs.push({ key: 'flag', x: a.x * view.s, y: a.y * view.s - 40 * k, w: 92 * k, h: 26 * k, fixed: true }); }   // 字改成「像家的媽祖廟」（6 字）後加寬
     const ta = anchorOf(travelPi);
     bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_H * 0.72 * k, h: (TRAVEL_H + 8) * k });
     for (let it = 0; it < 40; it++) {
@@ -735,21 +746,22 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     );
                   }).concat(
                     // 走到的那站廟名一律標在整組正上方（那尊會跳，看得出是哪一尊）；位置固定，媽祖才算得出要怎麼避開它
-                    visiting !== null && p.stops.includes(visiting) ? [
-                      <span key="visit" className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{visiting}</span>,
+                    labelOf(pi) ? [
+                      <span key="visit" className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
                     ] : [],
                   ) : <>
                     <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
                     {/* 沒有神明圖的站（例如和聖壇、笨港港口宮）媽祖走到時也標廟名 */}
-                    {visiting !== null && p.stops.includes(visiting) && !isHome && (
-                      <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{visiting}</span>
+                    {labelOf(pi) && !isHome && (
+                      <span className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>
                     )}
                   </>}
                 </span>
                 {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
                 {isHome && (
                   <span className="mourning-keep absolute left-1/2 -translate-x-1/2 -top-3 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none" aria-hidden="true">
-                    起點・終點
+                    {/* 原本是「起點・終點」，2026-12-13 廟方改成「像家的媽祖廟」 */}
+                    像家的媽祖廟
                   </span>
                 )}
                 {/* 滑鼠指到／點開：站名泡泡 */}
@@ -830,7 +842,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
         {!wide && (
           <div
             ref={sheetRef}
-            className={`absolute inset-x-0 bottom-0 z-10 rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(60,35,10,.18)] border-t border-temple-gold/30 flex flex-col touch-auto cursor-auto ${sheetOpen ? 'h-[78%]' : 'max-h-[40%]'}`}
+            className={`absolute inset-x-0 bottom-0 z-10 rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(60,35,10,.18)] border-t border-temple-gold/30 flex flex-col touch-auto cursor-auto ${sheetOpen ? 'h-[78%]' : ''}`}
             onPointerDown={ev => ev.stopPropagation()}
           >
             {/* 面板拉高時按鈕會被擠到日期列附近，Google 地圖也是展開就收起地圖按鈕 */}
@@ -842,12 +854,23 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />
               </button>
               {summary}
+              {/* 收合時只留一行提示（2026-12-13 廟方：「手機版台灣可以大一點，行程只要讓使用者知道可以滑動看更多即可」）：
+                  面板從最高 40% 縮成標題＋這一行，地圖多出來的空間讓台灣放大 */}
+              {!sheetOpen && (
+                <button type="button" onClick={() => setSheetOpen(true)}
+                  className="mt-1.5 inline-flex items-center gap-1 text-sm text-gray-500">
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />往上滑，看每日行程
+                </button>
+              )}
             </div>
-            <div data-scroll className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 space-y-3">
+            {/* 收合時清單不畫；點開的圖釘照樣顯示（點了神明要看得到站名與日期） */}
+            {(sheetOpen || pop) && (
+            <div data-scroll className={`${sheetOpen ? 'flex-1 min-h-0' : 'max-h-[30svh]'} overflow-y-auto overscroll-contain px-4 pt-3 pb-4 space-y-3`}>
               {/* 點開的圖釘放最上面；下面就是全部行程，選的那天有底色、自動捲到那天（不另外再列一次當天） */}
               {pop && current}
-              {dayList}
+              {sheetOpen && dayList}
             </div>
+            )}
           </div>
         )}
       </div>
