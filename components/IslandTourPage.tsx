@@ -796,8 +796,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 )}
                 {/* 滑鼠指到／點開：站名泡泡 */}
                 {showTip && (
-                  <span role="tooltip" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-max max-w-[220px] rounded-xl bg-white/95 px-2.5 py-1.5 text-left text-[13px] leading-snug font-bold text-temple-dark shadow-xl ring-1 ring-black/5">
-                    {p.stops.map(n => <span key={n} className="block">{n}</span>)}
+                  // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
+                  <span role="tooltip" className="mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white">
+                    {p.stops.join('、')}
                   </span>
                 )}
               </button>
