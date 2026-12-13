@@ -1309,6 +1309,37 @@ const scriptureHeading = (v) => {
  */
 const SCRIPTURE_WORK_ID = ORIGIN + '/scripture#work';
 const isScriptureRoute = (r) => r.path === '/scripture' || r.path === '/scripture/full';
+/**
+ * 2027 承心環島的 Event（2026-12-13 廟方：環島頁也要做 AI SEO）。
+ * 整趟是一個 Event、每天是一個 subEvent（日期＋當天參拜的宮廟），AI 被問「和聖壇環島哪天到哪間廟」時
+ * 可以直接引用；內容與畫面、noscript 同一份 content/island-tour.json。
+ */
+const tourEventNode = (url) => {
+  const place = (name) => ({ '@type': 'Place', name, address: { '@type': 'PostalAddress', addressCountry: 'TW' } });
+  const base = { eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', organizer: { '@id': ORIGIN + '/#temple' } };
+  return {
+    '@type': 'Event',
+    '@id': url + '#event',
+    name: TOUR.title,
+    alternateName: ['和聖壇承心環島', '2027 承心環島'],
+    description: '台北和聖壇從台北出發，順時針環島一圈，經宜蘭、花蓮、台東繞過南端，再沿西部北上回到台北，沿途參拜宮廟並淨灘。',
+    startDate: TOUR.start,
+    endDate: TOUR.end,
+    image: ORIGIN + '/og-island-tour.jpg',
+    url,
+    location: { '@type': 'Place', name: '台灣環島（台北出發，順時針一圈）', address: { '@type': 'PostalAddress', addressCountry: 'TW' } },
+    ...base,
+    subEvent: TOUR.days.map((d, i) => ({
+      '@type': 'Event',
+      name: `承心環島第 ${i + 1} 天：${d.stops.map((x) => x.name).join('、')}`,
+      startDate: d.date,
+      endDate: d.date,
+      location: d.stops.map((x) => place(x.name)),
+      ...base,
+    })),
+  };
+};
+
 const scriptureWorkNode = () => ({
   '@type': 'CreativeWork',
   '@id': SCRIPTURE_WORK_ID,
@@ -1527,8 +1558,10 @@ for (const r of ACTIVE_ROUTES) {
           : { '@id': isScriptureRoute(r) ? SCRIPTURE_WORK_ID : r.org ? url + '#org' : ORIGIN + '/#temple' },
         ...(r.aboutDeity ? { publisher: { '@id': ORIGIN + '/#temple' } } : {}),
         ...(isScriptureRoute(r) ? { mainEntity: { '@id': SCRIPTURE_WORK_ID } } : {}),
+        ...(r.path === '/island-tour' ? { mainEntity: { '@id': url + '#event' } } : {}),
       },
       ...(isScriptureRoute(r) ? [scriptureWorkNode()] : []),
+      ...(r.path === '/island-tour' ? [tourEventNode(url)] : []),
       // 麵包屑第一層是和聖壇——別的單位的頁面不給（Google 會顯示成「和聖壇 › 17 沐浴車」）
       ...(r.org ? [] : [{
         '@type': 'BreadcrumbList',

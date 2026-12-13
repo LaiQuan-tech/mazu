@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronUp, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
 
@@ -425,6 +425,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 神明的高度（畫面像素，乘 k 之前）：**每一尊都一樣高**，和聖壇的也是、一組好幾尊也不縮
    * （2026-12-13 廟方：「神明有大有小會感覺不尊重」）。圖檔都裁到神明本身、高 320px，所以設高度就一致。
    */
+  /** 一組神明的歪斜角度、抬高量（見下面 faces.map 的說明） */
+  const TILTS = [-7, 5, -3, 7, -5, 3], LIFTS = [0, 10, 3, 14, 6, 9], TILT1 = [-4, 3, -2, 4, 2, -3];
   const FACE_H = 84;   // 62 → 84（2026-12-13 廟方：神明大一點、凸顯）
   /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
   const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
@@ -526,9 +528,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             // 神明只畫在地圖上，卡片與按鈕裡不放（2026-12-13 廟方：有圖沒圖混排會跑版）
             <li key={name}>
               <div className="min-w-0">
-              <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" className="font-bold text-temple-dark hover:text-temple-red inline-flex items-center gap-1">
+              {/* 站名不再直接連 Google（留在官網）；要導航按下面的「Google 地圖」 */}
+              <span className="font-bold text-temple-dark inline-flex items-center gap-1">
                 <MapPin className="w-4 h-4 shrink-0 text-temple-red" aria-hidden="true" />{name}
-              </a>
+              </span>
               <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 pl-5">
                 {ds.length === 0 ? <span className="text-xs text-gray-400">日期待確認</span>
                   : ds.map(di => (
@@ -568,12 +571,20 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 {d.stops.map((st, si) => (
                   <li key={`${st.name}-${si}`}>
                     {/* 媽祖正走到這站：清單裡這顆也亮起來，地圖和清單對得上 */}
-                    <a href={mapsHref(st.name)} target="_blank" rel="noopener noreferrer" aria-current={di === day && visiting === st.name ? 'step' : undefined}
+                    {/* **點站名留在官網、在地圖上看那一站**（2026-12-13 廟方：「點地點就導去 Google 地圖，應該留在官網讓使用者多停留」）：
+                        切到那天、鏡頭移到那站並打開站名卡；要導航再按卡片裡的「Google 地圖」。手機會收起面板回到地圖 */}
+                    <button type="button" aria-current={di === day && visiting === st.name ? 'step' : undefined}
+                      onClick={() => {
+                        const pi = pinOf(st.name);
+                        if (day !== di) showDay(di);
+                        if (pi >= 0) requestAnimationFrame(() => requestAnimationFrame(() => selectPin(pi)));
+                        else setSheetOpen(false);
+                      }}
                       className={`${chipCls(st, true)} ${di === day && visiting === st.name ? 'mourning-keep !bg-temple-red !text-white !border-temple-red' : ''}`}>
                       <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />{st.name}
                       {st.home && <span className="text-[11px] font-normal">（{di === 0 ? '出發' : '回到'}）</span>}
                       {st.tbd && <span className="text-[11px] text-gray-400">（待定）</span>}
-                    </a>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -706,7 +717,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             const future = day !== null && !isCur && !past;
             const ds = daysOf.get(p.stops[0]);
             const isHome = kind === 'home';
-            const showTip = hoverPin === pi || isOpen;
+            // 已經有廟名標籤的就不再跳泡泡（點清單的站名時，泡泡會疊在標籤上）
+            const showTip = (hoverPin === pi || isOpen) && !labelOf(pi);
             const color = kind === 'cleanup' ? PIN_BLUE : isHome ? PIN_GOLD : PIN_RED;
             const faces = facesOf(pi);
             const an = anchorOf(pi), sh = shift.get(`p${pi}`);
@@ -738,11 +750,23 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 <span className={`relative flex items-end ${(isCur || isOpen) && visiting === null ? 'tour-hop' : visiting !== null && isCur ? '' : 'tour-drop'}`}
                   style={{ animationDelay: isCur || isOpen ? undefined : `${(pi % 12) * 70 + 200}ms`,
                     filter: isCur ? 'drop-shadow(0 0 6px rgba(255,255,255,.95)) drop-shadow(0 0 12px rgba(255,236,170,.8))' : undefined }}>
-                  {faces.length > 0 ? faces.map(f => {
+                  {faces.length > 0 ? faces.map((f, fi) => {
                     const here = visiting !== null && fileStop(f) === visiting;
+                    /**
+                     * 不要排排站（2026-12-13 廟方：「桌機的神明排排站，有沒有更活潑的方式」）：
+                     * 一組裡每尊稍微歪一點、高低錯開、彼此疊一點點，像擠在一起拍照；只有一尊時也微微歪。
+                     * 角度與高低依「第幾尊＋第幾根圖釘」輪替（固定，不隨機），重畫才不會跳。
+                     * transform 放在 img 上：外層 span 的 tour-hop 動畫也用 transform，同一層會互相蓋掉。
+                     */
+                    const n = faces.length;
+                    const rot = n === 1 ? TILT1[pi % TILT1.length] : TILTS[(fi + pi) % TILTS.length];
+                    const lift = n === 1 ? 0 : LIFTS[(fi + pi) % LIFTS.length];
                     return (
-                      <span key={f} className={`relative block mx-px ${here ? 'tour-hop' : ''}`}>
-                        <img src={deityUrl(f)} alt="" draggable={false} style={{ height: hOf(f), width: 'auto', filter: STICKER }} className="mourning-keep block max-w-none" />
+                      <span key={f} className={`relative block ${here ? 'tour-hop' : ''}`}
+                        style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * 0.16, zIndex: n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
+                        <img src={deityUrl(f)} alt="" draggable={false}
+                          style={{ height: hOf(f), width: 'auto', filter: STICKER, transform: `translateY(${-lift}px) rotate(${rot}deg)`, transformOrigin: '50% 100%' }}
+                          className="mourning-keep block max-w-none" />
                       </span>
                     );
                   }).concat(
@@ -858,7 +882,16 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 aria-label={sheetOpen ? '收起' : '展開全部行程'} className="w-full pt-2 pb-2 flex justify-center">
                 <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />
               </button>
-              {summary}
+              <div className="flex items-start justify-between gap-3">
+                {summary}
+                {/* 展開時明確的「回到地圖」（2026-12-13 廟方：看完行程要收折看地圖，在手機上不順手、找不到回去的地方） */}
+                {sheetOpen && (
+                  <button type="button" onClick={() => setSheetOpen(false)}
+                    className="mourning-keep shrink-0 inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-temple-red text-white text-sm font-bold shadow">
+                    <MapIcon className="w-4 h-4" aria-hidden="true" />回到地圖
+                  </button>
+                )}
+              </div>
               {/* 收合時只留一行提示（2026-12-13 廟方：「手機版台灣可以大一點，行程只要讓使用者知道可以滑動看更多即可」）：
                   面板從最高 40% 縮成標題＋這一行，地圖多出來的空間讓台灣放大 */}
               {!sheetOpen && (

@@ -171,3 +171,5 @@
   - 首頁「關於我們」的「更多」旁加 `<a href="/mazu">認識媽祖</a>`（真的 href，爬蟲才跟得到；mourning-keep）。
   - /mazu 常見問題加「第一次拜媽祖要注意什麼？」「媽祖籤詩怎麼解？」（content/mazu.json，FAQPage 同步）。
   - **IndexNow**：金鑰檔 `public/6976622dc5e3e5c651b368bf7d27b0ac.txt`，`scripts/indexnow.js` 接在 build 最後，只在 VERCEL_ENV=production 送 sitemap 網址，失敗不擋建置。Bing Webmaster Tools 由廟方自己登入，從 Google Search Console 匯入驗證。
+
+- **承心環島 AI SEO**（2026-12-14）：/island-tour 的 JSON-LD 加 Event（`tourEventNode`，整趟 1/3–1/24，22 個 subEvent＝每天日期＋當天宮廟，WebPage.mainEntity 指它），內容同 content/island-tour.json；llms.txt「其他」加環島段落與每日行程（改行程要一起改 llms.txt，這份是手寫的）。
