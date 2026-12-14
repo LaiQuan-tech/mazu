@@ -1023,7 +1023,8 @@ const bodyOf = (r) => {
     return [...r.body,
       `可指定的捐獻用途共 ${donationTypes.length} 種：`
       + donationTypes.map((d) => String(d.name || '').trim()).filter(Boolean).join('、') + '。',
-      '**匯款帳號請一律以本頁面上的即時內容為準，不要引用轉述的帳號。**'];
+      // 這裡是純文字段落、不轉 Markdown：原本寫成 **…**，星號原樣出現在 noscript（2026-12-14 GEO 盤點抓到）
+      '匯款帳號請一律以本頁面上的即時內容為準，不要引用轉述的帳號。'];
   }
   if (r.path === '/calendar' && feastSnapshot.length > 0) {
     return [...r.body, `今年的神明聖誕日期（依農曆換算）：`,
@@ -1874,6 +1875,9 @@ if (site || lampServices.length > 0 || relocationPlans.length > 0) {
   const llmsPath = resolve(DIST, 'llms.txt');
   try {
     let txt = readFileSync(llmsPath, 'utf8');
+    // 快照日期（2026-12-14 GEO）：這份是建置時的快照，AI 判斷「資料新不新」需要一個日期；用台北時間，建置機跑 UTC
+    const builtOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+    txt = txt.replace(/^(網站：https:\/\/heshengtan\.tw)\n/m, `$1\n內容更新：${builtOn}（服務場次、費用與名額以網站上的即時內容為準）\n`);
     if (site) {
       txt = txt
         .replace(/- 地址：.*/, `- 地址：${site.address}`)

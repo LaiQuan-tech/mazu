@@ -173,4 +173,11 @@
   - /mazu 常見問題加「第一次拜媽祖要注意什麼？」「媽祖籤詩怎麼解？」（content/mazu.json，FAQPage 同步）。
   - **IndexNow**：金鑰檔 `public/6976622dc5e3e5c651b368bf7d27b0ac.txt`，`scripts/indexnow.js` 接在 build 最後，只在 VERCEL_ENV=production 送 sitemap 網址，失敗不擋建置。Bing Webmaster Tools 由廟方自己登入，從 Google Search Console 匯入驗證。
 
+- **GEO 盤點與補強**（2026-12-14 廟方：「幫我優化GEO」）。先逐頁量正式站（sitemap 16 頁，用 GPTBot UA 抓）：noscript 字數、title／description 長度、JSON-LD 型別。基礎都在，補了四件程式能做的：
+  - **#temple 加 `geo`（GeoCoordinates 25.0235, 121.5236，OpenStreetMap 晉江街 72 巷）＋ `publicAccess`／`isAccessibleForFree`**。被問「台北／古亭附近的媽祖廟」時，AI 與地圖類回答要座標才排得進「附近」。**搬家那天 geo 也要改**（index.html，不在後台）。
+  - robots.txt 補 `Claude-SearchBot`、`Claude-User`、`Perplexity-User`、`DuckAssistBot`、`MistralAI-User`（`*` 本來就放行，明列是給採保守策略的爬蟲）。
+  - `/donation` noscript 的「匯款帳號以即時內容為準」原本寫成 `**…**`，星號原樣出現在純文字裡，拿掉。
+  - llms.txt 開頭加「內容更新：建置日期」（prerender 填，台北時間），讓 AI 判斷新舊。
+  - **刻意沒做**：WebPage `dateModified`——跟 sitemap lastmod 一樣只能填建置日期，每頁每次都「今天」等於沒有訊號。
+  - **還薄、要廟方給內容的**：/booking 361 字、/urgent 360 字、/donation 333 字、/bulletins 539 字。最值得補的是**問事與點燈的常見問題**（畫面上要看得到才能標 FAQPage），以及聖母經的誦經問答（怎麼念、念幾遍、什麼時候念）。被別的網站或新聞引用仍是排名最大的推力，程式做不到。
 - **承心環島 AI SEO**（2026-12-14）：/island-tour 的 JSON-LD 加 Event（`tourEventNode`，整趟 1/3–1/24，22 個 subEvent＝每天日期＋當天宮廟，WebPage.mainEntity 指它），內容同 content/island-tour.json；llms.txt「其他」加環島段落與每日行程（改行程要一起改 llms.txt，這份是手寫的）。

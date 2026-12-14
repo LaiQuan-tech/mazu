@@ -27,11 +27,31 @@ User-agent: ClaudeBot
 Allow: /
 Disallow: /thanks/
 
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /thanks/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /thanks/
+
 User-agent: Claude-Web
 Allow: /
 Disallow: /thanks/
 
 User-agent: PerplexityBot
+Allow: /
+Disallow: /thanks/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /thanks/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /thanks/
+
+User-agent: MistralAI-User
 Allow: /
 Disallow: /thanks/
 
