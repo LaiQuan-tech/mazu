@@ -103,6 +103,16 @@ export const splitParagraphs = (body: string): string[] =>
   body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
 
 /** 金色細線＋菱形的分隔飾樣，與站上其他區塊一致（全站不用 emoji） */
+/**
+ * 分節標題只在「：」後面換行（2026-12-14 廟方：「從「夫人」到「天后」：媽祖的稱號，為什麼要換行」）。
+ * 手機一行放不下時，瀏覽器原本會在任何字之間斷，變成「從「夫人」到「天／后」：媽祖的稱號」。
+ * 每一截包成 inline-block：放得下就同一行，放不下才整截換到下一行；單截比一行還長時，裡面照常折行。
+ */
+const Heading: React.FC<{ text: string }> = ({ text }) => {
+  const parts = text.split(/(?<=：)/);
+  return <>{parts.map((p, i) => <span key={i} className="inline-block">{p}</span>)}</>;
+};
+
 const Rule: React.FC<{ center?: boolean }> = ({ center = false }) => (
   <div className={`flex items-center gap-3 mt-3 mb-6 ${center ? 'justify-center' : ''}`}>
     <span className="w-12 h-px bg-temple-gold/70" />
@@ -215,7 +225,7 @@ const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], top, k
                   <div className={`sr-counter ${i % 2 === 1 ? 'md:order-1' : ''}`}>
                     {b.heading && (
                       <>
-                        <h3 className="sr sr-up balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif">{b.heading}</h3>
+                        <h3 className="sr sr-up balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif"><Heading text={b.heading} /></h3>
                         <Rule />
                       </>
                     )}
@@ -227,7 +237,7 @@ const StoryPage: React.FC<StoryPageProps> = ({ eyebrow, title, lead = [], top, k
                 <div className="max-w-[65ch] mx-auto">
                   {b.heading && (
                     <>
-                      <h3 className="sr sr-up balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif">{b.heading}</h3>
+                      <h3 className="sr sr-up balance-text text-2xl sm:text-3xl font-bold text-temple-dark font-serif"><Heading text={b.heading} /></h3>
                       <Rule />
                     </>
                   )}
