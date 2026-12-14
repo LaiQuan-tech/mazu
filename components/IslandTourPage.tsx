@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Navigation, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
 import { getTourLive, TourLive } from '../services/tourLive';
@@ -88,9 +88,9 @@ const todayIndex = (): number | null => {
 };
 
 const ymdTaipei = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+const mapsHref = (name: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 const hmTaipei = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
-const mapsHref = (name: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 
 const chipCls = (st: Stop, small = false) => `inline-flex items-center gap-1 rounded-full border transition-colors ${
   small ? 'px-2.5 py-1 text-sm' : 'px-3 py-1.5 text-[15px]'} ${
@@ -687,7 +687,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       </button>
       {/* 站名卡要省版面（2026-12-15 廟方：「日期重複顯示二次……Google 地圖連結可以接到地名後面，省一行；
           上面已經有 1/17 的藥丸，下面的日期一個都不用顯示，地圖可以露出更多」）：
-          - 「Google 地圖」接在站名同一行
+          - **Google 地圖只剩站名後面一個小導航圖示**（同日廟方：「根本不是導引去 Google 地圖，這樣就不用一個地點佔二行」，
+            討論後採這個折衷）：「Google 地圖」四個字接在站名後，站名長、手機字放大時會折成兩行；整個拿掉又讓想去
+            廟口迎接的信眾少了一鍵導航。圖示很窄、不會折行。**刻意不用「出發」那個菱形轉彎圖示**——那顆是自動播放，
+            同一個圖示兩種意思會按錯；這裡用紙飛機形的 Navigation
           - 已經選了某天、這站就是那天的：不再列日期（日期列的藥丸已經亮著）；
             只有「全部」或這站不在選的那天時才列，因為那時日期是唯一能告訴人「哪天去」的地方
           - 從清單點某一站（獨照）時，同一個圖釘的別站也不列，跟地圖上只剩那尊一致 */}
@@ -698,12 +701,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           return (
             // 神明只畫在地圖上，卡片與按鈕裡不放（2026-12-13 廟方：有圖沒圖混排會跑版）
             <li key={name} className="min-w-0">
-              {/* 站名不再直接連 Google（留在官網）；要導航按後面的「Google 地圖」 */}
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span className="font-bold text-temple-dark inline-flex items-center gap-1 self-center">
+              <div className="flex items-center gap-1">
+                <span className="font-bold text-temple-dark inline-flex items-center gap-1 min-w-0">
                   <MapPin className="w-4 h-4 shrink-0 text-temple-red" aria-hidden="true" />{name}
                 </span>
-                <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 underline underline-offset-2 whitespace-nowrap">Google 地圖</a>
+                <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" aria-label={`用 Google 地圖導航到${name}`} title="Google 地圖導航"
+                  className="shrink-0 -my-1.5 p-1.5 rounded-full text-temple-red/80 hover:text-temple-red hover:bg-temple-red/10">
+                  <Navigation className="w-4 h-4" aria-hidden="true" />
+                </a>
               </div>
               {showDates && (
                 <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 pl-5">
@@ -745,7 +750,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   <li key={`${st.name}-${si}`}>
                     {/* 媽祖正走到這站：清單裡這顆也亮起來，地圖和清單對得上 */}
                     {/* **點站名留在官網、在地圖上看那一站**（2026-12-13 廟方：「點地點就導去 Google 地圖，應該留在官網讓使用者多停留」）：
-                        切到那天、鏡頭移到那站並打開站名卡；要導航再按卡片裡的「Google 地圖」。手機會收起面板回到地圖 */}
+                        切到那天、鏡頭移到那站並打開站名卡（卡片已不放 Google 地圖連結，2026-12-15）。手機會收起面板回到地圖 */}
                     <button type="button" aria-current={di === day && visiting === st.name ? 'step' : undefined}
                       onClick={() => {
                         const pi = pinOf(st.name);
