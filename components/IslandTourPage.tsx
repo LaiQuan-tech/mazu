@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
+import { getTourLive, TourLive } from '../services/tourLive';
 
 /**
  * 2027 承心環島路線（/island-tour）。歷程（都是 2026-12-12 廟方）：
@@ -86,6 +87,9 @@ const todayIndex = (): number | null => {
   return i >= 0 ? i : null;
 };
 
+const ymdTaipei = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+const hmTaipei = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+
 const mapsHref = (name: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 
 const chipCls = (st: Stop, small = false) => `inline-flex items-center gap-1 rounded-full border transition-colors ${
@@ -158,6 +162,30 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const [hold, setHold] = useState(false);
   /** 出發一路播到最後一天、回到和聖壇：放煙火＋「圓滿」收尾（2026-12-13 廟方選這個，不要無限輪播） */
   const [finale, setFinale] = useState(false);
+  /**
+   * 活動中的打卡（2026-12-14 廟方：「打卡就好」，不做 GPS）：後台按「抵達」→ 看「今天」時媽祖走到那站就停。
+   * 只有今天在行程裡（或 ?day= 測試）才去讀，每分鐘一次。
+   * SQL 還沒建或讀失敗＝null，照原本行程表走。
+   */
+  const [live, setLive] = useState<TourLive | null>(null);
+  useEffect(() => {
+    if (today === null) return;
+    let alive = true;
+    const pull = () => { if (!document.hidden) getTourLive().then(x => { if (alive) setLive(x); }); };
+    pull();
+    const t = window.setInterval(pull, 60000);
+    document.addEventListener('visibilitychange', pull);
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener('visibilitychange', pull); };
+  }, [today]);
+  /** 今天打卡到第幾站（dayWalk 的索引）；「今日行程結束」時照原本走完全部 */
+  const liveNow = (() => {
+    const c = live?.checkin;
+    if (today === null || !c || ymdTaipei(c.at) !== days[today].date) return null;
+    if (c.end) return { end: true as const, at: c.at };
+    const ci = dayWalk(today).indexOf(c.stop ?? '');
+    return ci < 0 ? null : { end: false as const, ci, stop: c.stop!, at: c.at };
+  })();
+  const liveCi = liveNow && !liveNow.end ? liveNow.ci : null;
   useEffect(() => {
     if (!finale) return;
     const t = window.setTimeout(() => setFinale(false), 5200);
@@ -307,6 +335,54 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     requestAnimationFrame(() => { if (di === null) fitAll(); else focusPins(dayPins(di)); });
   };
 
+  /**
+   * 桌機的日期列要能滑（2026-12-14 廟方）：捲軸藏起來後，滑鼠沒有橫向捲動，日期列等於卡住。
+   * 所以補三種：滾輪上下＝左右、用滑鼠拖、兩端的箭頭（只在還有沒看到的日期時出現）。
+   */
+  const [chipEdge, setChipEdge] = useState({ l: false, r: false });
+  const chipDrag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    const row = chipsRef.current;
+    if (!row) return;
+    const upd = () => setChipEdge({ l: row.scrollLeft > 4, r: row.scrollLeft + row.clientWidth < row.scrollWidth - 4 });
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
+      e.preventDefault();
+      row.scrollLeft += e.deltaY;
+    };
+    upd();
+    row.addEventListener('scroll', upd, { passive: true });
+    row.addEventListener('wheel', wheel, { passive: false });
+    const ro = new ResizeObserver(upd);
+    ro.observe(row);
+    return () => { row.removeEventListener('scroll', upd); row.removeEventListener('wheel', wheel); ro.disconnect(); };
+  }, []);
+  const chipPage = (dir: 1 | -1) => {
+    const row = chipsRef.current;
+    if (row) row.scrollBy({ left: dir * row.clientWidth * 0.7, behavior: 'smooth' });
+  };
+  const onChipDown = (ev: React.PointerEvent<HTMLDivElement>) => {
+    ev.stopPropagation();
+    if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+    chipDrag.current = { x: ev.clientX, left: ev.currentTarget.scrollLeft, moved: false };
+  };
+  const onChipMove = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const d = chipDrag.current;
+    if (!d) return;
+    const dx = ev.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 5) { d.moved = true; ev.currentTarget.setPointerCapture(ev.pointerId); }
+    if (d.moved) ev.currentTarget.scrollLeft = d.left - dx;
+  };
+  const onChipUp = () => {
+    const d = chipDrag.current;
+    chipDrag.current = null;
+    // 拖完放開不要算成點了那一天
+    if (!d?.moved) return;
+    const eat = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener('click', eat, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0);
+  };
+
   /** 日期列跟著選的那天捲到中間（播放或點地圖時也要看得到） */
   useEffect(() => {
     const row = chipsRef.current;
@@ -322,6 +398,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   useEffect(() => {
     if (hold) return;
     let t: number;
+    // 活動中、看的是今天、沒在播放：媽祖走到打卡的那一站就停（不走到當天最後一站）
+    if (!playing && day !== null && day === today && liveCi !== null && walk !== null) {
+      if (walk === liveCi) return;
+      t = window.setTimeout(() => setWalk(walk < liveCi ? walk + 1 : liveCi), walk < liveCi ? 1500 : 0);
+      return () => window.clearTimeout(t);
+    }
     if (day === null) { if (playing) t = window.setTimeout(() => showDay(0, true), 300); else return; }
     else if (walk === null) { if (playing) setWalk(0); return; }
     // 淨灘站多停一下（2026-12-14 廟方：「和聖壇神明要跟著一起淨灘」）：原本 1.3 秒、媽祖才剛走到就離開，看不出有一起淨灘
@@ -335,7 +417,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     return () => window.clearTimeout(t);
     // showDay 每次渲染都是新的，只認 playing、day、walk、hold
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, day, walk, hold]);
+  }, [playing, day, walk, hold, liveCi]);
 
   /** 點圖釘：鏡頭移過去，免得被手機底部面板或標題蓋住 */
   const selectPin = (pi: number | null) => {
@@ -726,6 +808,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
+      {/* 活動中才出現：車隊現在在哪（後台打卡） */}
+      {liveNow && (
+        <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gray-700" role="status">
+          <span className="mourning-keep w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
+          {liveNow.end ? '今日行程已圓滿' : `已抵達 ${liveNow.stop}`}
+          <span className="text-gray-400">・{hmTaipei(liveNow.at)}</span>
+        </p>
+      )}
     </div>
   );
 
@@ -895,8 +985,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
         {/* 日期列：橫向滑動，像 Google 地圖上方的類別按鈕；選了就移到那天 */}
         <div
           ref={chipsRef}
-          className="absolute left-0 right-0 top-3 z-10 flex gap-2 overflow-x-auto px-3 pb-2 touch-pan-x cursor-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          onPointerDown={ev => ev.stopPropagation()}
+          className="absolute left-0 right-0 top-3 z-10 flex gap-2 overflow-x-auto px-3 pb-2 touch-pan-x cursor-auto select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onPointerDown={onChipDown} onPointerMove={onChipMove} onPointerUp={onChipUp} onPointerCancel={onChipUp}
           role="group" aria-label="選日期"
         >
           <button type="button" data-day="all" onClick={() => showDay(null)} aria-pressed={day === null}
@@ -913,6 +1003,15 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             );
           })}
         </div>
+
+        {/* 桌機：日期列兩端的箭頭，還有沒看到的日期才出現（手機用手指滑就好） */}
+        {wide && ([[-1, chipEdge.l], [1, chipEdge.r]] as const).map(([dir, show]) => show && (
+          <button key={dir} type="button" onClick={() => chipPage(dir)} onPointerDown={ev => ev.stopPropagation()}
+            aria-label={dir < 0 ? '前面的日期' : '後面的日期'}
+            className={`absolute top-3 z-20 w-9 h-9 rounded-full bg-white text-temple-dark shadow-md ring-1 ring-black/10 flex items-center justify-center hover:bg-temple-gold/10 ${dir < 0 ? 'left-2' : 'right-2'}`}>
+            {dir < 0 ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          </button>
+        ))}
 
         {/* 縮放鈕：在地圖右下角（2026-12-13 廟方：放右上會擋到日期列）。手機放在底部面板正上方 */}
         {wide && <div className="absolute right-4 bottom-4 z-10">{mapCtl}</div>}

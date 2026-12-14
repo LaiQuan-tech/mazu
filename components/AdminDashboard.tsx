@@ -23,6 +23,7 @@ import { resolveFeastDate, feastRuleLabel, weekdayLabel, solarToLunarLabel } fro
 import { TAG_SOLID, TAG_GOLD, TAG_BROWN, TAG_STATE_OVER } from './tagStyles';
 import AdminShowerTab from './AdminShowerTab';
 import AdminUrgentTab from './AdminUrgentTab';
+import AdminTourTab from './AdminTourTab';
 import AdminDonationTypesTab from './AdminDonationTypesTab';
 import AdminSiteInfoTab from './AdminSiteInfoTab';
 import { FAHUI_SERVICE_META, fahuiEntryAmount } from '../services/fahuiServices';
@@ -39,9 +40,9 @@ import {
   Megaphone, Plus, Edit2, Trash2, Pin, PinOff, X, Menu, UserPlus, ClipboardList, ArrowRight,
   Image as ImageIcon, Upload, Flame, GripVertical, Save, BookOpenCheck, List, BookUser, Settings, Share2,
   ChevronUp, ChevronsUpDown, CalendarClock, Activity, Sparkles, MapPin, Baby, ShowerHead,
-  Eye, EyeOff, ShoppingBag, Wrench, Receipt, Send, Check, Home} from 'lucide-react';
+  Eye, EyeOff, ShoppingBag, Wrench, Receipt, Send, Check, Home, Route} from 'lucide-react';
 
-type Tab = 'memories' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent';
+type Tab = 'memories' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent' | 'tour';
 
 interface AdminDashboardProps {
   onBack: () => void;
@@ -9173,6 +9174,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     { key: 'feasts',      label: '歲時節慶', icon: <CalendarClock className="w-4 h-4" /> },
     { key: 'urgent',      label: '緊急祈願', icon: <Flame className="w-4 h-4" /> },
     { key: 'shower',      label: '沐浴車',   icon: <ShowerHead className="w-4 h-4" /> },
+    // 2027 承心環島活動中用（2026-12-14）：隨行同工在手機上按「抵達」，所以放在「常用」
+    { key: 'tour',        label: '環島打卡', icon: <Route className="w-4 h-4" /> },
     { key: 'photos',      label: '多媒體管理',   icon: <ImageIcon className="w-4 h-4" /> },
     { key: 'scripture', label: '天上聖母經', icon: <BookOpenCheck className="w-4 h-4" /> },
     { key: 'siteinfo',   label: '基本資料',   icon: <MapPin className="w-4 h-4" /> },
@@ -9254,7 +9257,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
      * 志工報名 2026-11-25 併進信眾資訊，不在選單上。
      */
     // 緊急祈願排在捐獻之後、法會之前：它每天都可能有新的一筆，而且晚一天看就失去意義
-    { title: '常用',       keys: ['overview', 'bookings', 'lamps', 'blessings', 'donations', 'urgent', 'fahui'] },
+    { title: '常用',       keys: ['overview', 'bookings', 'lamps', 'blessings', 'donations', 'urgent', 'fahui', 'tour'] },
     /**
      * 下面這幾組維持 2026-10-13 之前**畫面上實際的順序**，不是這串 keys 原本寫的順序。
      * 在那之前組內順序是跟著 allNavItems 走、這串 keys 的先後沒有作用，所以兩者本來
@@ -9454,6 +9457,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'feasts' && <AdminFeastsTab />}
               {tab === 'urgent' && <AdminUrgentTab onPendingChange={setUrgentPending} />}
               {tab === 'shower' && <AdminShowerTab />}
+              {tab === 'tour' && <AdminTourTab />}
               {tab === 'siteinfo' && <AdminSiteInfoTab />}
               {tab === 'analytics' && <AnalyticsTab />}
               {tab === 'social' && <SocialTab />}
