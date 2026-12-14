@@ -180,4 +180,5 @@
   - llms.txt 開頭加「內容更新：建置日期」（prerender 填，台北時間），讓 AI 判斷新舊。
   - **刻意沒做**：WebPage `dateModified`——跟 sitemap lastmod 一樣只能填建置日期，每頁每次都「今天」等於沒有訊號。
   - **還薄、要廟方給內容的**：/booking 361 字、/urgent 360 字、/donation 333 字、/bulletins 539 字。最值得補的是**問事與點燈的常見問題**（畫面上要看得到才能標 FAQPage），以及聖母經的誦經問答（怎麼念、念幾遍、什麼時候念）。被別的網站或新聞引用仍是排名最大的推力，程式做不到。
+- **前台社群預設值換成現行帳號**（2026-12-14 廟方：「facebook.com/heshengtan0318 是正確的」）：後台存的一直是對的，但 `services/supabase.ts` 的 `DEFAULT_SOCIAL`（App 初始狀態、讀取失敗時的退路）還是舊的 `facebook.com/100064534546570` 且沒有 IG／TikTok，所以資料回來前或讀取失敗時頁首會出現舊粉專、跟 JSON-LD 的 sameAs 對不上。帳號改了要三處一起改：後台「社群」、`DEFAULT_SOCIAL`、index.html 的 sameAs。
 - **承心環島 AI SEO**（2026-12-14）：/island-tour 的 JSON-LD 加 Event（`tourEventNode`，整趟 1/3–1/24，22 個 subEvent＝每天日期＋當天宮廟，WebPage.mainEntity 指它），內容同 content/island-tour.json；llms.txt「其他」加環島段落與每日行程（改行程要一起改 llms.txt，這份是手寫的）。

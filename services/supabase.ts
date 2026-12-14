@@ -2140,13 +2140,18 @@ export const deleteDevoteeOverride = async (id: string): Promise<boolean> => {
 
 // ─── 網站設定：社群帳號 ─────────────────────────────────────────────────────
 
-/** 廟方原本就在用的帳號，當作預設值——設定表還沒建好時前台不會突然少一排圖示 */
+/**
+ * 廟方現在用的帳號，當作預設值——設定表還沒載入或讀取失敗時前台不會突然少一排圖示。
+ * **要跟後台「社群」設定一致**（2026-12-14 廟方：「facebook.com/heshengtan0318 是正確的」）：
+ * 原本這裡還是舊的數字網址、也沒有 IG／TikTok，資料還沒回來的那一下頁首就顯示舊粉專。
+ * index.html JSON-LD 的 sameAs 也是同一組，改帳號三處一起改。
+ */
 export const DEFAULT_SOCIAL: SocialSettings = {
   lineUrl: 'https://lin.ee/lj0gLqR',
-  facebookUrl: 'https://www.facebook.com/100064534546570',
+  facebookUrl: 'https://www.facebook.com/heshengtan0318',
   facebookGroupUrl: '',
-  instagramUrl: '',
-  tiktokUrl: '',
+  instagramUrl: 'https://www.instagram.com/heshengtan0318',
+  tiktokUrl: 'https://www.tiktok.com/@heshengtan',
 };
 
 export const getSocialSettings = async (): Promise<SocialSettings> => {
