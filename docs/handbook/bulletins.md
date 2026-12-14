@@ -38,3 +38,5 @@
   **加新的 `linkedService` 要動四個地方**：`types.ts` 的 union、`App.tsx` 的 `SERVICE_PAGE`（**型別綁死成「每一種都要有頁」，漏補是編譯錯誤**）、`BulletinBody.tsx` 的 `SERVICE_CTA`、後台那個下拉與 `serviceLabel`。
   **按鈕文案一個服務一句話，不要用「前往」＋標籤拼**：拼出來的「前往遷址登記」不通，那一頁要做的事叫護持不叫登記。
   **`bulletins.linked_service` 可能有 CHECK**（那一欄的 DDL 不在 repo，是當初在後台手動建的）。`bulletin_linked_service_relocation.sql` 會先查再改：有約束就換成含 relocation 的新版，**沒有就什麼都不做**——原本沒驗證就維持原狀，硬補一條只是替日後多立一個「忘了跑 migration 就存檔失敗」的關卡。
+
+- **內文裡「整行只有一個連結」會畫成按鈕**（2026-12-15 廟方：「公告中內文的連結改成按鈕」）。廟方是直接貼網址，以前前台只是一串點不了的灰字。按鈕字的來源依序是：上一行的冒號標籤（如「完整環島路線與每日行程：」，標籤本身就不再顯示）、`[文字](網址)` 的文字、都沒有就「查看詳情」。本站網址（heshengtan.tw／machu-five）轉成站內路徑、同分頁開；外站另開新分頁。夾在句子中間的連結不動。程式在 `BulletinBody.tsx` 的 `kind: 'button'`。

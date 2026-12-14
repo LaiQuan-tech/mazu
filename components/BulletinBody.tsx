@@ -44,7 +44,27 @@ const BULLETIN_LABEL = /^.{1,14}[：:]$/;
 type BulletinBlock =
   | { kind: 'text'; lines: string[] }
   | { kind: 'items'; items: { label: string; body: string[] }[] }
-  | { kind: 'ordered'; items: string[] };
+  | { kind: 'ordered'; items: string[] }
+  | { kind: 'button'; label: string; href: string };
+
+/**
+ * 獨立一行的連結 → 按鈕（2026-12-15 廟方：「公告中內文的連結改成按鈕」）。
+ *
+ * 廟方在後台是直接貼網址（LINE 的習慣），貼出來的網址在前台只是一串灰字、點不了；
+ * 長輩也不會把一串網址當成「可以按的東西」。所以**整行只有一個連結**的就畫成按鈕，
+ * 樣式和「連結服務」那顆一樣。夾在句子中間的 [文字](網址) 仍是一般連結，不動。
+ *
+ * 按鈕上的字：上一行是「完整環島路線與每日行程：」這種冒號標籤時就借它當按鈕字
+ * （標籤本身不再另外顯示，免得同一句出現兩次）；寫成 [文字](網址) 就用那段文字；
+ * 都沒有才用通用的「查看詳情」。
+ */
+const BARE_URL = /^(https?:\/\/\S+|\/[^\s]*)$/i;
+const MD_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
+const BUTTON_FALLBACK = '查看詳情';
+
+/** 本站網址改成站內路徑：同一個分頁打開，不另開新視窗 */
+const toSiteHref = (url: string): string =>
+  url.replace(/^https?:\/\/(?:www\.)?(?:heshengtan\.tw|machu-five\.vercel\.app)(?=\/|$)/i, '') || '/';
 
 const parseBulletinBody = (body: string): BulletinBlock[] => {
   const blocks: BulletinBlock[] = [];
@@ -60,6 +80,20 @@ const parseBulletinBody = (body: string): BulletinBlock[] => {
   for (const raw of body.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trim();
     if (!line) { flushAll(); continue; }           // 空行＝一段結束
+
+    const md = MD_LINK.exec(line);
+    const url = md ? md[2] : BARE_URL.test(line) ? line : null;
+    if (url) {                                     // 整行只有一個連結 → 按鈕
+      const last = items[items.length - 1];
+      let label = md ? md[1] : '';
+      if (last && !last.body.length && /[：:]$/.test(last.label)) {
+        items.pop();                               // 冒號標籤借來當按鈕字
+        if (!label) label = last.label.replace(/[：:]$/, '');
+      }
+      flushAll();
+      blocks.push({ kind: 'button', label: label || BUTTON_FALLBACK, href: url });
+      continue;
+    }
 
     if (BULLETIN_MARKER.test(line)) {              // 符號開頭 → 項目
       flushText(); flushOrdered();
@@ -116,6 +150,23 @@ export const BulletinBody: React.FC<{ content: string }> = ({ content }) => {
                 </li>
               ))}
             </ul>
+          );
+        }
+        if (block.kind === 'button') {
+          const href = toSiteHref(block.href);
+          if (!/^(https?:\/\/|\/)/i.test(href)) return null;   // 只放行 http(s) 與站內路徑
+          const external = /^https?:\/\//i.test(href);
+          return (
+            <div key={bi}>
+              <a
+                href={href}
+                onClick={e => e.stopPropagation()}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-temple-red text-white rounded-lg font-medium hover:bg-[#5C1A04] transition-colors shadow-sm"
+                {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                {block.label} →
+              </a>
+            </div>
           );
         }
         if (block.kind === 'ordered') {
