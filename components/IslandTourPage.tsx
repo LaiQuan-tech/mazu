@@ -163,6 +163,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const [walk, setWalk] = useState<number | null>(today === null ? null : 0);
   /** 按了暫停：媽祖停在原地，不再往下一站走（選別天或再按出發才解除） */
   const [hold, setHold] = useState(false);
+  /**
+   * 從清單點了某一站：媽祖直接走到那站合照、停在那（2026-12-15 廟方：「點某一個地點，和聖壇神明應該就是走去跟該地點的神明，
+   * 或是淨灘的人旁邊合照，而不是像點選日期一樣，把整天的行程走完」）。這時只標那一站的地名（不是當天走到過的全部），
+   * **而且只有那一站的神明出現**（同日：「其他的神明應該就不要出現，讓和聖壇神明與該地點的神明或人獨照」）——
+   * 同一個圖釘上的別站（例如梧棲那組三間）也收起來。值＝點的站名；換日期、按出發就解除（null）。
+   */
+  const [jumped, setJumped] = useState<string | null>(null);
   /** 出發一路播到最後一天、回到和聖壇：放煙火＋「圓滿」收尾（2026-12-13 廟方選這個，不要無限輪播） */
   const [finale, setFinale] = useState(false);
   /**
@@ -330,6 +337,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     // 不管是播放、點日期列、點清單的日期，都從那天第一站依序走到最後一站（2026-12-13 廟方）
     setWalk(di === null ? null : 0);
     setHold(false);
+    setJumped(null);
     setFinale(false);
     setOpenPin(null);
     setSheetOpen(false);
@@ -530,7 +538,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const showFace = (pi: number) => curPins.has(pi) || openPin === pi;
   /** 這個標記要畫的神明：選到的那天只畫那天的站，點開的畫全部；和聖壇的神明另外畫（跟著環島走） */
   const facesOf = (pi: number) => !showFace(pi) ? [] : pins[pi].stops
-    .filter(n => n !== HOME && (openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
+    .filter(n => n !== HOME && (jumped ? n === jumped : openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
     .flatMap(n => deityFiles[n] ?? [])
     // 排在合照最前面（2026-12-14 廟方：「梧棲鴨母寮永天宮要排在前面」）
     .sort((a, b) => +FRONT.has(b) - +FRONT.has(a));
@@ -574,7 +582,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 原本只標「正在走到」的那一站，走到下一站或走完就收掉。現在當天已經走到的站都留著廟名；
    * 換日期或回到「全部」才清掉（walk 跟著 day 重設）。
    */
-  const reached = new Set(walk === null ? [] : walkSeq.slice(0, Math.min(walk + 1, walkSeq.length)));
+  const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
     // 地名順序跟合照一樣：排最前面的那尊（FRONT）先寫
     const ns = pins[pi].stops.filter(n => reached.has(n)).sort((a, b) => +(deityFiles[b] ?? []).some(f => FRONT.has(f)) - +(deityFiles[a] ?? []).some(f => FRONT.has(f)));
@@ -732,9 +740,16 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     <button type="button" aria-current={di === day && visiting === st.name ? 'step' : undefined}
                       onClick={() => {
                         const pi = pinOf(st.name);
-                        if (day !== di) showDay(di);
-                        if (pi >= 0) requestAnimationFrame(() => requestAnimationFrame(() => selectPin(pi)));
-                        else setSheetOpen(false);
+                        if (pi < 0) { if (day !== di) showDay(di); setSheetOpen(false); return; }
+                        // 不走整天：直接把媽祖帶到這一站（walk＝這站在 dayWalk 裡的位置；同名站出現兩次時認點的那一個），
+                        // hold 讓她停在這，不再往下一站走
+                        setDay(di);
+                        setWalk(d.stops.slice(0, si).filter(x => pinOf(x.name) >= 0).length);
+                        setHold(true);
+                        setJumped(st.name);
+                        setFinale(false);
+                        setPlaying(false);
+                        requestAnimationFrame(() => requestAnimationFrame(() => selectPin(pi)));
                       }}
                       className={`${chipCls(st, true)} ${di === day && visiting === st.name ? 'mourning-keep !bg-temple-red !text-white !border-temple-red' : ''}`}>
                       <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />{st.name}
@@ -788,6 +803,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       onClick={() => {
         if (playing) { setPlaying(false); setHold(true); return; }
         setHold(false);
+        setJumped(null);
         if (day === null || (day === days.length - 1 && (walk === null || walk >= dayWalk(day).length - 1))) { setDay(0); setWalk(0); }
         setPlaying(true);
       }}
@@ -893,7 +909,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 type="button"
                 aria-label={`${p.stops.join('、')}${isHome ? '（起點與終點）' : ''}${ds ? '，' + ds.map(dayLabel).join('、') : ''}`}
                 aria-pressed={isOpen}
-                onClick={() => selectPin(isOpen ? null : pi)}
+                onClick={() => { setJumped(null); selectPin(isOpen ? null : pi); }}
                 onPointerEnter={ev => { if (ev.pointerType === 'mouse') setHoverPin(pi); }}
                 onPointerLeave={() => setHoverPin(h => (h === pi ? null : h))}
                 onFocus={() => setHoverPin(pi)}
