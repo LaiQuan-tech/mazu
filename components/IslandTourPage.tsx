@@ -123,7 +123,10 @@ const CSS = `
 .fw-spark{animation:fwSpark 1.3s cubic-bezier(.15,.7,.3,1) both}
 .fw-flash{animation:fwFlash .5s ease-out both}
 .fw-card{animation:fwCard 5.2s ease-out both}
-@media (prefers-reduced-motion:reduce){.tour-drop,.tour-hop,.tour-pulse,.fw-spark,.fw-flash{animation:none}.fw-spark,.fw-flash{display:none}}
+@keyframes fwStill{0%{opacity:0}25%{opacity:1}70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tour-drop,.tour-hop,.tour-pulse{animation:none}
+.fw-spark{animation:fwStill 1.6s ease-in-out both;transform:rotate(var(--a)) translateX(calc(var(--r) * .8))}
+.fw-flash{animation:fwStill 1.6s ease-in-out both}}
 `;
 
 /** 煙火：位置（地圖框的百分比）、顏色、延遲（毫秒）。顏色用廟方的紅金加喜氣的粉、橙 */
