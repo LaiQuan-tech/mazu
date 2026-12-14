@@ -72,6 +72,8 @@ const pinOf = (name: string) => pins.findIndex(p => p.stops.includes(name));
  */
 const dayWalk = (di: number) => days[di].stops.map(st => st.name).filter(n => pinOf(n) >= 0);
 /** 圖檔名 → 站名（三清宮的 -左／-中／-右 是同一站） */
+/** 合照裡排在最前面（最左、疊在最上層）的神明圖 */
+const FRONT = new Set(['梧棲鴨母寮永天宮']);
 const fileStop = (f: string) => f.replace(/-(左|中|右)$/, '');
 const dayPins = (di: number) => [...new Set(days[di].stops.map(st => pinOf(st.name)).filter(i => i >= 0))];
 
@@ -233,12 +235,35 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   }, [visibleRect, frame]);
 
   /** 移到那幾根圖釘；只有一根時不要放太大（插畫放大會糊） */
+  /**
+   * **移到那幾根圖釘，神明整組（含頭上的地名）要完整看得到**（2026-12-14 廟方：手機看某天時神明被下面的面板切掉；
+   * 地名盡量，因為下面的行程本來就有地名）。神明在畫面上大小固定（不跟地圖縮放），所以用「畫面像素」留邊：
+   * 上方留神明＋地名的高度、左右留半組合照寬，從 1 倍往下試，找到放得下的最大倍率；放不下就以神明為準、地名可以出界。
+   */
   const focusPins = useCallback((idx: number[]) => {
     if (idx.length === 0) { fitAll(); return; }
+    const { w, h, top } = visibleRect();
+    if (!w) return;
     const xs = idx.map(i => pins[i].x), ys = idx.map(i => pins[i].y);
-    const m = 190;
-    frame(Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m, 1.0);
-  }, [frame, fitAll]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    // 一根釘最多幾尊（＋跟著走的和聖壇媽祖），決定左右要留多寬
+    const most = Math.max(...idx.map(i => pins[i].stops.filter(n => n !== HOME).reduce((t, n) => t + (deityFiles[n]?.length ?? 0), 0))) + 1;
+    const fits = (sc: number, withLabel: boolean) => {
+      const k = Math.min(1.15, 0.5 + 0.7 * sc);
+      const up = (84 + 16 + (withLabel ? 24 + 18 : 0)) * k + 8;   // 神明高＋跳動＋地名＋間距
+      const side = (most * 30 + 24) * k;
+      return { ok: (x1 - x0) * sc + side * 2 <= w - 16 && (y1 - y0) * sc + up + 16 <= h, up };
+    };
+    let sc = 1.0, lab = true;
+    for (; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, true).ok) break; }
+    if (!fits(sc, true).ok) { lab = false; for (sc = 1.0; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, false).ok) break; } }
+    sc = Math.max(sc, fitScale.current * 0.9);
+    const up = fits(sc, lab).up;
+    // 範圍＝釘子（下緣）到神明頭頂（上緣），整塊放在看得到的區域正中
+    const midY = top + up + ((h - up) - (y1 - y0) * sc) / 2;
+    setAnimate(true);
+    setView({ s: sc, tx: w / 2 - ((x0 + x1) / 2) * sc, ty: midY - y0 * sc });
+  }, [visibleRect, fitAll]);
 
   // 第一次、以及畫面大小改變時：有選某一天就移到那天，否則整張
   const dayRef = useRef(day);
@@ -299,7 +324,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     let t: number;
     if (day === null) { if (playing) t = window.setTimeout(() => showDay(0, true), 300); else return; }
     else if (walk === null) { if (playing) setWalk(0); return; }
-    else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1), walk === 0 ? 1300 : 1500);
+    // 淨灘站多停一下（2026-12-14 廟方：「和聖壇神明要跟著一起淨灘」）：原本 1.3 秒、媽祖才剛走到就離開，看不出有一起淨灘
+    else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1),
+      allStops.find(x => x.name === dayWalk(day)[walk])?.kind === 'cleanup' ? 3600 : walk === 0 ? 1300 : 1500);
     // 走到最後一站：沒在播放就停在這，廟名留一下再收（walk 設成站數＝走完）
     else if (!playing) { if (walk >= dayWalk(day).length) return; t = window.setTimeout(() => setWalk(dayWalk(day).length), 1800); }
     // 最後一天走完＝回到和聖壇：停下來放煙火，地圖拉回全台灣
@@ -316,10 +343,15 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     setPlaying(false);
     if (pi === null) return;
     setSheetOpen(false);
-    const { w, h, top } = visibleRect();
-    const sc = Math.max(viewRef.current.s, 0.62);
-    setAnimate(true);
-    setView(clampView({ s: sc, tx: w / 2 - pins[pi].x * sc, ty: top + h * 0.6 - pins[pi].y * sc }));
+    // 面板收起、下面的站名卡出現後高度才定，等兩幀再算，神明才不會被卡片切掉
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const { w, h, top } = visibleRect();
+      const sc = Math.max(viewRef.current.s, 0.62);
+      const k = Math.min(1.15, 0.5 + 0.7 * sc);
+      const up = (84 + 16 + 24 + 18) * k + 8;
+      setAnimate(true);
+      setView(clampView({ s: sc, tx: w / 2 - pins[pi].x * sc, ty: top + up + (h - up) * 0.55 - pins[pi].y * sc }));
+    }));
   };
 
   // ── 拖曳與縮放 ───────────────────────────────────────────────
@@ -414,7 +446,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 這個標記要畫的神明：選到的那天只畫那天的站，點開的畫全部；和聖壇的神明另外畫（跟著環島走） */
   const facesOf = (pi: number) => !showFace(pi) ? [] : pins[pi].stops
     .filter(n => n !== HOME && (openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
-    .flatMap(n => deityFiles[n] ?? []);
+    .flatMap(n => deityFiles[n] ?? [])
+    // 排在合照最前面（2026-12-14 廟方：「梧棲鴨母寮永天宮要排在前面」）
+    .sort((a, b) => +FRONT.has(b) - +FRONT.has(a));
   /** 標記實際畫在哪：有神明時在排開後的位置，小圖釘在真實位置 */
   const anchorOf = (pi: number) => facesOf(pi).length ? { x: pins[pi].x, y: pins[pi].y } : { x: pins[pi].gx, y: pins[pi].gy };
   /** 圖釘在畫面上的實際大小係數：縮小時收小一點，不然擠在一起；放大到 1 倍以上就固定 */
@@ -426,7 +460,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * （2026-12-13 廟方：「神明有大有小會感覺不尊重」）。圖檔都裁到神明本身、高 320px，所以設高度就一致。
    */
   /** 一組神明的歪斜角度、抬高量（見下面 faces.map 的說明） */
-  const TILTS = [-7, 5, -3, 7, -5, 3], LIFTS = [0, 10, 3, 14, 6, 9], TILT1 = [-4, 3, -2, 4, 2, -3];
+  // 2026-12-14 廟方：「既然是拍照，神明的臉要露出來」→ 歪斜 ±7°→±4°、疊合 16%→5%（只碰到邊、不蓋到旁邊的臉）
+  const TILTS = [-4, 3, -2, 4, -3, 2], LIFTS = [0, 10, 3, 14, 6, 9], TILT1 = [-3, 2, -2, 3, 2, -2];
   const FACE_H = 84;   // 62 → 84（2026-12-13 廟方：神明大一點、凸顯）
   /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
   const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
@@ -438,7 +473,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   };
   const wOf = (f: string) => hOf(f) * (aspect[f] ?? 0.8);
   /** 一組合照疊在一起的比例（faces.map 的 marginLeft 也用這個） */
-  const OVERLAP = 0.16;
+  const OVERLAP = 0.05;
   /** 一組神明實際寬度（畫面像素、乘 k 之前） */
   const groupW = (fs: string[]) => fs.reduce((t, f, i) => t + wOf(f) - (i ? hOf(f) * OVERLAP : 0), 0);
   /** 跟著環島走的和聖壇神明：當晚在哪一站（沒選日期在和聖壇），站在那站神明的右邊 */
@@ -456,7 +491,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const reached = new Set(walk === null ? [] : walkSeq.slice(0, Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
-    const ns = pins[pi].stops.filter(n => reached.has(n) && n !== HOME);
+    // 地名順序跟合照一樣：排最前面的那尊（FRONT）先寫
+    const ns = pins[pi].stops.filter(n => reached.has(n)).sort((a, b) => +(deityFiles[b] ?? []).some(f => FRONT.has(f)) - +(deityFiles[a] ?? []).some(f => FRONT.has(f)));
     return ns.length ? ns.join('、') : null;
   };
   const TRAVEL_H = hOf(deityFiles[HOME][0]);
@@ -464,11 +500,18 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /**
    * **和聖壇媽祖跟當站神明站在一起拍合照**（2026-12-14 廟方：「像去拜訪老朋友拍照，應該站在一起，而不是有間隔」）：
    * 緊貼在那組的右邊、疊一點點（同組內的 OVERLAP），整組（含媽祖）在避讓時當成一個框一起移動，
-   * 所以合照不會被拆開、也不會蓋到地名。在和聖壇（沒選日期）時照舊站在「像家的媽祖廟」小旗右邊。
+   * 所以合照不會被拆開、也不會蓋到地名。在家（沒選日期或最後一天走完）時站在和聖壇定位點上。
    */
   const hostFaces = facesOf(travelPi);
   const attached = travelPi !== homePi && hostFaces.length > 0;
-  const travelOff = attached ? groupW(hostFaces) / 2 + TRAVEL_W / 2 - TRAVEL_H * OVERLAP : 74;
+  /**
+   * 回到和聖壇（沒選日期、或最後一天走完）：**站在和聖壇的定位點上**、小旗移到她頭上
+   * （2026-12-14 廟方：「和聖壇神明要回到和聖壇地名定位點」；原本站在小旗右邊 74px）
+   */
+  const atHome = travelPi === homePi;
+  const travelOff = attached ? groupW(hostFaces) / 2 + TRAVEL_W / 2 - TRAVEL_H * OVERLAP : 0;
+  /** 地名離神明頭頂的距離：神明會歪、會抬高（LIFTS 最多 14），地名要高過它們才不會被擋（2026-12-14 廟方） */
+  const LABEL_GAP = 18;
 
   /**
    * 神明不互相遮住（2026-12-13 廟方：「地圖上的神明不要互相遮住，和聖壇的也是」）。
@@ -488,7 +531,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       const lab = labelOf(pi);
       const a = anchorOf(pi);
       if (!n) {
-        if (lab && !p.stops.includes(HOME)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
+        if (lab && !(p.stops.includes(HOME) && atHome)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
         return;
       }
       const h = Math.max(...facesOf(pi).map(hOf), attached && pi === travelPi ? TRAVEL_H : 0);
@@ -498,12 +541,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       const gw = groupW(facesOf(pi)) + 6, lw = lab ? labelW(lab) : 0;
       const left = Math.min(-gw / 2, -lw / 2), right = Math.max(gw / 2 + extra, lw / 2);
       const cx = (a.x * view.s) + ((left + right) / 2) * k;
-      bs.push({ key: `p${pi}`, x: cx, y: a.y * view.s, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H : 0)) * k, bx: cx });
+      bs.push({ key: `p${pi}`, x: cx, y: a.y * view.s, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0)) * k, bx: cx });
     });
     // 和聖壇的「起點・終點」小旗
-    { const a = anchorOf(homePi); bs.push({ key: 'flag', x: a.x * view.s, y: a.y * view.s - 40 * k, w: 92 * k, h: 26 * k, fixed: true }); }   // 字改成「像家的媽祖廟」（6 字）後加寬
     const ta = anchorOf(travelPi);
-    if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
+    // 「像家的媽祖廟」小旗 2026-12-14 廟方要求移除（跟「台北和聖壇」重複、又會被擋住）。媽祖在家時站在定位點上、當固定框
+    // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
+    if (atHome) { const hl = labelOf(homePi); bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k, fixed: true }); }
+    else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
     for (let it = 0; it < 80; it++) {
       let moved = false;
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
@@ -789,7 +834,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     const lift = n === 1 ? 0 : LIFTS[(fi + pi) % LIFTS.length];
                     return (
                       <span key={f} className={`relative block ${here ? 'tour-hop' : ''}`}
-                        style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * OVERLAP, zIndex: n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
+                        style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * OVERLAP, zIndex: FRONT.has(f) ? 3 : n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
                         <img src={deityUrl(f)} alt="" draggable={false} onLoad={noteAspect(f)}
                           style={{ height: hOf(f), width: 'auto', filter: STICKER, transform: `translateY(${-lift}px) rotate(${rot}deg)`, transformOrigin: '50% 100%' }}
                           className="mourning-keep block max-w-none" />
@@ -798,28 +843,24 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   }).concat(
                     // 走到的那站廟名一律標在整組正上方（那尊會跳，看得出是哪一尊）；位置固定，媽祖才算得出要怎麼避開它
                     labelOf(pi) ? [
-                      <span key="visit" className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
+                      <span key="visit" style={{ marginBottom: LABEL_GAP }} className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
                     ] : [],
                   ) : <>
                     <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
                     {/* 沒有神明圖的站（例如和聖壇、笨港港口宮）媽祖走到時也標廟名 */}
-                    {labelOf(pi) && !isHome && (() => {
+                    {labelOf(pi) && (() => {
                       // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
                       const ls = shift.get(`l${pi}`); const f = view.s / k;
+                      // 和聖壇媽祖站在這根釘上時，地名放在她頭上
+                      const onHost = isHome && atHome;
                       return (
-                      <span style={{ transform: `translate(calc(-50% + ${(ls?.dx ?? 0) * f}px), ${(ls?.dy ?? 0) * f}px)` }}
-                        className="mourning-keep absolute left-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>
+                      <span style={onHost ? { bottom: TRAVEL_H + 12, transform: 'translateX(-50%)' } : { transform: `translate(calc(-50% + ${(ls?.dx ?? 0) * f}px), ${(ls?.dy ?? 0) * f}px)` }}
+                        className={`mourning-keep absolute left-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none`}>{labelOf(pi)}</span>
                       );
                     })()}
                   </>}
                 </span>
-                {/* 起點＝終點：常駐小旗，不論看全部或哪一天都在 */}
-                {isHome && (
-                  <span className="mourning-keep absolute left-1/2 -translate-x-1/2 -top-3 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none" aria-hidden="true">
-                    {/* 原本是「起點・終點」，2026-12-13 廟方改成「像家的媽祖廟」 */}
-                    像家的媽祖廟
-                  </span>
-                )}
+                {/* 「像家的媽祖廟」常駐小旗已移除（2026-12-14 廟方：重複、被擋、資訊過多） */}
                 {/* 滑鼠指到／點開：站名泡泡 */}
                 {showTip && (
                   // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
@@ -833,7 +874,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           {/* 和聖壇的神明跟著環島走：沒選日期時在和聖壇，選了哪天就走到那天最後一站（當晚所在）的旁邊（播放時一站一站移動） */}
           {(() => {
             const a = anchorOf(travelPi), sh = shift.get('travel');
-            // 在和聖壇時站在「起點・終點」小旗右邊，不要蓋到它（travelOff）
+            // 出門時貼在當站那組右邊（travelOff）；在家時 0＝站在和聖壇定位點上、小旗在她頭上
             const off = travelOff;
             const move = 'left 1.1s cubic-bezier(.45,.05,.3,1), top 1.1s cubic-bezier(.45,.05,.3,1)';
             return (
