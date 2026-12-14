@@ -685,27 +685,36 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       <button type="button" onClick={() => setOpenPin(null)} aria-label="關閉" className="absolute top-1.5 right-1.5 p-1 text-gray-400 hover:text-gray-700">
         <X className="w-4 h-4" />
       </button>
-      <ul className="space-y-2.5 pr-6">
-        {pop.stops.map(name => {
+      {/* 站名卡要省版面（2026-12-15 廟方：「日期重複顯示二次……Google 地圖連結可以接到地名後面，省一行；
+          上面已經有 1/17 的藥丸，下面的日期一個都不用顯示，地圖可以露出更多」）：
+          - 「Google 地圖」接在站名同一行
+          - 已經選了某天、這站就是那天的：不再列日期（日期列的藥丸已經亮著）；
+            只有「全部」或這站不在選的那天時才列，因為那時日期是唯一能告訴人「哪天去」的地方
+          - 從清單點某一站（獨照）時，同一個圖釘的別站也不列，跟地圖上只剩那尊一致 */}
+      <ul className="space-y-1.5 pr-6">
+        {pop.stops.filter(name => !jumped || name === jumped).map(name => {
           const ds = daysOf.get(name) ?? [];
+          const showDates = day === null || !ds.includes(day);
           return (
             // 神明只畫在地圖上，卡片與按鈕裡不放（2026-12-13 廟方：有圖沒圖混排會跑版）
-            <li key={name}>
-              <div className="min-w-0">
-              {/* 站名不再直接連 Google（留在官網）；要導航按下面的「Google 地圖」 */}
-              <span className="font-bold text-temple-dark inline-flex items-center gap-1">
-                <MapPin className="w-4 h-4 shrink-0 text-temple-red" aria-hidden="true" />{name}
-              </span>
-              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 pl-5">
-                {ds.length === 0 ? <span className="text-xs text-gray-400">日期待確認</span>
-                  : ds.map(di => (
-                    <button key={di} type="button" onClick={() => showDay(di)} className="text-sm text-temple-red underline underline-offset-2 decoration-temple-red/40">
-                      {homeTag(name, di) && <b className="no-underline mr-1">{homeTag(name, di)}</b>}{dayLabel(di)}
-                    </button>
-                  ))}
-                <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 underline underline-offset-2">Google 地圖</a>
+            <li key={name} className="min-w-0">
+              {/* 站名不再直接連 Google（留在官網）；要導航按後面的「Google 地圖」 */}
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="font-bold text-temple-dark inline-flex items-center gap-1 self-center">
+                  <MapPin className="w-4 h-4 shrink-0 text-temple-red" aria-hidden="true" />{name}
+                </span>
+                <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 underline underline-offset-2 whitespace-nowrap">Google 地圖</a>
               </div>
-              </div>
+              {showDates && (
+                <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 pl-5">
+                  {ds.length === 0 ? <span className="text-xs text-gray-400">日期待確認</span>
+                    : ds.map(di => (
+                      <button key={di} type="button" onClick={() => showDay(di)} className="text-sm text-temple-red underline underline-offset-2 decoration-temple-red/40">
+                        {homeTag(name, di) && <b className="no-underline mr-1">{homeTag(name, di)}</b>}{dayLabel(di)}
+                      </button>
+                    ))}
+                </div>
+              )}
             </li>
           );
         })}
