@@ -1,0 +1,270 @@
+/**
+ * 後台「會計傳票」（廟方 2026-12-16）：新增傳票 → 日期、自動號碼、會計項目、廠商、摘要、借／貸方、金額；
+ * 表格最下方借方總計、貸方總計與差異，有差異用紅字。
+ *
+ * - 一張傳票多筆分錄。不平衡**只提醒不擋**，廟方要的是看得到差多少。
+ * - 清單的總計跟著篩選，但一律以「整張傳票」為單位篩：只留符合的那幾筆分錄，借貸一定對不起來。
+ * - 已作廢的不算進總計。
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  getJournalEntries, getVendors, isJournalSchemaMissing, saveJournalEntry, sumSide, voidJournalEntry,
+  type JournalEntry, type JournalLine, type Vendor,
+} from '../services/journal';
+import { getAccountingAccounts, hasChildren, sortAccountTree, todayLocal } from '../services/vouchers';
+import { AccountingAccount } from '../types';
+import AdminAccountingAccountsTab from './AdminAccountingAccountsTab';
+import AdminVendorsDialog from './AdminVendorsDialog';
+
+const nt = (n: number) => `NT$ ${n.toLocaleString()}`;
+const inputCls = 'px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red bg-white';
+const NEW_VENDOR = '__new';
+
+/** 借貸總計與差異，清單與編輯視窗共用 */
+const Totals: React.FC<{ lines: JournalLine[] }> = ({ lines }) => {
+  const debit = sumSide(lines, 'debit'), credit = sumSide(lines, 'credit'), diff = Math.abs(debit - credit);
+  return (
+    <div className="px-5 py-4 border-t border-gray-200 bg-gray-50/60 flex flex-wrap justify-end gap-x-8 gap-y-2 text-sm" aria-live="polite">
+      <span className="text-gray-600">借方總計 <strong className="ml-1 text-base text-gray-900">{nt(debit)}</strong></span>
+      <span className="text-gray-600">貸方總計 <strong className="ml-1 text-base text-gray-900">{nt(credit)}</strong></span>
+      {diff === 0
+        ? <span className="text-gray-600">差異 <strong className="ml-1 text-base text-gray-900">{nt(0)}</strong></span>
+        : <span className="text-red-600 font-bold">差異 <span className="ml-1 text-base">{nt(diff)}</span>（{debit > credit ? '借方' : '貸方'}較多）</span>}
+    </div>
+  );
+};
+
+const blank = (side: JournalLine['side']): JournalLine => ({ accountId: '', vendorId: '', summary: '', side, amount: 0 });
+const isBlank = (l: JournalLine) => !l.accountId && !l.vendorId && !l.summary.trim() && !l.amount;
+
+const JournalEditor: React.FC<{
+  entry: JournalEntry | null;
+  entries: JournalEntry[];
+  accounts: AccountingAccount[];
+  vendors: Vendor[];
+  reloadVendors: () => Promise<void>;
+  onClose: () => void;
+  onSaved: () => void;
+}> = ({ entry, entries, accounts, vendors, reloadVendors, onClose, onSaved }) => {
+  const [date, setDate] = useState(entry?.date ?? todayLocal());
+  const [lines, setLines] = useState<JournalLine[]>(entry?.lines.length ? entry.lines : [blank('debit'), blank('credit')]);
+  const [vendorFor, setVendorFor] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const readOnly = !!entry?.isVoid;
+
+  /** 預覽用；真正的號碼在存檔時由資料庫配，兩個人同時開也不會重號 */
+  const nextNo = useMemo(() => {
+    const prefix = `${date.replace(/-/g, '')}-`;
+    const max = Math.max(0, ...entries.filter(e => e.entryNo.startsWith(prefix)).map(e => Number(e.entryNo.slice(prefix.length)) || 0));
+    return `${prefix}${String(max + 1).padStart(3, '0')}`;
+  }, [date, entries]);
+
+  // 有子目的只是分類標題，不能記帳；已停用的不給新選，但舊傳票用到的要留著顯示
+  const options = useMemo(() => sortAccountTree(accounts).map(({ account: a, depth }) => ({
+    id: a.id, active: a.isActive, ok: !hasChildren(accounts, a.id),
+    label: `${'　'.repeat(depth)}${a.code} ${a.name}${a.isActive ? '' : '（停用）'}`,
+  })), [accounts]);
+
+  const set = (i: number, patch: Partial<JournalLine>) => setLines(p => p.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  const save = async () => {
+    const used = lines.filter(l => !isBlank(l));
+    if (!date) { setError('請填日期'); return; }
+    if (!used.length) { setError('請至少填一筆'); return; }
+    const bad = lines.findIndex(l => !isBlank(l) && (!l.accountId || !Number.isInteger(l.amount) || l.amount <= 0));
+    if (bad >= 0) { setError(`第 ${bad + 1} 筆還沒選會計項目，或金額不是大於 0 的整數`); return; }
+    const diff = Math.abs(sumSide(used, 'debit') - sumSide(used, 'credit'));
+    if (diff && !confirm(`借貸差異 ${nt(diff)}，還是要儲存嗎？`)) return;
+    setBusy(true); setError('');
+    try { await saveJournalEntry(entry?.id ?? null, date, used); onSaved(); onClose(); }
+    catch (e: any) {
+      console.error(e);
+      setError(isJournalSchemaMissing(e) ? '會計傳票的資料表還沒建立，請先執行 journal_entries.sql。'
+        : /作廢/.test(e?.message ?? '') ? '這張傳票已經被作廢，不能修改。' : '儲存失敗，請稍後再試。');
+      setBusy(false);
+    }
+  };
+  const doVoid = async () => {
+    if (!entry || !confirm(`確定作廢傳票 ${entry.entryNo}？\n\n作廢後不能復原，號碼保留、不計入總計。`)) return;
+    setBusy(true);
+    try { await voidJournalEntry(entry.id); onSaved(); onClose(); }
+    catch (e) { console.error(e); setError('作廢失敗，請稍後再試。'); setBusy(false); }
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={entry ? '編輯傳票' : '新增傳票'}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[94vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <h3 className="text-lg font-bold text-gray-800">{entry ? '編輯傳票' : '新增傳票'}{readOnly && <span className="ml-2 text-sm font-normal text-gray-500">已作廢</span>}</h3>
+          <button type="button" onClick={onClose} aria-label="關閉" className="p-2 -mr-2 text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="overflow-y-auto flex-1">
+          <div className="px-5 py-4 flex flex-wrap gap-4">
+            <label className="block"><span className="block text-sm text-gray-600 mb-1">日期</span>
+              <input type="date" required value={date} disabled={readOnly} onChange={e => setDate(e.target.value)} className={inputCls} /></label>
+            <div><span className="block text-sm text-gray-600 mb-1">傳票號碼{!entry && '（自動產生）'}</span>
+              <p className="py-2 font-mono text-sm text-gray-800">{entry?.entryNo ?? nextNo}</p></div>
+          </div>
+          <div className="px-5 pb-4 space-y-3 lg:space-y-2">
+            <div className="hidden lg:grid lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] gap-2 text-xs text-gray-500" aria-hidden="true">
+              <span>會計項目</span><span>廠商</span><span>摘要</span><span>借／貸方</span><span className="text-right">金額</span><span />
+            </div>
+            {lines.map((l, i) => (
+              <div key={i} className="grid grid-cols-2 lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] lg:items-center gap-2 p-3 lg:p-0 rounded-xl border border-gray-200 lg:border-0">
+                <select aria-label={`第 ${i + 1} 筆會計項目`} value={l.accountId} disabled={readOnly} onChange={e => set(i, { accountId: e.target.value })}
+                  className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`}>
+                  <option value="">選擇會計項目</option>
+                  {options.filter(o => o.active || o.id === l.accountId).map(o => <option key={o.id} value={o.id} disabled={!o.ok && o.id !== l.accountId}>{o.label}</option>)}
+                </select>
+                <select aria-label={`第 ${i + 1} 筆廠商`} value={l.vendorId} disabled={readOnly}
+                  onChange={e => (e.target.value === NEW_VENDOR ? setVendorFor(i) : set(i, { vendorId: e.target.value }))}
+                  className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`}>
+                  <option value="">選擇廠商</option>
+                  {vendors.filter(v => v.isActive || v.id === l.vendorId).map(v => <option key={v.id} value={v.id}>{v.name}{v.isActive ? '' : '（停用）'}</option>)}
+                  <option value={NEW_VENDOR}>＋ 新增或編輯廠商…</option>
+                </select>
+                <input aria-label={`第 ${i + 1} 筆摘要`} placeholder="摘要" value={l.summary} disabled={readOnly} onChange={e => set(i, { summary: e.target.value })}
+                  className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`} />
+                <select aria-label={`第 ${i + 1} 筆借貸方`} value={l.side} disabled={readOnly} onChange={e => set(i, { side: e.target.value as JournalLine['side'] })}
+                  className={`${inputCls} min-w-0`}>
+                  <option value="debit">借方</option><option value="credit">貸方</option>
+                </select>
+                <div className="flex items-center gap-2 lg:contents">
+                  <input aria-label={`第 ${i + 1} 筆金額`} type="number" min={1} step={1} inputMode="numeric" placeholder="金額" value={l.amount || ''} disabled={readOnly}
+                    onChange={e => set(i, { amount: Number(e.target.value) || 0 })} className={`${inputCls} w-full min-w-0 text-right`} />
+                  <button type="button" aria-label={`刪除第 ${i + 1} 筆`} disabled={readOnly || lines.length <= 1} onClick={() => setLines(p => p.filter((_, j) => j !== i))}
+                    className="p-2 shrink-0 text-gray-400 hover:text-red-600 disabled:opacity-30"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              </div>
+            ))}
+            {!readOnly && (
+              <button type="button" onClick={() => setLines(p => [...p, blank(sumSide(p, 'debit') > sumSide(p, 'credit') ? 'credit' : 'debit')])}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm hover:bg-temple-red/5"><Plus className="w-4 h-4" aria-hidden="true" />新增一筆</button>
+            )}
+          </div>
+        </div>
+        <Totals lines={lines} />
+        <div className="px-5 py-4 border-t border-gray-100 flex flex-wrap items-center gap-3">
+          {entry && !readOnly && <button type="button" onClick={doVoid} disabled={busy} className="text-sm text-gray-400 hover:text-red-600">作廢這張傳票</button>}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="ml-auto flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">{readOnly ? '關閉' : '取消'}</button>
+            {!readOnly && <button type="button" onClick={save} disabled={busy} className="px-6 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C4310] disabled:opacity-50">{busy ? '儲存中…' : '儲存'}</button>}
+          </div>
+        </div>
+      </div>
+      {vendorFor !== null && (
+        <AdminVendorsDialog vendors={vendors} onClose={() => setVendorFor(null)}
+          onSaved={async id => { await reloadVendors(); if (id) { set(vendorFor, { vendorId: id }); setVendorFor(null); } }} />
+      )}
+    </div>, document.body);
+};
+
+const LIST_PAGE = 100;
+
+const AdminJournalTab: React.FC = () => {
+  const [entries, setEntries] = useState<JournalEntry[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [accounts, setAccounts] = useState<AccountingAccount[]>([]);
+  const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(LIST_PAGE);
+  const [editing, setEditing] = useState<JournalEntry | 'new' | null>(null);
+  const [vendorsOpen, setVendorsOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [e, v, a] = await Promise.all([getJournalEntries(), getVendors(), getAccountingAccounts(true)]);
+      setEntries(e); setVendors(v); setAccounts(a); setState('ok');
+    } catch (err) { console.error(err); setState(isJournalSchemaMissing(err) ? 'missing' : 'error'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const reloadVendors = async () => setVendors(await getVendors());
+
+  const accountName = useMemo(() => new Map(accounts.map(a => [a.id, `${a.code} ${a.name}`])), [accounts]);
+  const vendorName = useMemo(() => new Map(vendors.map(v => [v.id, v.name])), [vendors]);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return entries.filter(e => (!from || e.date >= from) && (!to || e.date <= to)
+      && (!q || e.entryNo.includes(q) || e.lines.some(l =>
+        [l.summary, accountName.get(l.accountId), vendorName.get(l.vendorId)].some(t => t?.toLowerCase().includes(q)))));
+  }, [entries, from, to, search, accountName, vendorName]);
+  useEffect(() => { setLimit(LIST_PAGE); }, [from, to, search]);
+  const live = useMemo(() => shown.filter(e => !e.isVoid).flatMap(e => e.lines), [shown]);
+
+  if (state === 'loading') return <p className="text-center text-gray-400 py-20">讀取中…</p>;
+  if (state !== 'ok') return (
+    <p role="alert" className="px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm">
+      {state === 'missing' ? '會計傳票的資料表還沒建立，請先到 Supabase 的 SQL Editor 執行 journal_entries.sql。' : '會計傳票讀取失敗，請重新整理。若持續發生，請確認這個帳號是管理組或財務組。'}
+    </p>
+  );
+
+  const dash = <span className="admin-empty text-gray-300" aria-label="無">—</span>;
+  return (
+    <div>
+      <AdminAccountingAccountsTab onChanged={() => { getAccountingAccounts(true).then(setAccounts).catch(() => {}); }} />
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+        <div className="p-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={inputCls} aria-label="起始日期" />
+            <span className="text-gray-400">～</span>
+            <input type="date" value={to} onChange={e => setTo(e.target.value)} className={inputCls} aria-label="結束日期" />
+            {(from || to) && <button onClick={() => { setFrom(''); setTo(''); }} className="text-xs text-gray-400 hover:text-gray-700 underline">清除</button>}
+          </div>
+          <div className="relative flex-1 min-w-[180px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋號碼、項目、廠商、摘要" className={`${inputCls} w-full pl-9`} />
+          </div>
+          <button onClick={() => setVendorsOpen(true)} className="px-4 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm font-medium hover:bg-temple-red/5">廠商名單</button>
+          <button onClick={() => setEditing('new')} className="px-4 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C4310] inline-flex items-center gap-1.5"><Plus className="w-4 h-4" aria-hidden="true" />新增傳票</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="admin-table w-full text-sm">
+            <thead><tr className="border-b border-gray-100 bg-gray-50 text-left">
+              {['日期', '傳票號碼', '會計項目', '廠商', '摘要', '借方', '貸方'].map(h => (
+                <th key={h} className={`px-4 py-3 font-medium text-gray-500 whitespace-nowrap ${h === '借方' || h === '貸方' ? 'text-right' : ''}`}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {!shown.length && <tr><td colSpan={7} className="text-center text-gray-400 py-16">{entries.length ? '沒有符合條件的傳票' : '還沒有傳票，按「新增傳票」開第一張'}</td></tr>}
+              {shown.slice(0, limit).flatMap(e => {
+                const diff = Math.abs(sumSide(e.lines, 'debit') - sumSide(e.lines, 'credit'));
+                return e.lines.map((l, i) => (
+                  <tr key={`${e.id}-${i}`} onClick={() => setEditing(e)}
+                    className={`cursor-pointer hover:bg-gray-50/60 ${i === e.lines.length - 1 ? 'border-b border-gray-200' : ''} ${e.isVoid ? 'opacity-50 line-through' : ''}`}>
+                    <td data-label="日期" className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{i === 0 && e.date.replace(/-/g, '/')}</td>
+                    <td data-label="傳票號碼" className="px-4 py-2.5 whitespace-nowrap">
+                      {i === 0 && <button onClick={ev => { ev.stopPropagation(); setEditing(e); }} className="font-mono text-xs text-gray-800 hover:text-temple-red underline underline-offset-4 decoration-gray-300">{e.entryNo}</button>}
+                      {/* 手機版每筆分錄是一張卡片，第二筆起也要看得出是哪張傳票 */}
+                      {i > 0 && <span className="lg:hidden font-mono text-xs text-gray-500">{e.entryNo}</span>}
+                      {i === 0 && e.isVoid && <span className="ml-1.5 text-xs text-gray-500">已作廢</span>}
+                      {i === 0 && !e.isVoid && diff > 0 && <span className="block text-xs text-red-600">差異 {nt(diff)}</span>}
+                    </td>
+                    <td data-label="會計項目" className="px-4 py-2.5 text-gray-800">{accountName.get(l.accountId) ?? dash}</td>
+                    <td data-label="廠商" className="px-4 py-2.5 text-gray-600">{vendorName.get(l.vendorId) ?? dash}</td>
+                    <td data-label="摘要" className="px-4 py-2.5 text-gray-600">{l.summary || dash}</td>
+                    <td data-label="借方" className="px-4 py-2.5 text-right font-medium text-gray-800 whitespace-nowrap">{l.side === 'debit' ? nt(l.amount) : dash}</td>
+                    <td data-label="貸方" className="px-4 py-2.5 text-right font-medium text-gray-800 whitespace-nowrap">{l.side === 'credit' ? nt(l.amount) : dash}</td>
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+        </div>
+        {shown.length > limit && <button onClick={() => setLimit(n => n + LIST_PAGE)} className="w-full px-4 py-3 text-sm text-temple-red hover:bg-gray-50">再顯示 {Math.min(LIST_PAGE, shown.length - limit)} 張（共 {shown.length} 張，總計已含全部）</button>}
+        <Totals lines={live} />
+      </div>
+
+      {editing && <JournalEditor entry={editing === 'new' ? null : editing} entries={entries} accounts={accounts} vendors={vendors}
+        reloadVendors={reloadVendors} onClose={() => setEditing(null)} onSaved={load} />}
+      {vendorsOpen && <AdminVendorsDialog vendors={vendors} onClose={() => setVendorsOpen(false)} onSaved={reloadVendors} />}
+    </div>
+  );
+};
+
+export default AdminJournalTab;

@@ -24,7 +24,7 @@
 原「應收管理」改名**收入管理**（tab key 仍是 `receivables`）；原「財務憑證」頁同日改名**收支管理**（tab key 仍是 `vouchers`；收據的「財務憑證聯」是另一件事，沒改）；支出管理是 `AdminExpensesTab.tsx`（tab key `expenses`，admin／finance）。接點都在 `components/AdminIncomeLink.tsx`。
 
 - **沒有新資料表、沒有 SQL。** 其他收入與支出都是憑證（`vouchers`／`voucher_items`），三頁看的是同一份。「草稿」＝待收款／待付款，「已確認」＝已收款／已付款，作廢的不列。
-- **三頁都不選科目**（廟方 2026-12-16：「這三個都不要選擇科目」，推翻前一天「其他收入要選科目才會入」）。科目選單、欄位、小計與會計科目設定區（`AdminAccountingAccountsTab.tsx`，已刪，git 找得回）都拿掉；**`accounting_accounts` 表與 `voucher_items.account_id` 保留**，舊憑證的值不動（編輯儲存也原樣帶回）。傳票列印仍有「會計科目」欄（廟方紙本格式）：舊憑證照印，新的留白手寫。
+- **三頁都不選科目**（廟方 2026-12-16：「這三個都不要選擇科目」，推翻前一天「其他收入要選科目才會入」）。科目選單、欄位、小計與會計科目設定區都拿掉（設定區同日移到「會計傳票」）；**`accounting_accounts` 表與 `voucher_items.account_id` 保留**，舊憑證的值不動（編輯儲存也原樣帶回）。傳票列印仍有「會計科目」欄（廟方紙本格式）：舊憑證照印，新的留白手寫。
 - **支出憑證種類只有發票、收據、無憑證、其他**（廟方 2026-12-16）。「無憑證」沒有檔案，而 `voucher_attachments` 的檔案路徑必填、kind 有 CHECK，所以**記在 `vouchers.note`**（`withNoProof`／`isNoProof`，types.ts，以「；」分隔），不必跑 SQL。「支出傳票」不再能選，資料庫仍允許、舊附件照常顯示，列印時算其他。
 - **收入憑證只附感謝狀**（廟方 2026-12-16：「只要感謝狀就好，不用發票、收據、其他」）：只填編號、不能上傳，一樣記在 `vouchers.note`（「感謝狀編號 X」，`thanksNoOf`／`withThanksNo`），編號對得到 `thanks_certificates` 就給連結。以前上傳的收入附件照常列出。
 - **其他收入的常用項目**（2026-12-16，`IncomeItemPicker.tsx`）：存 `site_settings` 的 `income_items`（JSON 陣列），同收據設定、不必跑 SQL；**anon 讀得到，只放項目名稱**。沒存過用程式裡的預設清單；讀取失敗不給編輯，免得拿預設值蓋掉。憑證存文字，改名刪除不動舊紀錄。支出沒有這個選單。
@@ -34,6 +34,18 @@
 - 憑證引用的報名後來改回待匯款、取消或刪除，憑證頁標「報名已不是已收款，請確認」，不自動作廢。
 - 總覽「本月款項」與流量來源**仍只算報名類收入**，不含其他收入。
 - 收入管理的「全部收入」原本把已取消的也加進去，同日改成不含已取消。
+
+## 會計傳票（借貸分錄，2026-12-16）
+
+廟方：「多一個分頁，會計傳票頁」——日期可編輯、自動號碼、會計項目、廠商（名單可新增編輯）、摘要、借／貸方、金額；表格最下方借方總計、貸方總計與差異，有差異用紅字。
+`AdminJournalTab.tsx`（tab key `journal`，admin／finance）、`AdminVendorsDialog.tsx`、`services/journal.ts`、`supabase/migrations/journal_entries.sql`（2026-12-16 已執行；`vendors`／`journal_entries`／`journal_lines`）。
+
+- **跟收支管理的憑證是兩套**，不互相帶入：憑證記一筆收或支，傳票記借貸兩邊。要自動拋轉得先由廟方定好每種收支對應的借貸項目。
+- **寫入只走 `save_journal_entry` RPC**（SECURITY DEFINER，先驗 `has_finance_access()`）：配號、單頭、分錄同一個交易。表沒有開放直接 INSERT／DELETE——自己塞的號碼會讓之後配號壞掉。直接 UPDATE 只給作廢用，作廢後不能復原。
+- 號碼 `YYYYMMDD-001`，**建立後固定**，改日期不跟著變。畫面上看到的號碼是預覽，存檔才定案。
+- **不平衡只提醒不擋**（儲存前 confirm）。清單總計以整張傳票為單位篩選，作廢不計。
+- 會計項目用 `accounting_accounts`，設定區（`AdminAccountingAccountsTab.tsx`）從 git 找回、改嵌在這一頁；收支方向不再顯示，新增一律 `both`。SQL 補了 1101 現金、1102 銀行存款、2101 應付款項。
+- 廠商用過不能刪、只能停用（沒給 DELETE 權限）；名稱唯一。
 
 ## 憑證（支出／收入，2026-09-27 建置）
 
