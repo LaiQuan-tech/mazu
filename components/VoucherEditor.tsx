@@ -21,9 +21,11 @@ import {
   updateVoucher, replaceVoucherItems, voidVoucher,
   uploadVoucherAttachment, getAttachmentUrl, deleteVoucherAttachment, MAX_ATTACHMENT_BYTES,
 } from '../services/vouchers';
+import { getThanksCertificates, type ThanksCertificateRecord } from '../services/supabase';
+import { thanksUrl } from './AdminThanks';
 import {
   AttachmentKind, VoucherRecord, VoucherItemData, VoucherStatus,
-  voucherTotal, VOUCHER_SOURCE_LABEL, NO_PROOF, isNoProof, withNoProof,
+  voucherTotal, VOUCHER_SOURCE_LABEL, NO_PROOF, isNoProof, withNoProof, thanksNoOf, withThanksNo,
 } from '../types';
 
 /**
@@ -39,7 +41,6 @@ const inputClass = `${inputBase} w-full`;
 
 /** 支出的憑證種類是廟方指定的四個（2026-12-16）。舊的「支出傳票」附件照常顯示，只是不再能選 */
 const EXPENSE_KINDS = ['發票', '收據', NO_PROOF, '其他'];
-const INCOME_KINDS = ['發票', '收據', '其他'];
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   draft: '草稿', confirmed: '已確認', void: '已作廢',
@@ -68,7 +69,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
       : [{ seq: 1, accountId: null, summary: '', amount: 0, applicant: '', sourceTable: null, sourceId: null }],
   );
   const [attachments, setAttachments] = useState(voucher.attachments);
-  const [kind, setKind] = useState<AttachmentKind>(voucher.direction === 'expense' ? '發票' : '收據');
+  const [kind, setKind] = useState<AttachmentKind>('發票');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -77,9 +78,17 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
   const isExpense = voucher.direction === 'expense';
   const noProof = isExpense && isNoProof(head.note);
   const pickKind = (k: string) => {
-    if (isExpense) setHead(h => ({ ...h, note: withNoProof(h.note, k === NO_PROOF) }));
+    setHead(h => ({ ...h, note: withNoProof(h.note, k === NO_PROOF) }));
     if (k !== NO_PROOF) setKind(k as AttachmentKind);
   };
+
+  // 收入只附感謝狀（廟方 2026-12-16）：系統裡開過這個編號的，給連結直接看
+  const thanksNo = isExpense ? '' : thanksNoOf(head.note);
+  const [certs, setCerts] = useState<Map<string, ThanksCertificateRecord>>(new Map());
+  useEffect(() => {
+    if (!isExpense) getThanksCertificates().then(setCerts).catch(() => {});
+  }, [isExpense]);
+  const cert = certs.get(thanksNo);
 
   const total = voucherTotal(items);
   const readOnly = head.status === 'void';
@@ -249,12 +258,12 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
 
           {/* ── 附件 ── */}
           <div>
-            <h4 className="font-semibold text-gray-700 text-sm mb-2">{isExpense ? '支出憑證' : '附件'}</h4>
-            <p className="text-xs text-gray-400 mb-3">
+            <h4 className="font-semibold text-gray-700 text-sm mb-2">{isExpense ? '支出憑證' : '感謝狀'}</h4>
+            {isExpense && <p className="text-xs text-gray-400 mb-3">
               檔案存在私有空間，只有管理組與財務組看得到，
               且不會壓縮——發票上的統編與金額壓過就糊了。單檔上限
               {Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)}MB。
-            </p>
+            </p>}
 
             <div className="space-y-2 mb-3">
               {attachments.map(a => (
@@ -275,13 +284,25 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
                   </button>
                 </div>
               ))}
-              {!attachments.length && !noProof && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
+              {isExpense && !attachments.length && !noProof && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {!isExpense && (
+              <div className="flex flex-wrap items-center gap-3">
+                <input aria-label="感謝狀編號" placeholder="感謝狀編號" disabled={readOnly}
+                  className={`${inputBase} w-44`} value={thanksNo}
+                  onChange={e => setHead(h => ({ ...h, note: withThanksNo(h.note, e.target.value) }))} />
+                {cert ? (
+                  <a href={thanksUrl(cert.id)} target="_blank" rel="noopener noreferrer"
+                    className="text-sm text-temple-red underline underline-offset-4 decoration-temple-gold/70">查看感謝狀（{cert.name}）</a>
+                ) : <span className="text-sm text-gray-400">{thanksNo ? '系統裡還沒有這個編號的感謝狀' : '沒有感謝狀可以留空'}</span>}
+              </div>
+            )}
+
+            {isExpense && <div className="flex flex-wrap items-center gap-2">
               <select aria-label="憑證種類" className={`${inputBase} w-28 shrink-0`} disabled={readOnly}
                 value={noProof ? NO_PROOF : kind} onChange={e => pickKind(e.target.value)}>
-                {(isExpense ? EXPENSE_KINDS : INCOME_KINDS).map(k => (
+                {EXPENSE_KINDS.map(k => (
                   <option key={k} value={k} disabled={k === NO_PROOF && attachments.length > 0}>{k}</option>
                 ))}
               </select>
@@ -294,7 +315,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
               <input ref={fileRef} type="file" className="hidden"
                 accept="image/*,application/pdf"
                 onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
-            </div>
+            </div>}
           </div>
 
           {/* ── 備註與狀態 ── */}

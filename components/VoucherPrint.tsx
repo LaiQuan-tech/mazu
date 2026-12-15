@@ -15,7 +15,7 @@
  * 不另開視窗：另開視窗會失去樣式，而且會被瀏覽器的彈出視窗封鎖擋掉。
  */
 import React, { useEffect, useState } from 'react';
-import { AccountingAccount, VoucherRecord, voucherTotal, NO_PROOF, isNoProof } from '../types';
+import { AccountingAccount, VoucherRecord, voucherTotal, NO_PROOF, isNoProof, thanksNoOf } from '../types';
 import { getAccountingAccounts } from '../services/vouchers';
 
 /** 單頭合計用七格（佰萬起），明細用六格（拾萬起）——與廟方那張表一致 */
@@ -94,7 +94,9 @@ const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
           <tr>
             <Cells amount={total} units={HEAD_UNITS} />
             {/* 支出是廟方指定的四種；欄寬只有三格，最後一格放兩行。舊的「支出傳票」附件算其他 */}
-            {(voucher.direction === 'expense' ? [['發票'], ['收據'], [NO_PROOF, '其他']] : [['發票'], ['收據'], ['其他']]).map(ks => (
+            {voucher.direction === 'income' ? (
+              <td className="vp-cell vp-check" colSpan={3}>{thanksNoOf(voucher.note) ? '■' : '□'} 感謝狀　{thanksNoOf(voucher.note)}</td>
+            ) : [['發票'], ['收據'], [NO_PROOF, '其他']].map(ks => (
               <td key={ks[0]} className="vp-cell vp-check">
                 {ks.map(k => (
                   <div key={k}>{(k === NO_PROOF ? isNoProof(voucher.note)

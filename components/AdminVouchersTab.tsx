@@ -23,7 +23,7 @@ import {
   getVouchers, createVoucher, suggestVoucherNo, todayLocal,
 } from '../services/vouchers';
 import {
-  VoucherRecord, VoucherDirection, voucherTotal, NO_PROOF, isNoProof,
+  VoucherRecord, VoucherDirection, voucherTotal, NO_PROOF, isNoProof, thanksNoOf,
 } from '../types';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
@@ -167,7 +167,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
         <h2 className="text-xl font-bold text-gray-800 mb-1">收支管理</h2>
         <p className="text-sm text-gray-500 leading-relaxed">
           所有收入與支出。報名與捐獻<strong className="text-gray-700">標記已收款就自動出現在表格</strong>，不用重打；
-          需要印傳票或附發票時再按「開憑證」。附件只有管理組與財務組看得到。
+          需要印傳票時再按「開憑證」。支出的發票檔案只有管理組與財務組看得到。
         </p>
       </div>
 
@@ -255,6 +255,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                     : [...new Set(g!.rows.map(r => `${r.type}－${r.thanks.item}`))].join('、');
                   const name = v ? [...new Set(v.items.map(it => it.applicant).filter(Boolean))].join('、')
                     : [...new Set(g!.rows.map(r => r.name))].join('、');
+                  const thanksNo = g?.no || (v && income_ ? thanksNoOf(v.note) : '');
                   const count = v ? v.items.length : g!.rows.length;
                   const warn = v && voucherSourceStale(v, income) ? '報名已不是已收款，請確認' : '';
                   return (
@@ -267,7 +268,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                       <td data-label="項目" className="px-4 py-3 text-gray-700 max-w-[260px]">
                         <span className="block truncate" title={summary}>{summary || EMPTY}</span>
                         {count > 1 && <span className="block text-xs text-gray-400">{count} 筆明細</span>}
-                        {g?.no && <span className="block text-xs text-gray-400">感謝狀 {g.no}</span>}
+                        {thanksNo && <span className="block text-xs text-gray-400">感謝狀 {thanksNo}</span>}
                         {warn && <span className="block text-xs text-red-700">{warn}</span>}
                       </td>
                       <td data-label="姓名" className="px-4 py-3 text-gray-800">{name || EMPTY}</td>

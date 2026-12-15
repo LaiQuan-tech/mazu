@@ -987,6 +987,16 @@ export const withNoProof = (note: string, on: boolean): string => {
   return (on ? [NO_PROOF, ...rest] : rest).join('；');
 };
 
+/** 收入憑證只附感謝狀：編號同樣記在備註（「感謝狀編號 A1」），從報名開的憑證會自動帶入 */
+const THANKS_PREFIX = '感謝狀編號 ';
+export const thanksNoOf = (note: string): string =>
+  noteParts(note).find(x => x.startsWith(THANKS_PREFIX))?.slice(THANKS_PREFIX.length).trim() ?? '';
+export const withThanksNo = (note: string, no: string): string => {
+  const rest = noteParts(note).filter(x => !x.startsWith(THANKS_PREFIX) && x !== THANKS_PREFIX.trim());
+  const clean = no.replace(/；/g, '').trim();
+  return (clean ? [THANKS_PREFIX + clean, ...rest] : rest).join('；');
+};
+
 /** 收入憑證可以引用的業務紀錄來源。與 migration 的 CHECK 一致，改動要兩邊一起 */
 export type VoucherSourceTable =
   | 'donations' | 'lamp_registrations' | 'blessing_registrations'
