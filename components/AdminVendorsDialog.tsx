@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { saveVendor, type Vendor } from '../services/journal';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red';
-const BLANK = { name: '', taxId: '', phone: '', note: '', isActive: true };
+const BLANK = { name: '', contact: '', taxId: '', phone: '', note: '', isActive: true };
 
 const AdminVendorsDialog: React.FC<{
   vendors: Vendor[];
@@ -26,7 +26,8 @@ const AdminVendorsDialog: React.FC<{
       await onSaved(id ? undefined : saved);
     } catch (e: any) {
       console.error(e);
-      setError(e?.code === '23505' ? '已經有同名的廠商（可能是停用中的）。' : '儲存失敗，請稍後再試。');
+      setError(e?.code === '23505' ? '已經有同名的廠商（可能是停用中的）。'
+        : e?.code === 'PGRST204' ? '資料庫還沒有「聯絡人」欄位，請先執行 journal_events_opening.sql。' : '儲存失敗，請稍後再試。');
     } finally { setBusy(false); }
   };
 
@@ -42,9 +43,10 @@ const AdminVendorsDialog: React.FC<{
           <p className="text-sm font-medium text-gray-700 mb-2">{editId ? '編輯廠商' : '新增廠商'}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input aria-label="廠商名稱" placeholder="廠商名稱" required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className={inputCls} />
+            <input aria-label="聯絡人" placeholder="聯絡人（選填）" value={f.contact} onChange={e => setF({ ...f, contact: e.target.value })} className={inputCls} />
             <input aria-label="統一編號" placeholder="統一編號（選填）" value={f.taxId} onChange={e => setF({ ...f, taxId: e.target.value })} className={inputCls} />
             <input aria-label="電話" placeholder="電話（選填）" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} className={inputCls} />
-            <input aria-label="備註" placeholder="備註（選填）" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} className={inputCls} />
+            <input aria-label="備註" placeholder="備註（選填）" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} className={`${inputCls} sm:col-span-2`} />
           </div>
           {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
           <div className="mt-3 flex justify-end gap-2">
@@ -59,7 +61,7 @@ const AdminVendorsDialog: React.FC<{
               <li key={v.id} className="py-2.5 flex items-center gap-3">
                 <div className={`flex-1 min-w-0 ${v.isActive ? '' : 'opacity-50'}`}>
                   <p className="text-sm font-medium text-gray-800">{v.name}{!v.isActive && '（停用）'}</p>
-                  <p className="text-xs text-gray-500">{[v.taxId && `統編 ${v.taxId}`, v.phone, v.note].filter(Boolean).join('　')}</p>
+                  <p className="text-xs text-gray-500">{[v.contact && `聯絡人 ${v.contact}`, v.taxId && `統編 ${v.taxId}`, v.phone, v.note].filter(Boolean).join('　')}</p>
                 </div>
                 <button type="button" disabled={busy} onClick={() => { const { id, ...rest } = v; setEditId(id); setF(rest); setError(''); }}
                   className="px-2.5 py-1.5 rounded-lg text-xs border border-gray-200 text-gray-600 hover:bg-gray-50">編輯</button>

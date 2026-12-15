@@ -45,6 +45,7 @@ const mapAccount = (r: any): AccountingAccount => ({
   // migration 沒跑時這兩欄不存在——退成「全部都是第一層」，畫面照樣能用
   parentId: (r.parent_id as string | null) ?? null,
   level: ((Number(r.level) || 1) as AccountLevel),
+  vendorId: (r.vendor_id as string | null) ?? null,
 });
 
 /**
@@ -52,7 +53,7 @@ const mapAccount = (r: any): AccountingAccount => ({
  *
  * **排序在這裡做，不在資料庫。** SQL 要排出樹狀順序得用遞迴 CTE，而這張表
  * 只有幾十列、每次開憑證都要整份讀進來；在前端排一次比在資料庫遞迴划算，
- * 而且「同一層內怎麼排」的規則（sort_order → code）與列表完全一致。
+ * 而且「同一層內怎麼排」的規則（code → sort_order）與列表完全一致。
  *
  * **找不到父層的孤兒也要列出來**（接在最後）。靜靜地不顯示，廟方會以為科目
  * 不見了；而真的出現孤兒就是資料壞了，那要看得見才修得掉。
@@ -69,7 +70,7 @@ export const sortAccountTree = (
     byParent.set(key, arr);
   });
   byParent.forEach(arr => arr.sort((x, y) =>
-    x.sortOrder - y.sortOrder || x.code.localeCompare(y.code) || x.name.localeCompare(y.name)));
+    x.code.localeCompare(y.code) || x.sortOrder - y.sortOrder || x.name.localeCompare(y.name)));   // 照項目數字排（2026-12-16）
 
   const out: Array<{ account: AccountingAccount; depth: number }> = [];
   const walk = (parent: string, depth: number) => {
@@ -98,7 +99,7 @@ export const createAccountingAccount = async (d: AccountingAccountData): Promise
   const { data, error } = await supabase.from('accounting_accounts').insert({
     code: d.code.trim(), name: d.name.trim(), direction: d.direction,
     sort_order: d.sortOrder, is_active: d.isActive, note: d.note.trim() || null,
-    parent_id: d.parentId, level: d.level,
+    parent_id: d.parentId, level: d.level, vendor_id: d.vendorId,
   }).select('id').single();
   if (error) { console.error('新增會計科目失敗:', error); throw error; }
   return data.id as string;
@@ -109,7 +110,7 @@ export const createAccountingAccount = async (d: AccountingAccountData): Promise
 export const updateAccountingAccount = async (id: string, d: AccountingAccountData): Promise<void> => {
   const { error } = await supabase.from('accounting_accounts').update({
     code: d.code.trim(), name: d.name.trim(), direction: d.direction,
-    sort_order: d.sortOrder, is_active: d.isActive, note: d.note.trim() || null,
+    sort_order: d.sortOrder, is_active: d.isActive, note: d.note.trim() || null, vendor_id: d.vendorId,
   }).eq('id', id);
   if (error) { console.error('更新會計科目失敗:', error); throw error; }
 };

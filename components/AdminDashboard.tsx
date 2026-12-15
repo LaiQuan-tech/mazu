@@ -15,6 +15,7 @@ import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 import AdminExpensesTab from './AdminExpensesTab';
 import AdminJournalTab from './AdminJournalTab';
+import AdminReportsTab from './AdminReportsTab';
 import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
@@ -48,7 +49,7 @@ import {
   ChevronUp, ChevronsUpDown, CalendarClock, Activity, Sparkles, MapPin, Baby, ShowerHead,
   Eye, EyeOff, ShoppingBag, Wrench, Receipt, Send, Check, Home, Route} from 'lucide-react';
 
-type Tab = 'memories' | 'journal' | 'expenses' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent' | 'tour';
+type Tab = 'memories' | 'reports' | 'journal' | 'expenses' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent' | 'tour';
 
 interface AdminDashboardProps {
   onBack: () => void;
@@ -9253,6 +9254,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     { key: 'expenses',    label: '支出管理',   icon: <ShoppingBag className="w-4 h-4" /> },
     { key: 'vouchers',    label: '收支管理',   icon: <Receipt className="w-4 h-4" /> },
     { key: 'journal',     label: '會計傳票',   icon: <List className="w-4 h-4" /> },
+    { key: 'reports',     label: '會計報表',   icon: <TrendingUp className="w-4 h-4" /> },
     { key: 'traffic',     label: '流量來源',   icon: <TrendingUp className="w-4 h-4" /> },
     { key: 'about',       label: '關於我們',   icon: <FileText className="w-4 h-4" /> },
     { key: 'relocation',  label: '遷址募款',   icon: <HeartHandshake className="w-4 h-4" /> },
@@ -9351,7 +9353,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
      * 就不一致（名單與帳務的 roster/members、網站內容的 shower 都差一位）。
      * 改成以 keys 為準的同時把它們設回原樣——**廟方每天在用的選單，沒有被要求就不要動**。
      */
-    { title: '名單與帳務', keys: ['members', 'roster', 'repairs', 'receivables', 'expenses', 'vouchers', 'journal', 'traffic'] },
+    { title: '名單與帳務', keys: ['members', 'roster', 'repairs', 'receivables', 'expenses', 'vouchers', 'journal', 'reports', 'traffic'] },
     { title: '網站內容',   keys: ['bulletins', 'deities', 'about', 'memories', 'relocation', 'faq', 'feasts', 'shower', 'photos', 'scripture'] },
     { title: '系統設定',   keys: ['siteinfo', 'analytics', 'social'] },
   ];
@@ -9553,6 +9555,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 fahuiRegistrations={fahuiRegistrations} fahuiFailed={fahuiFailed} />}
               {tab === 'repairs'      && <RepairProjectsTab onRefresh={fetchAll} />}
               {tab === 'journal'     && <AdminJournalTab />}
+              {tab === 'reports'     && <AdminReportsTab />}
               {tab === 'expenses'    && <AdminExpensesTab refreshKey={incomeAll} />}
               {tab === 'vouchers'    && <AdminVouchersTab income={incomeAll} />}
               {tab === 'traffic'     && <TrafficTab bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} volunteerRegistrations={volunteerRegistrations} />}

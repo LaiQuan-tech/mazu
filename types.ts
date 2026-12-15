@@ -10,7 +10,7 @@ export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = {
 };
 
 export const ROLE_ALLOWED_TABS: Record<AdminRole, string[]> = {
-  admin:   ['journal', 'expenses', 'vouchers', 'traffic', 'analytics', 'social', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'members', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'receivables', 'photos', 'scripture', 'feasts', 'shower', 'tour'],
+  admin:   ['reports', 'journal', 'expenses', 'vouchers', 'traffic', 'analytics', 'social', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'members', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'receivables', 'photos', 'scripture', 'feasts', 'shower', 'tour'],
   // 洗澡車給 staff：進香期間是現場同工在發打卡連結，不該每次都找管理員
   // 緊急祈願給 staff：它的本質是「有人出事了要馬上稟告」，卡在管理員身上等於卡住急事
   // memories（和聖壇的足跡，2026-12-06）跟 about／faq 同類，admin 與 staff 都給——**新增後台分頁一定要加進這裡，不然沒有人看得到**
@@ -20,7 +20,7 @@ export const ROLE_ALLOWED_TABS: Record<AdminRole, string[]> = {
   // **代價要知道**：那一頁同時有「合併／拆分」的名冊校正工具，而 `is_admin()` 只看
   // admin_profiles 有沒有這個 user_id、不分角色，所以財務按得動那些按鈕。
   // 校正是可逆的（規則存在 devotee_overrides，刪掉就還原），所以沒有擋。
-  finance: ['journal', 'expenses', 'vouchers', 'overview', 'fahui', 'donations', 'receivables', 'roster'],
+  finance: ['reports', 'journal', 'expenses', 'vouchers', 'overview', 'fahui', 'donations', 'receivables', 'roster'],
 };
 
 // ─── 法會報名 ──────────────────────────────────────────────
@@ -1031,6 +1031,8 @@ export interface AccountingAccountData {
    * 深度本來可以從 parentId 一路數出來，存成一欄是為了避免每次都遞迴。
    */
   level: AccountLevel;
+  /** 對應的客戶（vendors.id），會計傳票選到這個項目時自動帶入 */
+  vendorId: string | null;
 }
 export interface AccountingAccount extends AccountingAccountData {
   id: string;

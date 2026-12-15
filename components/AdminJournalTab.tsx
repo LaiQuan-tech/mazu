@@ -10,17 +10,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, Trash2, X } from 'lucide-react';
 import {
-  getJournalEntries, getVendors, isJournalSchemaMissing, saveJournalEntry, sumSide, voidJournalEntry,
+  getJournalEntries, getVendors, isJournalSchemaMissing, JOURNAL_SQL_HINT, saveJournalEntry, sumSide, voidJournalEntry,
   type JournalEntry, type JournalLine, type Vendor,
 } from '../services/journal';
 import { getAccountingAccounts, hasChildren, sortAccountTree, todayLocal } from '../services/vouchers';
 import { AccountingAccount } from '../types';
-import AdminAccountingAccountsTab from './AdminAccountingAccountsTab';
+import AdminAccountsDialog from './AdminAccountsDialog';
+import JournalOpeningDialog from './JournalOpeningDialog';
 import AdminVendorsDialog from './AdminVendorsDialog';
 
 const nt = (n: number) => `NT$ ${n.toLocaleString()}`;
 const inputCls = 'px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red bg-white';
 const NEW_VENDOR = '__new';
+const NEW_ACCOUNT = '__new';
 
 /** 借貸總計與差異，清單與編輯視窗共用 */
 const Totals: React.FC<{ lines: JournalLine[] }> = ({ lines }) => {
@@ -45,12 +47,17 @@ const JournalEditor: React.FC<{
   accounts: AccountingAccount[];
   vendors: Vendor[];
   reloadVendors: () => Promise<void>;
+  reloadAccounts: () => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
-}> = ({ entry, entries, accounts, vendors, reloadVendors, onClose, onSaved }) => {
+}> = ({ entry, entries, accounts, vendors, reloadVendors, reloadAccounts, onClose, onSaved }) => {
   const [date, setDate] = useState(entry?.date ?? todayLocal());
+  const [event, setEvent] = useState(entry?.event ?? '');
+  /** 用過的活動名稱給建議：同一個活動打成兩種寫法，活動損益表就會拆成兩個 */
+  const eventNames = useMemo(() => [...new Set(entries.filter(e => !e.isVoid).map(e => e.event).filter(Boolean))], [entries]);
   const [lines, setLines] = useState<JournalLine[]>(entry?.lines.length ? entry.lines : [blank('debit'), blank('credit')]);
   const [vendorFor, setVendorFor] = useState<number | null>(null);
+  const [accountFor, setAccountFor] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const readOnly = !!entry?.isVoid;
@@ -70,6 +77,25 @@ const JournalEditor: React.FC<{
 
   const set = (i: number, patch: Partial<JournalLine>) => setLines(p => p.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
+  /** 選會計項目時帶入它的客戶。只補空的、或換掉上一個項目帶進來的，不蓋掉手動選的 */
+  const pickAccount = (i: number, accountId: string) => {
+    const clientOf = (id: string) => {
+      const vid = accounts.find(a => a.id === id)?.vendorId ?? '';
+      return vendors.some(v => v.id === vid && v.isActive) ? vid : '';
+    };
+    setLines(p => p.map((l, j) => (j !== i ? l : {
+      ...l, accountId, vendorId: !l.vendorId || l.vendorId === clientOf(l.accountId) ? clientOf(accountId) : l.vendorId,
+    })));
+  };
+
+  // 在這裡新增的項目，等清單重抓回來（accounts 更新）才選得到、也才知道要帶哪個客戶
+  const [pendingAccount, setPendingAccount] = useState<{ line: number; id: string } | null>(null);
+  useEffect(() => {
+    if (!pendingAccount || !accounts.some(a => a.id === pendingAccount.id)) return;
+    pickAccount(pendingAccount.line, pendingAccount.id);
+    setPendingAccount(null);
+  }, [pendingAccount, accounts]);
+
   const save = async () => {
     const used = lines.filter(l => !isBlank(l));
     if (!date) { setError('請填日期'); return; }
@@ -79,10 +105,10 @@ const JournalEditor: React.FC<{
     const diff = Math.abs(sumSide(used, 'debit') - sumSide(used, 'credit'));
     if (diff && !confirm(`借貸差異 ${nt(diff)}，還是要儲存嗎？`)) return;
     setBusy(true); setError('');
-    try { await saveJournalEntry(entry?.id ?? null, date, used); onSaved(); onClose(); }
+    try { await saveJournalEntry(entry?.id ?? null, date, used, { event }); onSaved(); onClose(); }
     catch (e: any) {
       console.error(e);
-      setError(isJournalSchemaMissing(e) ? '會計傳票的資料表還沒建立，請先執行 journal_entries.sql。'
+      setError(isJournalSchemaMissing(e) ? JOURNAL_SQL_HINT
         : /作廢/.test(e?.message ?? '') ? '這張傳票已經被作廢，不能修改。' : '儲存失敗，請稍後再試。');
       setBusy(false);
     }
@@ -107,6 +133,9 @@ const JournalEditor: React.FC<{
               <input type="date" required value={date} disabled={readOnly} onChange={e => setDate(e.target.value)} className={inputCls} /></label>
             <div><span className="block text-sm text-gray-600 mb-1">傳票號碼{!entry && '（自動產生）'}</span>
               <p className="py-2 font-mono text-sm text-gray-800">{entry?.entryNo ?? nextNo}</p></div>
+            <label className="block flex-1 min-w-[12rem]"><span className="block text-sm text-gray-600 mb-1">活動名稱（選填）</span>
+              <input list="journal-events" value={event} disabled={readOnly} onChange={e => setEvent(e.target.value)} placeholder="例如：新春點燈" className={`${inputCls} w-full`} />
+              <datalist id="journal-events">{eventNames.map(n => <option key={n} value={n} />)}</datalist></label>
           </div>
           <div className="px-5 pb-4 space-y-3 lg:space-y-2">
             <div className="hidden lg:grid lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] gap-2 text-xs text-gray-500" aria-hidden="true">
@@ -114,10 +143,12 @@ const JournalEditor: React.FC<{
             </div>
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-2 lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] lg:items-center gap-2 p-3 lg:p-0 rounded-xl border border-gray-200 lg:border-0">
-                <select aria-label={`第 ${i + 1} 筆會計項目`} value={l.accountId} disabled={readOnly} onChange={e => set(i, { accountId: e.target.value })}
+                <select aria-label={`第 ${i + 1} 筆會計項目`} value={l.accountId} disabled={readOnly} 
+                  onChange={e => (e.target.value === NEW_ACCOUNT ? setAccountFor(i) : pickAccount(i, e.target.value))}
                   className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`}>
                   <option value="">選擇會計項目</option>
                   {options.filter(o => o.active || o.id === l.accountId).map(o => <option key={o.id} value={o.id} disabled={!o.ok && o.id !== l.accountId}>{o.label}</option>)}
+                  <option value={NEW_ACCOUNT}>＋ 新增或編輯會計項目…</option>
                 </select>
                 <select aria-label={`第 ${i + 1} 筆廠商`} value={l.vendorId} disabled={readOnly}
                   onChange={e => (e.target.value === NEW_VENDOR ? setVendorFor(i) : set(i, { vendorId: e.target.value }))}
@@ -156,6 +187,10 @@ const JournalEditor: React.FC<{
           </div>
         </div>
       </div>
+      {accountFor !== null && (
+        <AdminAccountsDialog accounts={accounts} vendors={vendors} reloadVendors={reloadVendors} onClose={() => setAccountFor(null)}
+          onSaved={async id => { await reloadAccounts(); if (id) { setPendingAccount({ line: accountFor, id }); setAccountFor(null); } }} />
+      )}
       {vendorFor !== null && (
         <AdminVendorsDialog vendors={vendors} onClose={() => setVendorFor(null)}
           onSaved={async id => { await reloadVendors(); if (id) { set(vendorFor, { vendorId: id }); setVendorFor(null); } }} />
@@ -176,6 +211,10 @@ const AdminJournalTab: React.FC = () => {
   const [limit, setLimit] = useState(LIST_PAGE);
   const [editing, setEditing] = useState<JournalEntry | 'new' | null>(null);
   const [vendorsOpen, setVendorsOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const opening = entries.find(e => e.isOpening && !e.isVoid) ?? null;
+  const openEntry = (e: JournalEntry) => (e === opening ? setOpeningOpen(true) : setEditing(e));
 
   const load = useCallback(async () => {
     try {
@@ -185,13 +224,14 @@ const AdminJournalTab: React.FC = () => {
   }, []);
   useEffect(() => { void load(); }, [load]);
   const reloadVendors = async () => setVendors(await getVendors());
+  const reloadAccounts = async () => setAccounts(await getAccountingAccounts(true));
 
   const accountName = useMemo(() => new Map(accounts.map(a => [a.id, `${a.code} ${a.name}`])), [accounts]);
   const vendorName = useMemo(() => new Map(vendors.map(v => [v.id, v.name])), [vendors]);
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter(e => (!from || e.date >= from) && (!to || e.date <= to)
-      && (!q || e.entryNo.includes(q) || e.lines.some(l =>
+      && (!q || e.entryNo.includes(q) || e.event.toLowerCase().includes(q) || e.lines.some(l =>
         [l.summary, accountName.get(l.accountId), vendorName.get(l.vendorId)].some(t => t?.toLowerCase().includes(q)))));
   }, [entries, from, to, search, accountName, vendorName]);
   useEffect(() => { setLimit(LIST_PAGE); }, [from, to, search]);
@@ -207,7 +247,6 @@ const AdminJournalTab: React.FC = () => {
   const dash = <span className="admin-empty text-gray-300" aria-label="無">—</span>;
   return (
     <div>
-      <AdminAccountingAccountsTab onChanged={() => { getAccountingAccounts(true).then(setAccounts).catch(() => {}); }} />
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
         <div className="p-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -218,33 +257,36 @@ const AdminJournalTab: React.FC = () => {
           </div>
           <div className="relative flex-1 min-w-[180px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋號碼、項目、廠商、摘要" className={`${inputCls} w-full pl-9`} />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋號碼、活動、項目、廠商、摘要" className={`${inputCls} w-full pl-9`} />
           </div>
+          <button onClick={() => setOpeningOpen(true)} className="px-4 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm font-medium hover:bg-temple-red/5">開帳</button>
+          <button onClick={() => setAccountsOpen(true)} className="px-4 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm font-medium hover:bg-temple-red/5">會計項目</button>
           <button onClick={() => setVendorsOpen(true)} className="px-4 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm font-medium hover:bg-temple-red/5">廠商名單</button>
           <button onClick={() => setEditing('new')} className="px-4 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C4310] inline-flex items-center gap-1.5"><Plus className="w-4 h-4" aria-hidden="true" />新增傳票</button>
         </div>
         <div className="overflow-x-auto">
           <table className="admin-table w-full text-sm">
             <thead><tr className="border-b border-gray-100 bg-gray-50 text-left">
-              {['日期', '傳票號碼', '會計項目', '廠商', '摘要', '借方', '貸方'].map(h => (
+              {['日期', '傳票號碼', '活動', '會計項目', '廠商', '摘要', '借方', '貸方'].map(h => (
                 <th key={h} className={`px-4 py-3 font-medium text-gray-500 whitespace-nowrap ${h === '借方' || h === '貸方' ? 'text-right' : ''}`}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
-              {!shown.length && <tr><td colSpan={7} className="text-center text-gray-400 py-16">{entries.length ? '沒有符合條件的傳票' : '還沒有傳票，按「新增傳票」開第一張'}</td></tr>}
+              {!shown.length && <tr><td colSpan={8} className="text-center text-gray-400 py-16">{entries.length ? '沒有符合條件的傳票' : '還沒有傳票，按「新增傳票」開第一張'}</td></tr>}
               {shown.slice(0, limit).flatMap(e => {
                 const diff = Math.abs(sumSide(e.lines, 'debit') - sumSide(e.lines, 'credit'));
                 return e.lines.map((l, i) => (
-                  <tr key={`${e.id}-${i}`} onClick={() => setEditing(e)}
+                  <tr key={`${e.id}-${i}`} onClick={() => openEntry(e)}
                     className={`cursor-pointer hover:bg-gray-50/60 ${i === e.lines.length - 1 ? 'border-b border-gray-200' : ''} ${e.isVoid ? 'opacity-50 line-through' : ''}`}>
                     <td data-label="日期" className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{i === 0 && e.date.replace(/-/g, '/')}</td>
                     <td data-label="傳票號碼" className="px-4 py-2.5 whitespace-nowrap">
-                      {i === 0 && <button onClick={ev => { ev.stopPropagation(); setEditing(e); }} className="font-mono text-xs text-gray-800 hover:text-temple-red underline underline-offset-4 decoration-gray-300">{e.entryNo}</button>}
+                      {i === 0 && <button onClick={ev => { ev.stopPropagation(); openEntry(e); }} className="font-mono text-xs text-gray-800 hover:text-temple-red underline underline-offset-4 decoration-gray-300">{e.entryNo}</button>}
                       {/* 手機版每筆分錄是一張卡片，第二筆起也要看得出是哪張傳票 */}
                       {i > 0 && <span className="lg:hidden font-mono text-xs text-gray-500">{e.entryNo}</span>}
                       {i === 0 && e.isVoid && <span className="ml-1.5 text-xs text-gray-500">已作廢</span>}
                       {i === 0 && !e.isVoid && diff > 0 && <span className="block text-xs text-red-600">差異 {nt(diff)}</span>}
                     </td>
+                    <td data-label="活動" className="px-4 py-2.5 text-gray-600">{i === 0 && (e.isOpening ? '開帳' : e.event || dash)}</td>
                     <td data-label="會計項目" className="px-4 py-2.5 text-gray-800">{accountName.get(l.accountId) ?? dash}</td>
                     <td data-label="廠商" className="px-4 py-2.5 text-gray-600">{vendorName.get(l.vendorId) ?? dash}</td>
                     <td data-label="摘要" className="px-4 py-2.5 text-gray-600">{l.summary || dash}</td>
@@ -261,7 +303,9 @@ const AdminJournalTab: React.FC = () => {
       </div>
 
       {editing && <JournalEditor entry={editing === 'new' ? null : editing} entries={entries} accounts={accounts} vendors={vendors}
-        reloadVendors={reloadVendors} onClose={() => setEditing(null)} onSaved={load} />}
+        reloadVendors={reloadVendors} reloadAccounts={reloadAccounts} onClose={() => setEditing(null)} onSaved={load} />}
+      {openingOpen && <JournalOpeningDialog entry={opening} entries={entries} accounts={accounts} onClose={() => setOpeningOpen(false)} onSaved={load} />}
+      {accountsOpen && <AdminAccountsDialog accounts={accounts} vendors={vendors} reloadVendors={reloadVendors} onClose={() => setAccountsOpen(false)} onSaved={reloadAccounts} />}
       {vendorsOpen && <AdminVendorsDialog vendors={vendors} onClose={() => setVendorsOpen(false)} onSaved={reloadVendors} />}
     </div>
   );
