@@ -11,6 +11,11 @@ import AdminMemoriesTab from './AdminMemoriesTab';
 import AdminHomeVideoSection from './AdminHomeVideoSection';
 import AdminScriptureFullText from './AdminScriptureFullText';
 import AdminVouchersTab from './AdminVouchersTab';
+import VoucherEditor from './VoucherEditor';
+import VoucherPrint from './VoucherPrint';
+import AdminExpensesTab from './AdminExpensesTab';
+import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
+import { getVouchers, getAccountingAccounts, updateVoucher } from '../services/vouchers';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
@@ -31,7 +36,7 @@ import { buildFahuiSheets } from '../services/fahuiWorkbook';
 import AdminHelpChat from './AdminHelpChat';
 import { buildDevoteeRoster, toNameKey, toBirthKey, DevoteeOverride, DevoteeRecord, DevoteeRow, RosterSources } from '../services/devoteeRoster';
 import { readChoiceTag, parseChoiceLines, formatChoiceLines, lampSeasonStart, choiceFor, withChoiceTag, remainingFor, type LampChoices } from '../services/lampChoice';
-import { RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
+import { AccountingAccount, VoucherRecord, RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
 import {
   ArrowLeft, RefreshCw, Calendar, Clock, User, Phone,
   FileText, CheckCircle, XCircle, Clock3, LayoutDashboard,
@@ -42,7 +47,7 @@ import {
   ChevronUp, ChevronsUpDown, CalendarClock, Activity, Sparkles, MapPin, Baby, ShowerHead,
   Eye, EyeOff, ShoppingBag, Wrench, Receipt, Send, Check, Home, Route} from 'lucide-react';
 
-type Tab = 'memories' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent' | 'tour';
+type Tab = 'memories' | 'expenses' | 'vouchers' | 'traffic' | 'feasts' | 'analytics' | 'social' | 'siteinfo' | 'about' | 'relocation' | 'faq' | 'overview' | 'fahui' | 'volunteer' | 'roster' | 'bookings' | 'donations' | 'repairs' | 'members' | 'bulletins' | 'photos' | 'deities' | 'scripture' | 'lamps' | 'blessings' | 'receivables' | 'shower' | 'urgent' | 'tour';
 
 interface AdminDashboardProps {
   onBack: () => void;
@@ -2684,7 +2689,7 @@ const REMIND_KEYS = [
  *   0. 四張數字卡——遷址累積金額／本月報名筆數／本月新信眾／會員人數（算法見 `overviewStats`）
  *   1. 今天要做的事——還要廟方動手的事（紅點那幾項）＋可提醒的信眾
  *   2. 近期行程——未來一週的問事場次、祈福活動、神明聖誕
- *   3. 本月款項——只給看得到「應收管理」的角色（admin／finance），staff 看不到
+ *   3. 本月款項——只給看得到「收入管理」的角色（admin／finance），staff 看不到
  *   4. 最新報名——問事／點燈／祈福／捐獻各最新 5 筆
  *   5. LINE 官方帳號導流
  *
@@ -2741,7 +2746,7 @@ const OverviewTab = ({
   onNavigate:            (tab: Tab) => void;
   /** 這個角色進得去那一頁嗎（近期行程的項目進不去就不給點） */
   canOpen:               (tab: Tab) => boolean;
-  /** 本月款項：只有看得到應收管理的角色才顯示 */
+  /** 本月款項：只有看得到收入管理的角色才顯示 */
   showMoney:             boolean;
   blessingEvents:        BlessingEventRecord[];
   blessingRegistrations: BlessingRegistrationRecord[];
@@ -2888,7 +2893,7 @@ const OverviewTab = ({
     return { days, today: from };
   }, [sessions, sessionCounts, feasts, blessingEvents, blessingRegistrations, fahuiRegistrations]);
 
-  // ── 本月款項：與應收管理同一支 buildIncomeRows，不另算 ──
+  // ── 本月款項：與收入管理同一支 buildIncomeRows，不另算 ──
   const money = useMemo(() => {
     if (!showMoney) return null;
     const rows = buildIncomeRows({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations });
@@ -3189,11 +3194,11 @@ const OverviewTab = ({
         )}
       </section>
 
-      {/* ── 3. 本月款項（admin／finance；staff 看不到應收管理，所以整塊不出現） ── */}
+      {/* ── 3. 本月款項（admin／finance；staff 看不到收入管理，所以整塊不出現） ── */}
       {money && (
         <section className={sectionCls}>
           <h3 className={headCls}><Banknote className="w-4 h-4 text-temple-red" aria-hidden="true" />{money.month} 月款項</h3>
-          {/* 整塊點下去到應收管理。button 裡只能放 phrasing content，所以全部用 span */}
+          {/* 整塊點下去到收入管理。button 裡只能放 phrasing content，所以全部用 span */}
           <button type="button" onClick={() => onNavigate('receivables')} className="w-full text-left group">
             <span className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <span className="block rounded-xl bg-temple-gold/10 px-3.5 py-3 min-w-0">
@@ -3215,9 +3220,9 @@ const OverviewTab = ({
             </span>
             {/* 口徑要講清楚（同流量來源那條）：不寫的話會被當成收入看 */}
             <span className="mt-1.5 block text-xs text-gray-400">
-              依報名日期歸月、不含已取消；是「報名金額」不是已入帳。已收款／待匯款是這些報名目前的收款狀態，與應收管理同一套算法。
+              依報名日期歸月、不含已取消；是「報名金額」不是已入帳。已收款／待匯款是這些報名目前的收款狀態，與收入管理同一套算法。
             </span>
-            <span className="mt-2 flex items-center gap-1 text-sm text-temple-red group-hover:underline">到應收管理<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></span>
+            <span className="mt-2 flex items-center gap-1 text-sm text-temple-red group-hover:underline">到收入管理<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></span>
           </button>
         </section>
       )}
@@ -4145,7 +4150,7 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                           label: d.contactLabel, phone: d.phone, createdAt: d.createdAt }} />
                       )}
                     </td>
-                    {/* 收款按鈕直接放在名單上（2026-11-18）：原本只有應收管理改得了，捐獻管理的紅點寫「N 待匯款」卻沒有地方按 */}
+                    {/* 收款按鈕直接放在名單上（2026-11-18）：原本只有收入管理改得了，捐獻管理的紅點寫「N 待匯款」卻沒有地方按 */}
                     <td data-label="收款" className="px-3 py-4" onClick={e => e.stopPropagation()}>
                       <div className="flex flex-col items-end lg:items-start gap-1.5">
                         {/* 待匯款不再另掛一顆「待匯款」：旁邊的「標記已收款」已經說了同一件事（2026-11-28 廟方：優化） */}
@@ -7977,9 +7982,9 @@ const RepairProjectsTab = ({ onRefresh }: { onRefresh: () => void }) => {
   );
 };
 
-// ─── 應收的列（應收管理與總覽「本月款項」共用）──────────────────────────────
+// ─── 應收的列（收入管理與總覽「本月款項」共用）──────────────────────────────
 /**
- * 把點燈／祈福／法會／捐獻四張表攤成同一種收款列。**應收管理與總覽共用這一支**，
+ * 把點燈／祈福／法會／捐獻四張表攤成同一種收款列。**收入管理與總覽共用這一支**，
  * 兩頁的金額與收款狀態才不會各算各的（2026-11-18 從 ReceivablesTab 抽出）。
  * 金額一律走 services/serviceAmount.ts。
  */
@@ -8002,25 +8007,26 @@ type IncomeRow = {
 /**
  * 刪除報名或捐款前的確認（2026-11-29 廟方：「如果要刪除報名、捐款，要有提示確認」）。
  * 原本只有「確定刪除此報名？」，看不出刪的是誰、多少錢；已收款的更要多問一句。
- * 刪掉的會由資料庫觸發器存進 deleted_registrations（應收管理 →「已刪除」看得到），開過收據的觸發器直接擋。
+ * 刪掉的會由資料庫觸發器存進 deleted_registrations（收入管理 →「已刪除」看得到），開過收據的觸發器直接擋。
  */
 const confirmDeleteRecord = (what: string, paid?: boolean): boolean => confirm(
   `確定要刪除這一筆？\n\n${what}\n\n`
   + (paid ? '⚠ 這筆已經標記「已收款」，刪除前請確認是否要退款。\n\n' : '')
-  + '刪除後名單、應收與統計都不再算它，但「應收管理 → 已刪除」會留一份紀錄可查。\n已開過收據的不能刪（收據只能作廢）。');
+  + '刪除後名單、收入與統計都不再算它，但「收入管理 → 已刪除」會留一份紀錄可查。\n已開過收據的不能刪（收據只能作廢）。');
 /** 觸發器擋下（開過收據）時把它的說明原樣給人看，其他錯誤給通用訊息 */
 const deleteErrorText = (e: unknown): string => {
   const m = (e as { message?: string } | null)?.message ?? '';
   return /收據/.test(m) ? m : '刪除失敗，請再試一次';
 };
 
-/** 服務類型徽章與收款徽章：應收管理與「報名與捐款紀錄」（PersonHistory）共用 */
-const typeBadge = (typeKey: IncomeRow['typeKey'] | 'booking', label: string) => {
+/** 服務類型徽章與收款徽章：收入管理與「報名與捐款紀錄」（PersonHistory）共用 */
+const typeBadge = (typeKey: IncomeRow['typeKey'] | 'booking' | 'other', label: string) => {
   const cls =
     typeKey === 'lamp'     ? 'bg-amber-100 text-amber-700' :
     typeKey === 'blessing' ? 'bg-purple-100 text-purple-700' :
     typeKey === 'fahui'    ? 'bg-rose-100 text-rose-700' :
     typeKey === 'booking'  ? 'bg-sky-100 text-sky-700' :
+    typeKey === 'other'    ? 'bg-gray-100 text-gray-700' :
                              'bg-green-100 text-green-700';
   // **whitespace-nowrap ＋ shrink-0 兩個都要**：前者擋字本身折行，
   // 後者擋 flex 容器把它壓窄（壓窄之後照樣會折）。少一個就會看到「祈／福」。
@@ -8043,7 +8049,7 @@ const payBadge = (pay: PayState) => {
  * 報名與捐款紀錄（廟方 2026-11-29：「信眾管理、會員管理，要能看到該信眾與會員的歷史報名、捐款紀錄」）。
  * 信眾資訊的「檢視」視窗與會員詳情共用這一份。
  *
- * - 點燈／祈福／法會／捐獻一律吃 `buildIncomeRows()` 攤平的列：金額、收款狀態跟應收管理是同一套算法
+ * - 點燈／祈福／法會／捐獻一律吃 `buildIncomeRows()` 攤平的列：金額、收款狀態跟收入管理是同一套算法
  *   （紅線：款項彙總不可另寫算法）。問事沒有金額，另外接。
  * - **誰的紀錄由呼叫端決定**：信眾資訊用名冊每一筆的 `ref`（事實），會員用電話（同一支電話的家人也會進來，
  *   所以每一列都印報名時的姓名與稱謂，不假設是他本人）。
@@ -8181,10 +8187,11 @@ function buildIncomeRows(src: {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
-// ─── ReceivablesTab（應收管理）────────────────────────────────────────────────
+// ─── ReceivablesTab（收入管理）────────────────────────────────────────────────
 
 /**
- * 後台「應收管理」——**財務的作業頁**（2026-10-30 大改）。
+ * 後台「收入管理」——**財務的作業頁**（2026-10-30 大改；原名「應收管理」，廟方 2026-12-15 改名）。
+ * 報名類收入自動進來；其他收入是選了科目的收入憑證（見 AdminIncomeLink.tsx）。
  *
  * ── 這一頁在做什麼 ──
  * 廟方 2026-10-30：「暫時不用線上金流，財務必須要用很多張 excel 表來記錄，
@@ -8216,7 +8223,7 @@ function buildIncomeRows(src: {
  * 而且**未核對的不進待辦清單**——那會是一整頁假的待辦。
  */
 /**
- * 應收管理的「已刪除」（2026-11-29）。資料庫在刪除前把整列存進 deleted_registrations（觸發器），
+ * 收入管理的「已刪除」（2026-11-29）。資料庫在刪除前把整列存進 deleted_registrations（觸發器），
  * 這裡只讀、不能還原——要還原請走 SQL。**刪除前已收款的特別標紅**：那是錢收了、名單卻不見了，財務最要看的一種。
  */
 const DeletedIncomeList = ({ items }: { items: Array<{ row: IncomeRow; d: DeletedRegistration }> }) => {
@@ -8225,7 +8232,7 @@ const DeletedIncomeList = ({ items }: { items: Array<{ row: IncomeRow; d: Delete
   return (
     <div>
       <p className="px-4 py-2 bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
-        這些已經從名單刪除，不算進應收與統計，只留紀錄備查。
+        這些已經從名單刪除，不算進收入與統計，只留紀錄備查。
         {paidSum > 0 && <span className="text-red-700 font-medium">　其中刪除前已收款的合計 NT$ {paidSum.toLocaleString()}，請確認是否已退款。</span>}
       </p>
       <ul className="divide-y divide-gray-100">
@@ -8266,7 +8273,7 @@ const ReceivablesTab: React.FC<{
   memberProfiles:        MemberProfileRecord[];
   onRefresh:             () => void;
 }> = ({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations, memberProfiles, onRefresh }) => {
-  const [filter, setFilter] = useState<'all' | 'lamp' | 'blessing' | 'fahui' | 'donation'>('all');
+  const [filter, setFilter] = useState<'all' | 'lamp' | 'blessing' | 'fahui' | 'donation' | 'other'>('all');
   const receivableRows = useOpenRows();
   /** 預設只看待收款——這是工作清單，不是報表 */
   const [payFilter, setPayFilter] = useState<'pending' | 'paid' | 'all' | 'deleted'>('pending');
@@ -8274,6 +8281,18 @@ const ReceivablesTab: React.FC<{
    *  名單一變就重抓：剛在別的分頁刪掉的，切過來要看得到 */
   const [deleted, setDeleted] = useState<DeletedRegistration[]>([]);
   useEffect(() => { getDeletedRegistrations().then(setDeleted); }, [lampRegistrations, blessingRegistrations, fahuiRegistrations, donations]);
+  /** 其他收入（選了科目、不是從報名帶來的收入憑證），廟方 2026-12-15 */
+  const [vouchers, setVouchers] = useState<VoucherRecord[]>([]);
+  const [accounts, setAccounts] = useState<AccountingAccount[]>([]);
+  const [otherFailed, setOtherFailed] = useState(false);
+  const [addingOther, setAddingOther] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState<VoucherRecord | null>(null);
+  const [printingVoucher, setPrintingVoucher] = useState<VoucherRecord | null>(null);
+  const loadOther = () => Promise.all([getVouchers(), getAccountingAccounts(true)])
+    .then(([v, a]) => { setVouchers(v); setAccounts(a); setOtherFailed(false); })
+    .catch(() => setOtherFailed(true));
+  useEffect(() => { void loadOther(); }, [donations]); // 上方「重新整理」會換掉 donations，跟著重抓
+  const otherRows = useMemo(() => otherIncomeRows(vouchers, accounts), [vouchers, accounts]);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   /** 法會展開對帳欄位的那一列 */
@@ -8363,6 +8382,18 @@ const ReceivablesTab: React.FC<{
     return r;
   }, [rows, filter, payFilter, search]);
 
+  const filteredOther = useMemo(() => {
+    if (payFilter === 'deleted' || (filter !== 'all' && filter !== 'other')) return [] as OtherIncomeRow[];
+    const q = search.trim().toLowerCase();
+    return otherRows.filter(r => (payFilter === 'all' || r.pay === payFilter)
+      && (!q || [r.name, r.summary, r.account].some(t => t.toLowerCase().includes(q))));
+  }, [otherRows, filter, payFilter, search]);
+  /** 兩種列照日期混排（filtered 本來就是新到舊） */
+  const shown = useMemo(() => [
+    ...filtered.map(row => ({ at: new Date(row.date).getTime(), row, other: null as OtherIncomeRow | null })),
+    ...filteredOther.map(other => ({ at: new Date(`${other.date}T00:00:00`).getTime(), row: null as IncomeRow | null, other })),
+  ].sort((a, b) => b.at - a.at), [filtered, filteredOther]);
+
   /** 勾起來的那幾列。**從 rows 取不是從 filtered 取**：換了篩選條件之後，
    *  已經勾好的列不該因為暫時被篩掉就消失，否則勾到一半改個篩選就全沒了。 */
   const pickedRows = useMemo(() => rows.filter(r => picked.has(r.id)), [rows, picked]);
@@ -8418,6 +8449,18 @@ const ReceivablesTab: React.FC<{
 
   const sum = (pred: (r: IncomeRow) => boolean) =>
     rows.filter(pred).reduce((s, r) => s + r.amount, 0);
+  const otherSum = (pay?: OtherIncomeRow['pay']) =>
+    otherRows.filter(r => !pay || r.pay === pay).reduce((s, r) => s + r.amount, 0);
+  const otherPending = otherRows.filter(r => r.pay === 'pending').length;
+  const setOtherPaid = async (o: OtherIncomeRow) => {
+    const n = o.voucher.items.length;
+    if (n > 1 && !confirm(`這張憑證有 ${n} 筆明細，會一起改成${o.pay === 'paid' ? '待收款' : '已收款'}，確定嗎？`)) return;
+    setBusyId(o.id);
+    try {
+      await updateVoucher(o.voucher.id, { ...o.voucher, status: o.pay === 'paid' ? 'draft' : 'confirmed' });
+      await loadOther();
+    } catch { alert('更新收款狀態失敗'); } finally { setBusyId(null); }
+  };
   const pendingRows   = useMemo(() => rows.filter(r => r.pay === 'pending'), [rows]);
   const totalPending  = useMemo(() => sum(r => r.pay === 'pending'), [rows]);
   const totalPaid     = useMemo(() => sum(r => r.pay === 'paid'), [rows]);
@@ -8482,12 +8525,12 @@ const ReceivablesTab: React.FC<{
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-yellow-200 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">待收款</p>
-          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-yellow-700">NT$ {totalPending.toLocaleString()}</p>
-          <p className="text-[11px] text-gray-400 mt-0.5">{pendingRows.length} 筆等著核對</p>
+          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-yellow-700">NT$ {(totalPending + otherSum('pending')).toLocaleString()}</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">{pendingRows.length + otherPending} 筆等著核對</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">已收款</p>
-          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-green-600">NT$ {totalPaid.toLocaleString()}</p>
+          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-green-600">NT$ {(totalPaid + otherSum('paid')).toLocaleString()}</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">未核對</p>
@@ -8496,8 +8539,8 @@ const ReceivablesTab: React.FC<{
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">全部收入</p>
-          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-temple-red">NT$ {sum(() => true).toLocaleString()}</p>
-          <p className="text-[11px] text-gray-400 mt-0.5">報名金額，不是已入帳</p>
+          <p className="text-lg sm:text-2xl font-bold whitespace-nowrap text-temple-red">NT$ {(sum(r => r.pay !== 'cancelled') + otherSum()).toLocaleString()}</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">含待收款，不含已取消</p>
         </div>
       </div>
 
@@ -8533,14 +8576,14 @@ const ReceivablesTab: React.FC<{
                 className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
                   payFilter === key ? 'bg-temple-red text-white' : 'text-gray-500 hover:bg-gray-100'
                 }`}>
-                {key === 'pending' ? `待收款 ${pendingRows.length}` : key === 'paid' ? '已收款' : key === 'all' ? '全部' : `已刪除 ${deleted.length}`}
+                {key === 'pending' ? `待收款 ${pendingRows.length + otherPending}` : key === 'paid' ? '已收款' : key === 'all' ? '全部' : `已刪除 ${deleted.length}`}
               </button>
             ))}
           </div>
           <div className="w-px h-6 bg-gray-200" />
           <div className="flex gap-1">
-            {(['all', 'lamp', 'blessing', 'fahui', 'donation'] as const).map(key => {
-              const label = key === 'all' ? '全部' : key === 'lamp' ? '點燈' : key === 'blessing' ? '祈福' : key === 'fahui' ? '法會' : '捐獻';
+            {(['all', 'lamp', 'blessing', 'fahui', 'donation', 'other'] as const).map(key => {
+              const label = { all: '全部', lamp: '點燈', blessing: '祈福', fahui: '法會', donation: '捐獻', other: '其他' }[key];
               return (
                 <button key={key} onClick={() => setFilter(key)}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
@@ -8570,6 +8613,10 @@ const ReceivablesTab: React.FC<{
                 className="ml-2 text-xs text-gray-400 hover:text-gray-700 underline">清除</button>
             </span>
           )}
+          <button onClick={() => setAddingOther(true)}
+            className="px-4 py-2 rounded-xl text-sm font-medium border border-temple-red/40 text-temple-red hover:bg-temple-red/5 whitespace-nowrap inline-flex items-center gap-1.5">
+            <Plus className="w-4 h-4" aria-hidden="true" />其他收入
+          </button>
           {payFilter !== 'deleted' && (
           <button onClick={() => pickedRows.length > 0 && setIssuing(true)}
             disabled={pickedRows.length === 0}
@@ -8585,6 +8632,7 @@ const ReceivablesTab: React.FC<{
           )}
         </div>
 
+        {otherFailed && <p role="alert" className="px-4 py-2 bg-red-50 text-xs text-red-700">其他收入讀取失敗，目前的合計不含其他收入，請重新整理。</p>}
         {/* 沒勾選時講一句，不要讓人對著一顆灰掉的按鈕猜 */}
         {pickedRows.length === 0 && filtered.length > 0 && (
           <p className="px-4 py-2 bg-amber-50/60 border-b border-amber-100 text-xs text-amber-800">
@@ -8631,11 +8679,41 @@ const ReceivablesTab: React.FC<{
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {shown.length === 0 ? (
                 <tr><td colSpan={8} className="text-center text-gray-400 py-16">
                   {payFilter === 'pending' ? '待收款的都處理完了' : '暫無資料'}
                 </td></tr>
-              ) : filtered.map(row => {
+              ) : shown.map(({ row, other }) => {
+                if (other) return (
+                  <tr key={other.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                    <td className="px-4 py-3" />
+                    <td data-label="日期" className="px-5 py-3 text-gray-400 whitespace-nowrap text-xs">{other.date.replace(/-/g, '/')}</td>
+                    <td data-label="姓名" className="px-5 py-3 font-medium text-gray-800 whitespace-nowrap">{other.name || <Dash />}</td>
+                    <td data-label="電話" data-more className="px-5 py-3 text-gray-500"><Dash /></td>
+                    <td data-label="項目" className="px-5 py-3 max-w-[220px]">
+                      <div className="flex items-center gap-2">
+                        {typeBadge('other', '其他')}
+                        <span className="text-gray-600 truncate" title={`${other.account}　${other.summary}`}>{other.account}{other.summary && `－${other.summary}`}</span>
+                      </div>
+                    </td>
+                    <td data-label="金額" className="px-5 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">NT$ {other.amount.toLocaleString()}</td>
+                    <td data-label="狀態" className="px-5 py-3 whitespace-nowrap">{other.pay === 'paid' && payBadge('paid')}</td>
+                    <td data-label="操作" className="px-5 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <button onClick={() => setOtherPaid(other)} disabled={busyId === other.id}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 ${
+                            other.pay === 'paid' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-temple-red text-white hover:bg-[#5C4310]'}`}>
+                          {other.pay === 'paid' ? '改回待收款' : '標記已收款'}
+                        </button>
+                        <button onClick={() => setEditingVoucher(other.voucher)} title="開啟這張收入憑證"
+                          className="px-2.5 py-1.5 rounded-lg text-xs border border-gray-200 text-gray-600 hover:bg-gray-50 font-mono">
+                          {other.voucher.voucherNo}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+                if (!row) return null;
                 const busy = busyId === row.id;
                 return (
                   <React.Fragment key={row.id}>
@@ -8736,15 +8814,22 @@ const ReceivablesTab: React.FC<{
         </div>
         )}
 
-        {filtered.length > 0 && (
+        {shown.length > 0 && (
           <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50/40">
-            <p className="text-sm text-gray-400">共 {filtered.length} 筆</p>
+            <p className="text-sm text-gray-400">共 {shown.length} 筆</p>
             <p className="text-sm font-semibold text-gray-700">
-              篩選合計：NT$ {filtered.reduce((s, r) => s + r.amount, 0).toLocaleString()}
+              篩選合計：NT$ {shown.reduce((s, x) => s + (x.row ?? x.other!).amount, 0).toLocaleString()}
             </p>
           </div>
         )}
       </div>
+
+      {addingOther && <ManualEntryDialog direction="income" accounts={accounts} onClose={() => setAddingOther(false)} onSaved={loadOther} />}
+      {editingVoucher && (
+        <VoucherEditor voucher={editingVoucher} accounts={accounts} onClose={() => setEditingVoucher(null)} onSaved={loadOther}
+          onPrint={v => { setEditingVoucher(null); setPrintingVoucher(v); }} />
+      )}
+      {printingVoucher && <VoucherPrint voucher={printingVoucher} accounts={accounts} onDone={() => setPrintingVoucher(null)} />}
 
       {reprint && (
         <ReceiptPrint receipt={reprint} temple={temple} onDone={() => setReprint(null)} />
@@ -8827,7 +8912,7 @@ const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, bless
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
 
-  // 金額的算法與應收管理那頁一致（ReceivablesTab），不要另立一套：
+  // 金額的算法與收入管理那頁一致（ReceivablesTab），不要另立一套：
   // 點燈的金額不在報名紀錄上，要去 lampConfigs 對；祈福是方案費加上加購。
   const { rows, untracked } = useMemo(() => {
     // 已取消的報名一律不計：它既不是收入，也不算成功的轉換，
@@ -8835,7 +8920,7 @@ const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, bless
     const all: Array<Omit<TrafficRow, 'source'> & { source?: string }> = [
       ...bookings.filter(r => r.status !== BookingStatus.CANCELLED)
         .map(r => ({ service: '問事', name: r.name, amount: 0, source: r.source, createdAt: r.createdAt })),
-      // 金額與應收管理共用同一支（services/serviceAmount.ts），兩頁對不起來就沒人信
+      // 金額與收入管理共用同一支（services/serviceAmount.ts），兩頁對不起來就沒人信
       ...lampRegistrations.filter(r => r.status !== LampRegistrationStatus.CANCELLED).map(r => ({
         service: '點燈', name: r.name,
         amount: lampAmount(r, lampConfigs),
@@ -8918,7 +9003,7 @@ const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, bless
       {/* 講清楚金額的口徑。不寫的話「報名金額」很容易被當成「已入帳」，
           而法會的待匯款、點燈的待處理都還沒收到錢。 */}
       <p className="text-xs text-gray-400 mb-4 leading-relaxed">
-        金額是報名當下的應付金額（法會含待匯款），實際入帳請看「應收管理」；已取消的報名不計入。
+        金額是報名當下的應付金額（法會含待匯款），實際入帳請看「收入管理」；已取消的報名不計入。
         問事與志工沒有金額，只計筆數。
       </p>
 
@@ -9123,7 +9208,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
   useEffect(() => { fetchAll(true); }, []);
 
   // 感謝狀合開要看得到四種服務的每一筆（同一個編號＝同一張，見 AdminThanks.tsx）
-  // 信眾資訊、會員詳情的「報名與捐款紀錄」（PersonHistory）也吃這一份，金額與狀態跟應收管理同一套
+  // 信眾資訊、會員詳情的「報名與捐款紀錄」（PersonHistory）也吃這一份，金額與狀態跟收入管理同一套
   const incomeAll = useMemo(
     () => buildIncomeRows({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations }),
     [lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations]);
@@ -9164,8 +9249,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     { key: 'blessings', label: '祈福管理',   icon: <Sparkles className="w-4 h-4" /> },
     { key: 'repairs',   label: '修復專案',   icon: <Wrench className="w-4 h-4" /> },
     { key: 'donations',    label: '捐獻管理',   icon: <HeartHandshake className="w-4 h-4" /> },
-    { key: 'receivables', label: '應收管理',   icon: <Banknote className="w-4 h-4" /> },
-    { key: 'vouchers',    label: '財務憑證',   icon: <Receipt className="w-4 h-4" /> },
+    { key: 'receivables', label: '收入管理',   icon: <Banknote className="w-4 h-4" /> },
+    { key: 'expenses',    label: '支出管理',   icon: <ShoppingBag className="w-4 h-4" /> },
+    { key: 'vouchers',    label: '收支管理',   icon: <Receipt className="w-4 h-4" /> },
     { key: 'traffic',     label: '流量來源',   icon: <TrendingUp className="w-4 h-4" /> },
     { key: 'about',       label: '關於我們',   icon: <FileText className="w-4 h-4" /> },
     { key: 'relocation',  label: '遷址募款',   icon: <HeartHandshake className="w-4 h-4" /> },
@@ -9264,7 +9350,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
      * 就不一致（名單與帳務的 roster/members、網站內容的 shower 都差一位）。
      * 改成以 keys 為準的同時把它們設回原樣——**廟方每天在用的選單，沒有被要求就不要動**。
      */
-    { title: '名單與帳務', keys: ['members', 'roster', 'repairs', 'receivables', 'vouchers', 'traffic'] },
+    { title: '名單與帳務', keys: ['members', 'roster', 'repairs', 'receivables', 'expenses', 'vouchers', 'traffic'] },
     { title: '網站內容',   keys: ['bulletins', 'deities', 'about', 'memories', 'relocation', 'faq', 'feasts', 'shower', 'photos', 'scripture'] },
     { title: '系統設定',   keys: ['siteinfo', 'analytics', 'social'] },
   ];
@@ -9465,7 +9551,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'blessings' && <BlessingsTab events={blessingEvents} registrations={blessingRegistrations} onRefresh={fetchAll} memberProfiles={memberProfiles}
                 fahuiRegistrations={fahuiRegistrations} fahuiFailed={fahuiFailed} />}
               {tab === 'repairs'      && <RepairProjectsTab onRefresh={fetchAll} />}
-              {tab === 'vouchers'    && <AdminVouchersTab />}
+              {tab === 'expenses'    && <AdminExpensesTab refreshKey={incomeAll} />}
+              {tab === 'vouchers'    && <AdminVouchersTab income={incomeAll} />}
               {tab === 'traffic'     && <TrafficTab bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} volunteerRegistrations={volunteerRegistrations} />}
               {tab === 'receivables' && <ReceivablesTab lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} donations={donations} memberProfiles={memberProfiles} onRefresh={() => fetchAll()} />}
             </>

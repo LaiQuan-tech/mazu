@@ -117,7 +117,7 @@ vercel --prod --yes  # 部署正式站（已連結專案 machu）
 ## 未完成待辦（細節 docs/handbook/todo.md）
 
 - 7 支 2026-10 的 SQL 是否執行過待確認：blessing_contact_label、member_auth_email、registration_email、notify_features_2026_10、lamp_blessing_payment_status、fahui_member_read、relocation_donation_fields。
-- 後台「關於我們」第二卡數字、收入憑證選取介面。
+- 後台「關於我們」第二卡數字。
 
 ## 維護規則
 

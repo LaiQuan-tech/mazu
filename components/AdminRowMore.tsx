@@ -12,7 +12,7 @@ import { ChevronDown } from 'lucide-react';
  *     <RowMoreCell open={rows.isOpen(id)} onToggle={() => rows.toggle(id)} hint="地址、備註" />
  *   </tr>
  *
- * 只影響手機卡片。桌機的欄位一格都沒少——應收管理那張廟方 2026-10-30 明確要八欄全開，
+ * 只影響手機卡片。桌機的欄位一格都沒少——收入管理那張廟方 2026-10-30 明確要八欄全開，
  * 信眾資訊的桌機欄位則由它自己的「更多欄位」開關管。收折的規則在 index.css 的 admin-table 那段。
  *
  * 開關那一格桌機上是 display:none，所以不必在表頭補一個 th，欄位不會錯位。

@@ -85,7 +85,7 @@ const normalizeLampStatus = (raw: unknown): LampRegistrationStatus => {
  * 捐獻的狀態在資料庫裡有兩種寫法（2026-11-17 查線上資料：`pending` 4 筆、`待匯款` 1 筆）。
  * `pending` 是那一欄**原本就有的預設值**——donation_payment_status.sql 用的是 ADD COLUMN IF NOT EXISTS，
  * 欄位早就存在、預設值沒被換掉，而 submitDonation 又沒有明寫 status，於是每一筆新捐款都是英文的 pending。
- * 後台紅點與捐獻清單比對的是中文列舉，英文那幾筆就整個漏掉（應收管理是用「不是已收款也不是已取消」判斷，所以剛好沒漏）。
+ * 後台紅點與捐獻清單比對的是中文列舉，英文那幾筆就整個漏掉（收入管理是用「不是已收款也不是已取消」判斷，所以剛好沒漏）。
  * 讀取端折成中文；NULL 維持 undefined（從未核對過，不是「還沒收到」）。
  */
 const normalizeDonationStatus = (raw: unknown): DonationStatus | undefined => {
@@ -3411,7 +3411,7 @@ export interface DeletedRegistration {
   deletedBy?: string;
 }
 
-/** 應收管理的「已刪除」。表還沒建（SQL 還沒跑）時回空陣列，不讓整個後台壞掉 */
+/** 收入管理的「已刪除」。表還沒建（SQL 還沒跑）時回空陣列，不讓整個後台壞掉 */
 export const getDeletedRegistrations = async (): Promise<DeletedRegistration[]> => {
   const { data, error } = await supabase.from('deleted_registrations').select('*').order('deleted_at', { ascending: false }).limit(500);
   if (error) { if (isMissing(error)) return []; console.error(error); return []; }

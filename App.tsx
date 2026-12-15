@@ -2786,7 +2786,7 @@ const App: React.FC = () => {
     if (!requirePhone()) return;
     if (!confirmSelfLabels(blessingPersons)) return;
     setBlessingStatus('loading');
-    // 加購金額已包含在報名記錄的 selected_addons 內，後台應收管理會直接計算；
+    // 加購金額已包含在報名記錄的 selected_addons 內，後台收入管理會直接計算；
     // 不再另寫一筆捐獻記錄，避免同一筆金額重複入帳。
     const ids = await submitSequentially(blessingPersons, (p: BlessingPersonEntry) => {
       const pkg = hasPackages ? blessingModal.packages.find(pk => pk.id === p.packageId) : undefined;
