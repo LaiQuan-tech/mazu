@@ -88,6 +88,29 @@ const todayIndex = (): number | null => {
 };
 
 const ymdTaipei = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+/** 廟名小標（11px 粗體＋左右內距）的寬度，畫面像素、乘 k 之前 */
+const labelW = (t: string) => t.length * 11.5 + 22;
+/** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
+type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
+/** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
+const relax = (bs: Box[]) => {
+  for (let it = 0; it < 80; it++) {
+    let moved = false;
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const A = bs[i], B = bs[j];
+      const ox = (A.w + B.w) / 2 + 4 - Math.abs(A.x - B.x);
+      const oy = Math.min(A.y, B.y) + 4 - Math.max(A.y - A.h, B.y - B.h);
+      if (ox <= 0 || oy <= 0) continue;
+      if (A.fixed && B.fixed) continue;
+      moved = true;
+      // 一邊固定就由另一邊全部讓開，否則各讓一半
+      const fa = A.fixed ? 0 : B.fixed ? 1 : 0.5, fb = 1 - fa;
+      if (ox < oy) { const d = (A.x <= B.x ? -1 : 1) * ox; A.x += d * fa; B.x -= d * fb; }
+      else { const d = (A.y <= B.y ? -1 : 1) * oy; A.y += d * fa; B.y -= d * fb; }
+    }
+    if (!moved) break;
+  }
+};
 const mapsHref = (name: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 const hmTaipei = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
@@ -283,24 +306,37 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const { w, h, top } = visibleRect();
     if (!w) return;
     const xs = idx.map(i => pins[i].x), ys = idx.map(i => pins[i].y);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    // 一根釘最多幾尊（＋跟著走的和聖壇媽祖），決定左右要留多寬
-    const most = Math.max(...idx.map(i => pins[i].stops.filter(n => n !== HOME).reduce((t, n) => t + (deityFiles[n]?.length ?? 0), 0))) + 1;
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    // 每根釘要畫幾尊（和聖壇媽祖另外算，站在她走到的那組右邊）
+    const faces = idx.map(i => pins[i].stops.filter(n => n !== HOME).reduce((t, n) => t + (deityFiles[n]?.length ?? 0), 0));
+    const FACE_W = 70;   // 一尊大約的寬度（高 84）
     const fits = (sc: number, withLabel: boolean) => {
       const k = Math.min(1.15, 0.5 + 0.7 * sc);
       const up = (84 + 16 + (withLabel ? 24 + 18 : 0)) * k + 8;   // 神明高＋跳動＋地名＋間距
-      const side = (most * 30 + 24) * k;
-      return { ok: (x1 - x0) * sc + side * 2 <= w - 16 && (y1 - y0) * sc + up + 16 <= h, up };
+      // 左右要留的寬度：神明或地名，取寬的。地名可能比合照寬很多（1/4 花蓮三間連寫約 25 字），
+      // 不算進去會被畫面邊緣切掉。同一天兩組靠太近會被推開（同 shift），所以用推開後的位置算；
+      // 媽祖一站一站走，走到哪組哪組就變寬，每一種都算、取最外圍（2026-12-15：1/9 臺南那組原本超出畫面右邊）
+      let left = Infinity, right = -Infinity;
+      idx.forEach((_, at) => {
+        const bs: Box[] = idx.map((i, n) => {
+          const half = Math.max(faces[n], 1) * FACE_W / 2, lw = withLabel ? labelW(pins[i].stops.join('、')) / 2 : 0;
+          const l = Math.max(half, lw), r = Math.max(half + (n === at && faces[n] ? FACE_W : 0), lw);
+          return { x: xs[n] * sc + (r - l) / 2 * k, y: ys[n] * sc, w: (l + r) * k, h: up };
+        });
+        relax(bs);
+        bs.forEach(b => { left = Math.min(left, b.x - b.w / 2); right = Math.max(right, b.x + b.w / 2); });
+      });
+      return { ok: right - left <= w - 16 && (y1 - y0) * sc + up + 16 <= h, up, midX: (left + right) / 2 };
     };
     let sc = 1.0, lab = true;
     for (; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, true).ok) break; }
     if (!fits(sc, true).ok) { lab = false; for (sc = 1.0; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, false).ok) break; } }
     sc = Math.max(sc, fitScale.current * 0.9);
-    const up = fits(sc, lab).up;
+    const { up, midX } = fits(sc, lab);
     // 範圍＝釘子（下緣）到神明頭頂（上緣），整塊放在看得到的區域正中
     const midY = top + up + ((h - up) - (y1 - y0) * sc) / 2;
     setAnimate(true);
-    setView({ s: sc, tx: w / 2 - ((x0 + x1) / 2) * sc, ty: midY - y0 * sc });
+    setView({ s: sc, tx: w / 2 - midX, ty: midY - y0 * sc });
   }, [visibleRect, fitAll]);
 
   // 第一次、以及畫面大小改變時：有選某一天就移到那天，否則整張
@@ -612,11 +648,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 重疊就往重疊比較少的方向各推一半，反覆幾次。回傳要多移的量（原圖像素）。
    */
   const shift = (() => {
-    // fixed：只有別人讓它、它自己不動（小圖釘上的廟名、起點小旗）
-    type B = { key: string; x: number; y: number; w: number; h: number; fixed?: boolean; bx?: number };
+    type B = Box & { key: string; bx?: number };
     const bs: B[] = [];
-    /** 廟名小標（11px 粗體＋左右內距）的寬度，畫面像素、乘 k 之前 */
-    const labelW = (t: string) => t.length * 11.5 + 22;
     const LABEL_H = 24;
     pins.forEach((p, pi) => {
       const n = facesOf(pi).length;
@@ -642,22 +675,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
     if (atHome) { const hl = labelOf(homePi); bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k, fixed: true }); }
     else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
-    for (let it = 0; it < 80; it++) {
-      let moved = false;
-      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
-        const A = bs[i], B = bs[j];
-        const ox = (A.w + B.w) / 2 + 4 - Math.abs(A.x - B.x);
-        const oy = Math.min(A.y, B.y) + 4 - Math.max(A.y - A.h, B.y - B.h);
-        if (ox <= 0 || oy <= 0) continue;
-        if (A.fixed && B.fixed) continue;
-        moved = true;
-        // 一邊固定就由另一邊全部讓開，否則各讓一半
-        const fa = A.fixed ? 0 : B.fixed ? 1 : 0.5, fb = 1 - fa;
-        if (ox < oy) { const d = (A.x <= B.x ? -1 : 1) * ox; A.x += d * fa; B.x -= d * fb; }
-        else { const d = (A.y <= B.y ? -1 : 1) * oy; A.y += d * fa; B.y -= d * fb; }
-      }
-      if (!moved) break;
-    }
+    relax(bs);
     const out = new Map<string, { dx: number; dy: number }>();
     bs.forEach(b => {
       if (b.fixed) return;
