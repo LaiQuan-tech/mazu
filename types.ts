@@ -974,6 +974,19 @@ export type VoucherDirection = 'expense' | 'income';
 export type VoucherStatus = 'draft' | 'confirmed' | 'void';
 export type AttachmentKind = '支出傳票' | '發票' | '收據' | '其他';
 
+/**
+ * 「無憑證」不是附件類型（附件一定有檔案，資料庫的 kind 也有 CHECK），記在憑證備註裡，
+ * 用「；」跟其他備註隔開。列印時備註本來就會印出來。
+ */
+export const NO_PROOF = '無憑證';
+const noteParts = (note: string) => note.split('；').map(x => x.trim()).filter(Boolean);
+export const isNoProof = (note: string): boolean => noteParts(note).includes(NO_PROOF);
+export const withNoProof = (note: string, on: boolean): string => {
+  if (isNoProof(note) === on) return note;
+  const rest = noteParts(note).filter(x => x !== NO_PROOF);
+  return (on ? [NO_PROOF, ...rest] : rest).join('；');
+};
+
 /** 收入憑證可以引用的業務紀錄來源。與 migration 的 CHECK 一致，改動要兩邊一起 */
 export type VoucherSourceTable =
   | 'donations' | 'lamp_registrations' | 'blessing_registrations'

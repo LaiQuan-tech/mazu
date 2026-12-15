@@ -23,7 +23,7 @@ import {
   getVouchers, createVoucher, suggestVoucherNo, todayLocal,
 } from '../services/vouchers';
 import {
-  VoucherRecord, VoucherDirection, voucherTotal,
+  VoucherRecord, VoucherDirection, voucherTotal, NO_PROOF, isNoProof,
 } from '../types';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
@@ -286,6 +286,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                             {!!v.attachments.length && (
                               <span className="inline-flex items-center gap-0.5 text-xs text-gray-400"><FileText className="w-3.5 h-3.5" aria-hidden="true" />{v.attachments.length}</span>
                             )}
+                            {!income_ && isNoProof(v.note) && <span className="text-xs text-gray-500">{NO_PROOF}</span>}
                             <button onClick={e => { e.stopPropagation(); setPrinting(v); }} aria-label="列印這張傳票"
                               className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><Printer className="w-4 h-4" /></button>
                           </span>

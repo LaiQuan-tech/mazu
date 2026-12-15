@@ -23,7 +23,7 @@ import {
 } from '../services/vouchers';
 import {
   AttachmentKind, VoucherRecord, VoucherItemData, VoucherStatus,
-  voucherTotal, VOUCHER_SOURCE_LABEL,
+  voucherTotal, VOUCHER_SOURCE_LABEL, NO_PROOF, isNoProof, withNoProof,
 } from '../types';
 
 /**
@@ -37,7 +37,9 @@ const inputBase =
   'px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red';
 const inputClass = `${inputBase} w-full`;
 
-const ATTACHMENT_KINDS: AttachmentKind[] = ['支出傳票', '發票', '收據', '其他'];
+/** 支出的憑證種類是廟方指定的四個（2026-12-16）。舊的「支出傳票」附件照常顯示，只是不再能選 */
+const EXPENSE_KINDS = ['發票', '收據', NO_PROOF, '其他'];
+const INCOME_KINDS = ['發票', '收據', '其他'];
 
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   draft: '草稿', confirmed: '已確認', void: '已作廢',
@@ -71,6 +73,13 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const isExpense = voucher.direction === 'expense';
+  const noProof = isExpense && isNoProof(head.note);
+  const pickKind = (k: string) => {
+    if (isExpense) setHead(h => ({ ...h, note: withNoProof(h.note, k === NO_PROOF) }));
+    if (k !== NO_PROOF) setKind(k as AttachmentKind);
+  };
 
   const total = voucherTotal(items);
   const readOnly = head.status === 'void';
@@ -240,9 +249,9 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
 
           {/* ── 附件 ── */}
           <div>
-            <h4 className="font-semibold text-gray-700 text-sm mb-2">附件</h4>
+            <h4 className="font-semibold text-gray-700 text-sm mb-2">{isExpense ? '支出憑證' : '附件'}</h4>
             <p className="text-xs text-gray-400 mb-3">
-              發票、收據、傳票影本。檔案存在私有空間，只有管理組與財務組看得到，
+              檔案存在私有空間，只有管理組與財務組看得到，
               且不會壓縮——發票上的統編與金額壓過就糊了。單檔上限
               {Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)}MB。
             </p>
@@ -266,19 +275,22 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
                   </button>
                 </div>
               ))}
-              {!attachments.length && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
+              {!attachments.length && !noProof && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="附件類型" className={`${inputBase} w-28 shrink-0`}
-                value={kind} onChange={e => setKind(e.target.value as AttachmentKind)}>
-                {ATTACHMENT_KINDS.map(k => <option key={k} value={k}>{k}</option>)}
+              <select aria-label="憑證種類" className={`${inputBase} w-28 shrink-0`} disabled={readOnly}
+                value={noProof ? NO_PROOF : kind} onChange={e => pickKind(e.target.value)}>
+                {(isExpense ? EXPENSE_KINDS : INCOME_KINDS).map(k => (
+                  <option key={k} value={k} disabled={k === NO_PROOF && attachments.length > 0}>{k}</option>
+                ))}
               </select>
-              <button onClick={() => fileRef.current?.click()} disabled={uploading || readOnly}
+              {noProof && <span className="text-sm text-gray-600">不用上傳檔案，按「儲存」會記在備註。</span>}
+              {!noProof && <button onClick={() => fileRef.current?.click()} disabled={uploading || readOnly}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50">
                 {uploading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
                 {uploading ? '上傳中…' : '選擇檔案'}
-              </button>
+              </button>}
               <input ref={fileRef} type="file" className="hidden"
                 accept="image/*,application/pdf"
                 onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />

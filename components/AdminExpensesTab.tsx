@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Search } from 'lucide-react';
 import { getVouchers, updateVoucher } from '../services/vouchers';
-import { VoucherRecord } from '../types';
+import { VoucherRecord, NO_PROOF, isNoProof } from '../types';
 import { ManualEntryDialog } from './AdminIncomeLink';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
@@ -130,6 +130,7 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
                         {r.voucher.voucherNo}
                         {r.voucher.attachments.length > 0 && <><FileText className="w-3.5 h-3.5" aria-hidden="true" />{r.voucher.attachments.length}</>}
                       </button>
+                      {isNoProof(r.voucher.note) && <span className="text-xs text-gray-500">{NO_PROOF}</span>}
                     </div>
                   </td>
                 </tr>

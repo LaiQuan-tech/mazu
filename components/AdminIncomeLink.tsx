@@ -22,6 +22,7 @@ import {
 import {
   VoucherDirection, VoucherItemData, VoucherRecord, VoucherStatus,
 } from '../types';
+import IncomeItemPicker from './IncomeItemPicker';
 import { isThanksRelative, thanksOwnerOf, type ThanksSource } from './AdminThanks';
 
 const nt = (n: number) => `NT$ ${n.toLocaleString()}`;
@@ -170,8 +171,9 @@ export const ManualEntryDialog: React.FC<{
           <button type="button" onClick={onClose} aria-label="關閉" className="p-2 -mr-2 text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-sm text-gray-500">{isIncome ? '報名、點燈、祈福、法會、捐獻會自動進來，不用在這裡重複登記。' : '儲存後點那一列的單號，可以上傳發票或印傳票。'}</p>
+        {isIncome && <IncomeItemPicker value={f.summary} onPick={summary => setF(p => ({ ...p, summary }))} />}
         <label className="block"><span className={label}>項目</span>
-          <input required autoFocus value={f.summary} placeholder={isIncome ? '例如：香油錢' : '例如：水電費'}
+          <input required autoFocus={!isIncome} value={f.summary} placeholder={isIncome ? '點上面的常用項目，或自己填' : '例如：水電費'}
             onChange={e => setF({ ...f, summary: e.target.value })} className={inputCls} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className={label}>日期</span>
