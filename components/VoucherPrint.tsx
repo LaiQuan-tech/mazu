@@ -14,8 +14,9 @@
  * 用 index.html 的 `@media print` 規則把畫面其他東西都藏起來，只留 `.voucher-print-root`。
  * 不另開視窗：另開視窗會失去樣式，而且會被瀏覽器的彈出視窗封鎖擋掉。
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccountingAccount, VoucherRecord, voucherTotal } from '../types';
+import { getAccountingAccounts } from '../services/vouchers';
 
 /** 單頭合計用七格（佰萬起），明細用六格（拾萬起）——與廟方那張表一致 */
 const HEAD_UNITS = ['佰萬', '拾萬', '萬', '仟', '佰', '拾', '元'];
@@ -42,14 +43,19 @@ const Cells: React.FC<{ amount: number; units: string[] }> = ({ amount, units })
 
 interface Props {
   voucher: VoucherRecord;
-  accounts: AccountingAccount[];
   onDone: () => void;
 }
 
-const VoucherPrint: React.FC<Props> = ({ voucher, accounts, onDone }) => {
+const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
+  /** 後台已不選科目（2026-12-16）；這一欄照廟方紙本保留，舊憑證印原本的科目，新的留白手寫 */
+  const hasAccount = voucher.items.some(it => it.accountId);
+  const [accounts, setAccounts] = useState<AccountingAccount[] | null>(hasAccount ? null : []);
+  useEffect(() => {
+    if (hasAccount) getAccountingAccounts(true).then(setAccounts).catch(() => setAccounts([]));
+  }, [hasAccount]);
   const total = voucherTotal(voucher.items);
   const accountOf = (id: string | null) => {
-    const a = accounts.find(x => x.id === id);
+    const a = accounts?.find(x => x.id === id);
     return a ? `${a.code} ${a.name}` : '';
   };
   const d = new Date(voucher.voucherDate || Date.now());
@@ -57,11 +63,12 @@ const VoucherPrint: React.FC<Props> = ({ voucher, accounts, onDone }) => {
 
   // 掛上就印，印完（或取消）就把畫面收回去
   useEffect(() => {
+    if (!accounts) return;
     const after = () => onDone();
     window.addEventListener('afterprint', after);
     const t = setTimeout(() => window.print(), 80);   // 等一次 paint，否則會印到空白
     return () => { window.removeEventListener('afterprint', after); clearTimeout(t); };
-  }, [onDone]);
+  }, [onDone, accounts]);
 
   return (
     <div className="voucher-print-root">

@@ -15,7 +15,7 @@ import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 import AdminExpensesTab from './AdminExpensesTab';
 import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
-import { getVouchers, getAccountingAccounts, updateVoucher } from '../services/vouchers';
+import { getVouchers, updateVoucher } from '../services/vouchers';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
@@ -36,7 +36,7 @@ import { buildFahuiSheets } from '../services/fahuiWorkbook';
 import AdminHelpChat from './AdminHelpChat';
 import { buildDevoteeRoster, toNameKey, toBirthKey, DevoteeOverride, DevoteeRecord, DevoteeRow, RosterSources } from '../services/devoteeRoster';
 import { readChoiceTag, parseChoiceLines, formatChoiceLines, lampSeasonStart, choiceFor, withChoiceTag, remainingFor, type LampChoices } from '../services/lampChoice';
-import { AccountingAccount, VoucherRecord, RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
+import { VoucherRecord, RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
 import {
   ArrowLeft, RefreshCw, Calendar, Clock, User, Phone,
   FileText, CheckCircle, XCircle, Clock3, LayoutDashboard,
@@ -8191,7 +8191,7 @@ function buildIncomeRows(src: {
 
 /**
  * 後台「收入管理」——**財務的作業頁**（2026-10-30 大改；原名「應收管理」，廟方 2026-12-15 改名）。
- * 報名類收入自動進來；其他收入是選了科目的收入憑證（見 AdminIncomeLink.tsx）。
+ * 報名類收入自動進來；其他收入是手動登記的收入憑證（見 AdminIncomeLink.tsx）。
  *
  * ── 這一頁在做什麼 ──
  * 廟方 2026-10-30：「暫時不用線上金流，財務必須要用很多張 excel 表來記錄，
@@ -8281,18 +8281,17 @@ const ReceivablesTab: React.FC<{
    *  名單一變就重抓：剛在別的分頁刪掉的，切過來要看得到 */
   const [deleted, setDeleted] = useState<DeletedRegistration[]>([]);
   useEffect(() => { getDeletedRegistrations().then(setDeleted); }, [lampRegistrations, blessingRegistrations, fahuiRegistrations, donations]);
-  /** 其他收入（選了科目、不是從報名帶來的收入憑證），廟方 2026-12-15 */
+  /** 其他收入（不是從報名帶來的收入憑證），廟方 2026-12-15 */
   const [vouchers, setVouchers] = useState<VoucherRecord[]>([]);
-  const [accounts, setAccounts] = useState<AccountingAccount[]>([]);
   const [otherFailed, setOtherFailed] = useState(false);
   const [addingOther, setAddingOther] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<VoucherRecord | null>(null);
   const [printingVoucher, setPrintingVoucher] = useState<VoucherRecord | null>(null);
-  const loadOther = () => Promise.all([getVouchers(), getAccountingAccounts(true)])
-    .then(([v, a]) => { setVouchers(v); setAccounts(a); setOtherFailed(false); })
+  const loadOther = () => getVouchers()
+    .then(v => { setVouchers(v); setOtherFailed(false); })
     .catch(() => setOtherFailed(true));
   useEffect(() => { void loadOther(); }, [donations]); // 上方「重新整理」會換掉 donations，跟著重抓
-  const otherRows = useMemo(() => otherIncomeRows(vouchers, accounts), [vouchers, accounts]);
+  const otherRows = useMemo(() => otherIncomeRows(vouchers), [vouchers]);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   /** 法會展開對帳欄位的那一列 */
@@ -8386,7 +8385,7 @@ const ReceivablesTab: React.FC<{
     if (payFilter === 'deleted' || (filter !== 'all' && filter !== 'other')) return [] as OtherIncomeRow[];
     const q = search.trim().toLowerCase();
     return otherRows.filter(r => (payFilter === 'all' || r.pay === payFilter)
-      && (!q || [r.name, r.summary, r.account].some(t => t.toLowerCase().includes(q))));
+      && (!q || [r.name, r.summary].some(t => t.toLowerCase().includes(q))));
   }, [otherRows, filter, payFilter, search]);
   /** 兩種列照日期混排（filtered 本來就是新到舊） */
   const shown = useMemo(() => [
@@ -8693,7 +8692,7 @@ const ReceivablesTab: React.FC<{
                     <td data-label="項目" className="px-5 py-3 max-w-[220px]">
                       <div className="flex items-center gap-2">
                         {typeBadge('other', '其他')}
-                        <span className="text-gray-600 truncate" title={`${other.account}　${other.summary}`}>{other.account}{other.summary && `－${other.summary}`}</span>
+                        <span className="text-gray-600 truncate" title={other.summary}>{other.summary || '其他收入'}</span>
                       </div>
                     </td>
                     <td data-label="金額" className="px-5 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">NT$ {other.amount.toLocaleString()}</td>
@@ -8824,12 +8823,12 @@ const ReceivablesTab: React.FC<{
         )}
       </div>
 
-      {addingOther && <ManualEntryDialog direction="income" accounts={accounts} onClose={() => setAddingOther(false)} onSaved={loadOther} />}
+      {addingOther && <ManualEntryDialog direction="income" onClose={() => setAddingOther(false)} onSaved={loadOther} />}
       {editingVoucher && (
-        <VoucherEditor voucher={editingVoucher} accounts={accounts} onClose={() => setEditingVoucher(null)} onSaved={loadOther}
+        <VoucherEditor voucher={editingVoucher} onClose={() => setEditingVoucher(null)} onSaved={loadOther}
           onPrint={v => { setEditingVoucher(null); setPrintingVoucher(v); }} />
       )}
-      {printingVoucher && <VoucherPrint voucher={printingVoucher} accounts={accounts} onDone={() => setPrintingVoucher(null)} />}
+      {printingVoucher && <VoucherPrint voucher={printingVoucher} onDone={() => setPrintingVoucher(null)} />}
 
       {reprint && (
         <ReceiptPrint receipt={reprint} temple={temple} onDone={() => setReprint(null)} />

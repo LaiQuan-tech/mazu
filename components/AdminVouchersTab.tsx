@@ -5,7 +5,7 @@
  * 設計說明見 docs/finance-voucher-plan.md，資料表見 supabase/migrations/finance_vouchers.sql。
  *
  * ── 這一頁與「收入管理」的分工 ──
- * 收入管理列出報名類收入與選了科目的其他收入，標記有沒有收到錢。
+ * 收入管理列出報名類收入與手動登記的其他收入，標記有沒有收到錢。
  * 報名標記已收款後會自動出現在這一頁的表格、並計入收入合計，見 AdminIncomeLink.tsx。
  * 這一頁才是**財務事實**：這筆錢什麼時候、用什麼方式、由誰經手進出，附件在哪。
  * 兩者刻意不合併——報名紀錄是業務事實，憑證是財務事實，同一筆錢只有一個金額來源。
@@ -20,15 +20,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, RefreshCw, FileText, Printer } from 'lucide-react';
 import {
-  getVouchers, createVoucher, getAccountingAccounts, suggestVoucherNo, todayLocal,
+  getVouchers, createVoucher, suggestVoucherNo, todayLocal,
 } from '../services/vouchers';
 import {
-  AccountingAccount, VoucherRecord, VoucherDirection, voucherTotal,
+  VoucherRecord, VoucherDirection, voucherTotal,
 } from '../types';
-import AdminAccountingAccountsTab from './AdminAccountingAccountsTab';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
-import { paidIncomeGroups, voucherSourceStale, openVoucherForGroup, defaultAccountId, localDayOf, type PaidIncomeGroup, type PaidSourceRow } from './AdminIncomeLink';
+import { paidIncomeGroups, voucherSourceStale, openVoucherForGroup, localDayOf, type PaidIncomeGroup, type PaidSourceRow } from './AdminIncomeLink';
 
 const inputClass =
   'px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red';
@@ -49,7 +48,6 @@ const inRange = (date: string, from: string, to: string): boolean => {
 
 const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => {
   const [vouchers, setVouchers] = useState<VoucherRecord[]>([]);
-  const [accounts, setAccounts] = useState<AccountingAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -67,8 +65,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [vs, as] = await Promise.all([getVouchers(), getAccountingAccounts(true)]);
-      setVouchers(vs); setAccounts(as); setError('');
+      setVouchers(await getVouchers()); setError('');
     } catch (e) {
       console.error(e);
       setError('讀取失敗。若尚未執行 finance_vouchers.sql，請先到 Supabase 的 SQL Editor 執行該檔；若已執行，請確認這個帳號的角色是管理組或財務組。');
@@ -104,8 +101,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
     ...paidGroups.map(g => ({ key: g.key, date: localDayOf(g.head.date), v: null as VoucherRecord | null, g })),
   ].sort((a, b) => b.date.localeCompare(a.date)), [filtered, paidGroups]);
   useEffect(() => { setLimit(PAGE); }, [dir, from, to, search]);
-  const accountNames = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts]);
-  const namesOf = (ids: Array<string | null>) => [...new Set(ids.map(id => (id && accountNames.get(id)) || ''))].filter(Boolean).join('、');
+
+
 
   const openNew = async (id: string) => {
     const vs = await getVouchers().catch(() => null);
@@ -116,7 +113,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
 
   const openGroup = async (g: PaidIncomeGroup) => {
     setOpening(g.key);
-    try { await openNew(await openVoucherForGroup(g, accounts)); }
+    try { await openNew(await openVoucherForGroup(g)); }
     catch (e: any) {
       if (e?.message === 'ALREADY') { alert('這筆剛剛已經開過憑證了，重新整理清單。'); await load(); }
       else { console.error(e); alert('開立憑證失敗，請稍後再試'); }
@@ -176,8 +173,6 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
 
       {error && <p role="alert" className="mb-4 px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</p>}
 
-      <AdminAccountingAccountsTab onChanged={load} />
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {cards.map(c => (
           <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
@@ -211,7 +206,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
 
         <div className="relative flex-1 min-w-[180px]">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋單號、姓名或摘要"
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋單號、姓名或項目"
             className={`${inputClass} w-full pl-9`} />
         </div>
 
@@ -248,7 +243,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
           <div className="overflow-x-auto">
             <table className="admin-table w-full text-sm">
               <thead><tr className="border-b border-gray-100 bg-gray-50 text-left">
-                {['日期', '收支', '科目', '摘要', '姓名', '金額', '狀態', '單號'].map(h => (
+                {['日期', '收支', '項目', '姓名', '金額', '狀態', '單號'].map(h => (
                   <th key={h} className={`px-4 py-3 font-medium text-gray-500 whitespace-nowrap ${h === '金額' ? 'text-right' : ''}`}>{h}</th>
                 ))}
               </tr></thead>
@@ -256,17 +251,12 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                 {rows.slice(0, limit).map(({ key, date, v, g }) => {
                   const isVoid = v?.status === 'void';
                   const income_ = !v || v.direction === 'income';
-                  const account = v ? namesOf(v.items.map(it => it.accountId))
-                    : namesOf(g!.rows.map(r => defaultAccountId(r.typeKey, accounts)));
                   const summary = v ? v.summary || v.items[0]?.summary
                     : [...new Set(g!.rows.map(r => `${r.type}－${r.thanks.item}`))].join('、');
                   const name = v ? [...new Set(v.items.map(it => it.applicant).filter(Boolean))].join('、')
                     : [...new Set(g!.rows.map(r => r.name))].join('、');
                   const count = v ? v.items.length : g!.rows.length;
-                  const warn = !v || isVoid ? ''
-                    : voucherSourceStale(v, income) ? '報名已不是已收款，請確認'
-                    : v.items.some(it => !it.accountId)
-                      ? (income_ && !v.items.some(it => it.sourceTable) ? '未選科目，尚未列入收入管理' : '未選科目') : '';
+                  const warn = v && voucherSourceStale(v, income) ? '報名已不是已收款，請確認' : '';
                   return (
                     <tr key={key} onClick={v ? () => setEditing(v) : undefined}
                       className={`border-b border-gray-50 hover:bg-gray-50/60 ${v ? 'cursor-pointer' : ''} ${isVoid ? 'opacity-55' : ''}`}>
@@ -274,8 +264,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                       <td data-label="收支" className="px-4 py-3 whitespace-nowrap">
                         <span className={`px-2 py-1 rounded-md text-xs font-medium ${income_ ? 'bg-temple-gold/15 text-[#7C5C1E]' : 'bg-gray-100 text-gray-600'}`}>{income_ ? '收入' : '支出'}</span>
                       </td>
-                      <td data-label="科目" className="px-4 py-3 text-gray-700">{account || EMPTY}</td>
-                      <td data-label="摘要" className="px-4 py-3 text-gray-700 max-w-[260px]">
+                      <td data-label="項目" className="px-4 py-3 text-gray-700 max-w-[260px]">
                         <span className="block truncate" title={summary}>{summary || EMPTY}</span>
                         {count > 1 && <span className="block text-xs text-gray-400">{count} 筆明細</span>}
                         {g?.no && <span className="block text-xs text-gray-400">感謝狀 {g.no}</span>}
@@ -322,7 +311,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
 
       {editing && (
         <VoucherEditor
-          voucher={editing} accounts={accounts}
+          voucher={editing}
           onClose={() => setEditing(null)}
           onSaved={load}
           onPrint={v => { setEditing(null); setPrinting(v); }}
@@ -330,7 +319,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
       )}
 
       {printing && (
-        <VoucherPrint voucher={printing} accounts={accounts} onDone={() => setPrinting(null)} />
+        <VoucherPrint voucher={printing} onDone={() => setPrinting(null)} />
       )}
     </div>
   );
