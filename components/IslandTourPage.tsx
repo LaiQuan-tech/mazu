@@ -719,7 +719,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const lastPi = day === null ? -1 : pinOf(days[day].stops[days[day].stops.length - 1].name);
   const walkSeq = day === null ? [] : dayWalk(day);
   const walkStop = walk !== null && walkSeq.length ? walkSeq[Math.min(walk, walkSeq.length - 1)] : null;
-  const travelPi = walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
+  // 點開黃色圖釘＝看和聖壇：她不管走到哪站都回到和聖壇（2026-12-17 廟方：「點黃色圖釘卻不會顯示和聖壇的神明」）
+  const homeOpen = openPin === homePi;
+  const travelPi = homeOpen ? homePi : walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
   /** 正在走（還沒走到當天最後一站、或播放中）：那尊跳動＋頭上廟名；走完就收掉廟名，回到整組一起跳 */
   const visiting = walkStop !== null && (walk ?? 0) < walkSeq.length ? walkStop : null;
   /**
@@ -790,7 +792,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const ta = anchorOf(travelPi);
     // 「像家的媽祖廟」小旗 2026-12-14 廟方要求移除（跟「台北和聖壇」重複、又會被擋住）。媽祖在家時站在定位點上、當固定框
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
-    if (atHome) { const hl = labelOf(homePi), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
+    if (atHome) { const hl = labelOf(homePi) ?? (homeOpen ? HOME : null), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
     else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
     relax(bs);
     const out = new Map<string, { dx: number; dy: number }>();
@@ -1050,6 +1052,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             // 已經有廟名標籤的就不再跳泡泡（點清單的站名時，泡泡會疊在標籤上）
             const showTip = (hoverPin === pi || isOpen) && !labelOf(pi);
             const color = kind === 'cleanup' ? PIN_BLUE : isHome ? PIN_GOLD : PIN_RED;
+            // 和聖壇媽祖站在這根釘上時：她在圖釘前面、地名放在她頭上，不要蓋到臉
+            const onHost = isHome && atHome;
             const faces = facesOf(pi);
             const an = anchorOf(pi), sh = shift.get(`p${pi}`);
             const px = an.x + (sh?.dx ?? 0), py = an.y + (sh?.dy ?? 0);
@@ -1071,7 +1075,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   transformOrigin: '50% 100%',
                   transform: `translate(-50%, -100%) scale(${k / view.s})`,
                   transition: animate ? 'transform 450ms cubic-bezier(.2,.7,.2,1)' : undefined,
-                  zIndex: showTip ? 400 : isCur || isOpen ? 300 : 10 + Math.round(p.y / 10),
+                  zIndex: onHost ? 300 : showTip ? 400 : isCur || isOpen ? 300 : 10 + Math.round(p.y / 10),
                 }}
               >
                 {/* 腳下原本有一條同色的短橫線（小影子），2026-12-13 廟方：「紅黃藍圖釘下面的線都是重複的視覺干擾」→ 移除。
@@ -1110,8 +1114,6 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     {labelOf(pi) && (() => {
                       // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
                       const ls = shift.get(`l${pi}`); const f = view.s / k;
-                      // 和聖壇媽祖站在這根釘上時，地名放在她頭上
-                      const onHost = isHome && atHome;
                       return (
                       <span style={onHost ? { bottom: TRAVEL_H + 12, transform: 'translateX(-50%)' } : { transform: `translate(calc(-50% + ${(ls?.dx ?? 0) * f}px), ${(ls?.dy ?? 0) * f}px)` }}
                         className={`mourning-keep absolute left-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none`}>{labelOf(pi)}</span>
@@ -1123,7 +1125,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 {/* 滑鼠指到／點開：站名泡泡 */}
                 {showTip && (
                   // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
-                  <span role="tooltip" className="mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white">
+                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : undefined}
+                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
                     {p.stops.join('、')}
                   </span>
                 )}
@@ -1169,7 +1172,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   transition: animate ? `${move}, transform 450ms cubic-bezier(.2,.7,.2,1)` : move,
                 }}>
                 <img src={deityUrl(deityFiles[HOME][0])} alt="" draggable={false} onLoad={noteAspect(deityFiles[HOME][0])}
-                  className={`mourning-keep relative block max-w-none ${day !== null ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: STICKER }} />
+                  className={`mourning-keep relative block max-w-none ${day !== null || homeOpen ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: STICKER }} />
               </div>
             );
           })()}
