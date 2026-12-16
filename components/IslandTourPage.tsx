@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
-import { getTourCheckins, getTourGps, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
+import { getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 
 /**
  * 2027 承心環島路線（/island-tour）。歷程（都是 2026-12-12 廟方）：
@@ -255,9 +255,20 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     let alive = true, last = 0, opened = false;
     const pull = () => {
       if (document.hidden) return;
-      getTourCheckins().then(({ recent }) => {
+      Promise.all([getTourCheckins(), getTourGpsStatus().catch(() => null)]).then(([{ recent }, st]) => {
         if (!alive) return;
         opened = true;
+        // 試車（2026-12-21）：有保母車的位置就看那一段在哪一天，把那天當今天
+        const g = st?.live ?? null, aim = g ? ('near' in g ? g.near : g.to) : null;
+        const gi = g && aim ? days.findIndex((d, i) => d.stops.some(x => x.name === aim) && ('near' in g || [...(days[i - 1]?.stops ?? []), ...d.stops].some(x => x.name === g.from))) : -1;
+        setGps(gi >= 0 ? g : null);
+        if (gi >= 0) {
+          setPreviewNote('保母車的位置，只有登入的管理員看得到');
+          setLive(null);
+          setToday(gi);
+          if (last !== -1 - gi) { last = -1 - gi; showDay(gi); }
+          return;
+        }
         const at = recent.find(c => c.stop_name !== TOUR_END);
         // 和聖壇第一天和最後一天都有，打卡只記站名：看它前一站是不是在後半段
         const prev = recent.find(c => c.stop_name !== TOUR_END && c.stop_name !== HOME);
@@ -325,7 +336,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 打卡已經在同一站或更後面時以打卡為準（打卡是人按的、沒有延遲）。
    */
   const gpsNow = (() => {
-    if (today === null || !gps || PREVIEW || liveNow?.end || ymdTaipei(gps.at) !== days[today].date) return null;
+    if (today === null || !gps || liveNow?.end || (!PREVIEW && ymdTaipei(gps.at) !== days[today].date)) return null;
     const seq = dayWalk(today), done = liveNow && !liveNow.end ? liveNow.ci : -1;
     if ('near' in gps) { const ci = seq.indexOf(gps.near); return ci < 0 || ci <= done ? null : { ci, near: gps.near, at: gps.at, road: null }; }
     const ti = seq.indexOf(gps.to), a = pinOf(gps.from), b = pinOf(gps.to);

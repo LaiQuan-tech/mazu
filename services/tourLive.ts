@@ -45,6 +45,7 @@ export type TourGpsStatus = {
   closest: { name: string; m: number } | null;
 };
 export async function getTourGpsStatus(): Promise<TourGpsStatus> {
+  if (devGps()) return { key: null, total: 1, live: await getTourGps(), last: null, closest: null };
   const { data, error } = await supabase.rpc('tour_gps_status');
   if (error) throw error;
   return data as TourGpsStatus;
@@ -68,7 +69,10 @@ export function ownTracksLink(key: string): string {
 
 export type TourCheckins = { total: number; recent: { id: number; stop_name: string; checked_at: string }[] };
 
+/** 本機開發：有 ?gpsmock= 就當作已登入的管理員（測 ?preview=1 的試車畫面） */
+const devGps = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has('gpsmock');
 export async function getTourCheckins(): Promise<TourCheckins> {
+  if (devGps()) return { total: 0, recent: [] };
   const { data, error } = await supabase.rpc('tour_admin_checkins');
   if (error) throw error;
   return data as TourCheckins;
