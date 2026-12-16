@@ -143,6 +143,10 @@
       "destination": "/privacy.html"
     },
     {
+      "source": "/api/tour-gps",
+      "destination": "/api/keepalive?job=tour-gps"
+    },
+    {
       "source": "/si/(.*)",
       "destination": "/api/si?p=$1"
     },

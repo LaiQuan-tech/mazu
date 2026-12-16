@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Navigation, Pause, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
-import { getTourCheckins, getTourLive, getTourPhotos, TOUR_END, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
+import { getTourCheckins, getTourGps, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 
 /**
  * 2027 承心環島路線（/island-tour）。歷程（都是 2026-12-12 廟方）：
@@ -119,7 +119,6 @@ const relax = (bs: Box[]) => {
     if (!moved) break;
   }
 };
-const mapsHref = (name: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 const hmTaipei = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
 
@@ -243,11 +242,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 出發一路播到最後一天、回到和聖壇：放煙火＋「圓滿」收尾（2026-12-13 廟方選這個，不要無限輪播） */
   const [finale, setFinale] = useState(false);
   /**
-   * 活動中的打卡（2026-12-14 廟方：「打卡就好」，不做 GPS）：後台按「抵達」→ 看「今天」時媽祖走到那站就停。
+   * 活動中的打卡（2026-12-14 廟方；2026-12-17 另外加了 GPS，見下面的 gps）：後台按「抵達」→ 看「今天」時媽祖走到那站就停。
    * 只有今天在行程裡（或 ?day= 測試）才去讀，每分鐘一次。
    * SQL 還沒建或讀失敗＝null，照原本行程表走。
    */
   const [live, setLive] = useState<TourLive | null>(null);
+  /** 保母車 15 分鐘前的位置（2026-12-17 廟方決定加做 GPS）。沒有＝照打卡與行程表走 */
+  const [gps, setGps] = useState<TourGps | null>(null);
   const [previewNote, setPreviewNote] = useState('');
   useEffect(() => {
     if (!PREVIEW) return;
@@ -305,7 +306,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   useEffect(() => {
     if (today === null || PREVIEW) return;
     let alive = true;
-    const pull = () => { if (!document.hidden) getTourLive().then(x => { if (alive) setLive(x); }); };
+    const pull = () => { if (!document.hidden) { getTourLive().then(x => { if (alive) setLive(x); }); getTourGps().then(x => { if (alive) setGps(x); }); } };
     pull();
     const t = window.setInterval(pull, 60000);
     document.addEventListener('visibilitychange', pull);
@@ -319,7 +320,20 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const ci = dayWalk(today).indexOf(c.stop ?? '');
     return ci < 0 ? null : { end: false as const, ci, stop: c.stop!, at: c.at };
   })();
-  const liveCi = liveNow && !liveNow.end ? liveNow.ci : null;
+  /**
+   * GPS：near＝在第 ci 站附近；road＝從 from 往 to 的路上，ci 是已經到過的站（-1＝還沒到當天第一站）。
+   * 打卡已經在同一站或更後面時以打卡為準（打卡是人按的、沒有延遲）。
+   */
+  const gpsNow = (() => {
+    if (today === null || !gps || PREVIEW || liveNow?.end || ymdTaipei(gps.at) !== days[today].date) return null;
+    const seq = dayWalk(today), done = liveNow && !liveNow.end ? liveNow.ci : -1;
+    if ('near' in gps) { const ci = seq.indexOf(gps.near); return ci < 0 || ci <= done ? null : { ci, near: gps.near, at: gps.at, road: null }; }
+    const ti = seq.indexOf(gps.to), a = pinOf(gps.from), b = pinOf(gps.to);
+    return ti < 0 || a < 0 || ti <= done ? null : { ci: ti - 1, near: null, at: gps.at, road: { a, b, f: gps.f, to: gps.to } };
+  })();
+  /** 還沒到當天第一站：媽祖在路上，第一站先不標「走到了」 */
+  const beforeFirst = gpsNow?.ci === -1;
+  const liveCi = gpsNow ? Math.max(gpsNow.ci, 0) : liveNow && !liveNow.end ? liveNow.ci : null;
   useEffect(() => {
     if (!finale) return;
     const t = window.setTimeout(() => setFinale(false), 5200);
@@ -731,13 +745,16 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const homeOpen = openPin === homePi;
   const travelPi = homeOpen ? homePi : walkStop !== null ? pinOf(walkStop) : lastPi >= 0 ? lastPi : homePi;
   /** 正在走（還沒走到當天最後一站、或播放中）：那尊跳動＋頭上廟名；走完就收掉廟名，回到整組一起跳 */
-  const visiting = walkStop !== null && (walk ?? 0) < walkSeq.length ? walkStop : null;
+  /** 看今天、走到 GPS 那一段時，媽祖站在兩站中間（地圖是手繪的，所以照路程比例放，不是真實座標） */
+  const road = gpsNow?.road && gpsNow.road.a !== gpsNow.road.b && day === today && !playing && !jumped && !homeOpen && walk === liveCi ? gpsNow.road : null;
+  const roadAt = road && (() => { const a = anchorOf(road.a), b = anchorOf(road.b); return { x: a.x + (b.x - a.x) * road.f, y: a.y + (b.y - a.y) * road.f }; })();
+  const visiting = !road && walkStop !== null && (walk ?? 0) < walkSeq.length ? walkStop : null;
   /**
    * **走到過的站名留著，不再消失**（2026-12-13 廟方：「地名跑出來後不要消失，我們已經只顯示當天了」）：
    * 原本只標「正在走到」的那一站，走到下一站或走完就收掉。現在當天已經走到的站都留著廟名；
    * 換日期或回到「全部」才清掉（walk 跟著 day 重設）。
    */
-  const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, Math.min(walk + 1, walkSeq.length)));
+  const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, road && beforeFirst ? 0 : Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
     // 地名順序跟合照一樣：排最前面的那尊（FRONT）先寫
     const ns = pins[pi].stops.filter(n => reached.has(n)).sort((a, b) => +(deityFiles[b] ?? []).some(f => FRONT.has(f)) - +(deityFiles[a] ?? []).some(f => FRONT.has(f)));
@@ -751,12 +768,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 所以合照不會被拆開、也不會蓋到地名。在家（沒選日期或最後一天走完）時站在和聖壇定位點上。
    */
   const hostFaces = facesOf(travelPi);
-  const attached = travelPi !== homePi && hostFaces.length > 0;
+  const attached = !road && travelPi !== homePi && hostFaces.length > 0;
   /**
    * 回到和聖壇（沒選日期、或最後一天走完）：**站在和聖壇的定位點上**、小旗移到她頭上
    * （2026-12-14 廟方：「和聖壇神明要回到和聖壇地名定位點」；原本站在小旗右邊 74px）
    */
-  const atHome = travelPi === homePi;
+  const atHome = !road && travelPi === homePi;
   const travelOff = attached ? groupW(hostFaces) / 2 + TRAVEL_W / 2 - TRAVEL_H * OVERLAP : 0;
   /** 和聖壇的合照離定位點多高：在圖釘＋地名上方；媽祖在家時在她頭上的地名上方 */
   const HOME_PHOTO_UP = atHome ? TRAVEL_H + 38 : 78;
@@ -797,7 +814,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       bs.push({ key: `p${pi}`, x: cx, y: by, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0) + (ph ? PHOTO_H + 4 : 0)) * k, bx: cx, by });
     });
     // 和聖壇的「起點・終點」小旗
-    const ta = anchorOf(travelPi);
+    const ta = roadAt ?? anchorOf(travelPi);
     // 「像家的媽祖廟」小旗 2026-12-14 廟方要求移除（跟「台北和聖壇」重複、又會被擋住）。媽祖在家時站在定位點上、當固定框
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
     if (atHome) { const hl = labelOf(homePi) ?? (homeOpen ? HOME : null), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
@@ -814,6 +831,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     if (attached) out.set('travel', out.get(`p${travelPi}`) ?? { dx: 0, dy: 0 });
     return out;
   })();
+
+  /** 前一天的終點不在今天的畫面裡：出現這一段時鏡頭多框住它，不然媽祖在畫面外 */
+  const roadFrom = road && day !== null && !dayPins(day).includes(road.a) ? road.a : null;
+  useEffect(() => {
+    if (roadFrom !== null && day !== null && openPin === null && !sheetOpen) focusPins([roadFrom, ...dayPins(day)], day);
+    // 只在這一段開始時拉一次，之後使用者自己拖到哪就留在哪
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roadFrom, day]);
 
   // ── 面板內容 ──────────────────────────────────────────────────
   const togglePanel = () => {
@@ -838,7 +863,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             同一個圖示兩種意思會按錯；這裡用紙飛機形的 Navigation
           - 已經選了某天、這站就是那天的：不再列日期（日期列的藥丸已經亮著）；
             只有「全部」或這站不在選的那天時才列，因為那時日期是唯一能告訴人「哪天去」的地方
-          - 從清單點某一站（獨照）時，同一個圖釘的別站也不列，跟地圖上只剩那尊一致 */}
+          - 從清單點某一站（獨照）時，同一個圖釘的別站也不列，跟地圖上只剩那尊一致
+          - **2026-12-17 導航圖示也拿掉**（廟方：「要把流量都倒在官網」「有新的信眾會自己查」）。整頁不放任何 Google 地圖連結，不要再加回來 */}
       <ul className="space-y-1.5 pr-6">
         {pop.stops.filter(name => !jumped || name === jumped).map(name => {
           const ds = daysOf.get(name) ?? [];
@@ -850,10 +876,6 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 <span className="font-bold text-temple-dark inline-flex items-center gap-1 min-w-0">
                   <MapPin className="w-4 h-4 shrink-0 text-temple-red" aria-hidden="true" />{name}
                 </span>
-                <a href={mapsHref(name)} target="_blank" rel="noopener noreferrer" aria-label={`用 Google 地圖導航到${name}`} title="Google 地圖導航"
-                  className="shrink-0 -my-1.5 p-1.5 rounded-full text-temple-red/80 hover:text-temple-red hover:bg-temple-red/10">
-                  <Navigation className="w-4 h-4" aria-hidden="true" />
-                </a>
               </div>
               {showDates && (
                 <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 pl-5">
@@ -987,8 +1009,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
       {PREVIEW && previewNote && <p className="mt-1 text-sm font-bold text-amber-700" role="status">測試預覽・{previewNote}</p>}
-      {/* 活動中才出現：車隊現在在哪（後台打卡） */}
-      {liveNow && (
+      {/* 活動中才出現：車隊現在在哪（GPS 較新就用 GPS，否則用後台打卡） */}
+      {gpsNow ? (
+        <p className="mt-1 text-sm text-gray-700" role="status">
+          <span className="mourning-keep inline-block mr-1.5 align-middle w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
+          {gpsNow.near ? `在 ${gpsNow.near} 附近` : `前往 ${gpsNow.road!.to} 途中`}
+          <span className="text-gray-500">・{hmTaipei(gpsNow.at)} 的位置</span>
+        </p>
+      ) : liveNow && (
         <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gray-700" role="status">
           <span className="mourning-keep w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
           {liveNow.end ? '今日行程已圓滿' : `已抵達 ${liveNow.stop}`}
@@ -1167,7 +1195,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           })}
           {/* 和聖壇的神明跟著環島走：沒選日期時在和聖壇，選了哪天就走到那天最後一站（當晚所在）的旁邊（播放時一站一站移動） */}
           {(() => {
-            const a = anchorOf(travelPi), sh = shift.get('travel');
+            const a = roadAt ?? anchorOf(travelPi), sh = shift.get('travel');
             // 出門時貼在當站那組右邊（travelOff）；在家時 0＝站在和聖壇定位點上、小旗在她頭上
             const off = travelOff;
             const move = 'left 1.1s cubic-bezier(.45,.05,.3,1), top 1.1s cubic-bezier(.45,.05,.3,1)';

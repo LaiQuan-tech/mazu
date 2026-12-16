@@ -1,17 +1,19 @@
 /**
- * 後台「環島打卡」——2027 承心環島活動中，讓環島頁的媽祖跟著車隊走（2026-12-14 廟方：「打卡就好」，不做 GPS）。
+ * 後台「環島打卡」——2027 承心環島活動中，讓環島頁的媽祖跟著車隊走（2026-12-14 廟方；2026-12-17 加做 GPS，打卡是備援）。
  *
  * - **抵達**：每到一間廟按一下，環島頁看「今天」時媽祖從第一站走到這一站就停，標題下顯示「已抵達 ○○」。
  *   隨行同工在手機上按，所以按鈕要大。
  * - **今日行程結束**：環島頁改顯示「今日行程已圓滿」，媽祖走完當天全部的站。
  * - **合照**（2026-12-16 廟方）：每站一張，上傳後出現在地圖那站神明的下方。活動開始前上傳的算測試，信眾看不到。
+ * - **保母車 GPS**：車上手機的 OwnTracks 自動回報。信眾看到的是 15 分鐘前、兩站之間的大概位置；這裡看到的是即時狀態。
+ *   到宮廟附近只提醒、不自動打卡（路過也可能被當成抵達）。
  * - **測試預覽**：活動前按了打卡，前台因為日期不對不會有變化；/island-tour?preview=1 讓登入的管理員先看效果。
  * 權限與資料：supabase/migrations/tour_live_2026_12.sql。
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Camera, Check, ExternalLink, Flag, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { Camera, Check, ExternalLink, Flag, MapPin, RefreshCw, Smartphone, Trash2, Undo2 } from 'lucide-react';
 import tour from '../content/island-tour.json';
-import { TOUR_END, getTourCheckins, tourCheckin, tourCheckinUndo, tourClearAll, TourCheckins, TourPhoto, getTourPhotos, uploadTourPhoto, deleteTourPhoto, clearTestPhotos, tourPhotoUrl } from '../services/tourLive';
+import { TOUR_END, getTourCheckins, tourCheckin, tourCheckinUndo, tourClearAll, TourCheckins, TourPhoto, getTourPhotos, uploadTourPhoto, deleteTourPhoto, clearTestPhotos, tourPhotoUrl, TourGpsStatus, getTourGpsStatus, ownTracksLink, tourGpsClear } from '../services/tourLive';
 
 type Day = { date: string; stops: { name: string }[] };
 const days = (tour as { days: Day[] }).days;
@@ -32,7 +34,12 @@ const AdminTourTab: React.FC = () => {
   /** 正在上傳的站：手機上傳要幾秒，按鈕要看得出在動 */
   const [uploading, setUploading] = useState('');
 
+  /** null＝還沒讀到或 SQL 還沒跑 */
+  const [gps, setGps] = useState<TourGpsStatus | null>(null);
+  const [gpsErr, setGpsErr] = useState('');
+
   const load = useCallback(async () => {
+    getTourGpsStatus().then(g => { setGps(g); setGpsErr(''); }).catch(e => setGpsErr((e as { message?: string })?.message ?? String(e)));
     getTourPhotos().then(p => { if (p) setPhotos(p); });
     try { setSt(await getTourCheckins()); setErr(''); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -56,6 +63,11 @@ const AdminTourTab: React.FC = () => {
 
   const latest = st?.recent[0];
   const d = days[di];
+  const gpsMin = gps?.last ? Math.max(0, Math.round((Date.now() - new Date(gps.last.at).getTime()) / 60000)) : null;
+  /** 今天到了某站附近、那站還沒按抵達（今天按過就不再提醒） */
+  const nearStop = todayI >= 0 && gps?.last?.near && gpsMin !== null && gpsMin < 240
+    && !st?.recent.some(c => (c.stop_name === gps.last!.near || c.stop_name === TOUR_END) && new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(c.checked_at)) === taipeiYmd())
+    ? gps.last.near : null;
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -67,6 +79,14 @@ const AdminTourTab: React.FC = () => {
         {todayI < 0 && <p className="text-xs text-gray-400 mt-1">活動還沒開始，現在的打卡和合照都是測試，只有從這個連結、在登入後台的瀏覽器才看得到。</p>}
       </div>
       {err && <p className="rounded-lg bg-red-50 text-red-700 text-sm px-3 py-2">讀取或寫入失敗：{err}{/function|does not exist|schema cache/i.test(err) ? '（資料庫還沒建好環島打卡，請先執行 SQL）' : ''}</p>}
+
+      {nearStop && (
+        <div className="rounded-xl border-2 border-temple-red bg-red-50 p-4 flex items-center justify-between gap-3" role="status">
+          <p className="font-bold text-gray-800">保母車在「{nearStop}」附近，到了嗎？</p>
+          <button type="button" disabled={busy} onClick={() => run(() => tourCheckin(nearStop))}
+            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-temple-red text-white font-bold px-4 py-2.5 disabled:opacity-40"><Check className="w-4 h-4" />抵達</button>
+        </div>
+      )}
 
       <section className="bg-white rounded-xl border border-gray-200 p-4">
         <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
@@ -130,6 +150,34 @@ const AdminTourTab: React.FC = () => {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="bg-white rounded-xl border border-gray-200 p-4">
+        <h3 className="font-bold text-gray-800 flex items-center gap-1.5"><MapPin className="w-4 h-4" />保母車 GPS</h3>
+        {gpsErr ? <p className="text-sm text-red-700 mt-2">{/function|does not exist|schema cache/i.test(gpsErr) ? '資料庫還沒建好 GPS，請先執行 SQL。' : `讀不到 GPS 狀態：${gpsErr}`}</p> : !gps ? <p className="text-sm text-gray-400 mt-2">讀取中…</p> : (
+          <>
+            {!gps.last ? <p className="text-sm text-gray-600 mt-2">還沒收到手機的位置。</p> : (
+              <div className="mt-2 text-sm text-gray-700 space-y-1">
+                <p className={gpsMin! > 60 ? 'text-red-700 font-bold' : ''}>最後回報：{hm(gps.last.at)}（{gpsMin! < 1 ? '剛剛' : gpsMin! < 60 ? `${gpsMin} 分鐘前` : `${Math.floor(gpsMin! / 60)} 小時 ${gpsMin! % 60} 分鐘前，請檢查手機`}）</p>
+                {gps.closest && <p>離「{gps.closest.name}」約 {gps.closest.m < 1000 ? `${gps.closest.m} 公尺` : `${(gps.closest.m / 1000).toFixed(1)} 公里`}（直線）</p>}
+                {gps.last.batt !== null && <p className={gps.last.batt < 30 ? 'text-red-700 font-bold' : ''}>手機電量 {gps.last.batt}%</p>}
+                <p className="text-gray-500">信眾現在看到：{!gps.live ? '不顯示位置' : 'near' in gps.live ? `在 ${gps.live.near} 附近` : `前往 ${gps.live.to} 途中`}</p>
+              </div>
+            )}
+            <details className="mt-3">
+              <summary className="text-sm font-bold text-temple-red cursor-pointer py-1">設定車上的手機</summary>
+              <ol className="list-decimal pl-5 mt-2 space-y-1.5 text-sm text-gray-700">
+                <li>用那支手機安裝免費的 OwnTracks，打開一次，位置權限選「永遠允許」。</li>
+                <li>在那支手機登入後台、回到這一頁，按下面的按鈕，OwnTracks 會問要不要匯入設定，選同意。</li>
+                <li>手機插著車充，不要把 OwnTracks 滑掉關閉，也不要開省電模式。</li>
+              </ol>
+              {gps.key && <a href={ownTracksLink(gps.key)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-temple-red text-white font-bold px-4 py-2.5"><Smartphone className="w-4 h-4" />把設定帶進 OwnTracks</a>}
+              <p className="text-xs text-gray-500 mt-2">按鈕裡含密碼，不要截圖或轉傳連結。晚上 8 點到早上 5 點、離開住宿地 2 公里內，信眾都看不到位置。位置紀錄 3 天後自動刪除。</p>
+            </details>
+            {gps.total > 0 && <button type="button" disabled={busy} onClick={() => { if (window.confirm('刪除目前所有的 GPS 位置紀錄？刪掉就救不回來。')) run(tourGpsClear); }}
+              className="mt-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-temple-red"><Trash2 className="w-4 h-4" />清空位置紀錄（{gps.total} 筆）</button>}
+          </>
         )}
       </section>
 

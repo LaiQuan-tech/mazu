@@ -1,5 +1,6 @@
 /**
- * 2027 承心環島：活動中「抵達打卡」（2026-12-14 廟方：「打卡就好」，不做 GPS）。
+ * 2027 承心環島：活動中「抵達打卡」（2026-12-14 廟方）。
+ * 2026-12-17 廟方改決定加做 GPS（保母車上的手機），打卡保留當備援：getTourGps，SQL 見 tour_gps_2026_12.sql 檔頭。
  * 資料表與權限見 supabase/migrations/tour_live_2026_12.sql 檔頭。
  *
  * - 環島頁（任何人）只呼叫 get_tour_live()：14 小時內最近一次打卡的站名與時間。
@@ -22,6 +23,47 @@ export async function getTourLive(): Promise<TourLive | null> {
   const { data, error } = await supabase.rpc('get_tour_live');
   if (error || !data) return null;
   return data as TourLive;
+}
+
+/** 保母車 15 分鐘前的位置：在兩站之間走了幾成，或在某一站附近。經緯度不會從資料庫出來 */
+export type TourGps = { from: string; to: string; f: number; at: string } | { near: string; at: string };
+
+/** SQL 還沒跑、沒有位置、太久沒更新＝null，環島頁照打卡與行程表走 */
+export async function getTourGps(): Promise<TourGps | null> {
+  // 本機開發測畫面用：?gpsmock={"from":"新營太子宮","to":"朴子配天宮","f":0.5,"at":"2027-01-11T00:00:00Z"}（正式站不理）
+  if (import.meta.env.DEV) {
+    const m = new URLSearchParams(window.location.search).get('gpsmock');
+    if (m) { try { return JSON.parse(m) as TourGps; } catch { /* 格式錯就當沒有 */ } }
+  }
+  const { data, error } = await supabase.rpc('get_tour_gps');
+  return error || !data ? null : data as TourGps;
+}
+
+export type TourGpsStatus = {
+  key: string | null; total: number; live: TourGps | null;
+  last: { at: string; acc: number | null; batt: number | null; near: string | null; near_since: string | null } | null;
+  closest: { name: string; m: number } | null;
+};
+export async function getTourGpsStatus(): Promise<TourGpsStatus> {
+  const { data, error } = await supabase.rpc('tour_gps_status');
+  if (error) throw error;
+  return data as TourGpsStatus;
+}
+export async function tourGpsClear(): Promise<void> {
+  const { error } = await supabase.rpc('tour_gps_clear');
+  if (error) throw error;
+}
+
+/**
+ * 手機上點一下就把 OwnTracks 設好的連結（內含密碼，只能出現在後台）。
+ * monitoring 2＝持續回報（耗電，所以手機要插車充）；1＝移動較遠才回報。
+ */
+export function ownTracksLink(key: string): string {
+  const cfg = {
+    _type: 'configuration', mode: 3, url: 'https://heshengtan.tw/api/tour-gps', auth: true, username: 'tour', password: key,
+    deviceId: 'van', tid: 'HS', monitoring: 2, locatorInterval: 60, moveModeLocatorInterval: 60, locatorDisplacement: 100, ping: 15,
+  };
+  return `owntracks:///config?inline=${encodeURIComponent(btoa(JSON.stringify(cfg)))}`;
 }
 
 export type TourCheckins = { total: number; recent: { id: number; stop_name: string; checked_at: string }[] };
