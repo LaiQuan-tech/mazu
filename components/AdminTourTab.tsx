@@ -64,7 +64,7 @@ const AdminTourTab: React.FC = () => {
         <p className="text-sm text-gray-500 mt-1">到了一間廟就按「抵達」，環島頁的媽祖會走到那一站，標題下顯示「已抵達」。當天行程走完按「今日行程結束」。</p>
         <p className="text-sm text-gray-500 mt-1">合照每站一張，會公開在環島地圖上，上傳前請先確認照片裡的人都同意。</p>
         <a href="/island-tour?preview=1" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-temple-red"><ExternalLink className="w-4 h-4" />測試預覽：看打卡後的地圖</a>
-        {todayI < 0 && <p className="text-xs text-gray-400 mt-1">活動還沒開始，現在的打卡和合照都是測試，只有從這個連結看得到。</p>}
+        {todayI < 0 && <p className="text-xs text-gray-400 mt-1">活動還沒開始，現在的打卡和合照都是測試，只有從這個連結、在登入後台的瀏覽器才看得到。</p>}
       </div>
       {err && <p className="rounded-lg bg-red-50 text-red-700 text-sm px-3 py-2">讀取或寫入失敗：{err}{/function|does not exist|schema cache/i.test(err) ? '（資料庫還沒建好環島打卡，請先執行 SQL）' : ''}</p>}
 

@@ -90,7 +90,7 @@ const todayIndex = (): number | null => {
 
 /**
  * 測試預覽（?preview=1，後台「環島打卡」的連結）：活動前打的卡日期對不上，前台照規則不會顯示，
- * 這個模式把「最近一次測試打卡的那天」當成今天。資料走管理員才讀得到的函式，信眾加了參數也看不到。
+ * 這個模式把「最近一次測試打卡的那天」當成今天。資料走管理員才讀得到的函式；沒登入的人開到這個網址，直接轉成一般頁面，不顯示任何測試字樣（2026-12-17 廟方）。
  */
 const PREVIEW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
 const ymdTaipei = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
@@ -248,14 +248,15 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * SQL 還沒建或讀失敗＝null，照原本行程表走。
    */
   const [live, setLive] = useState<TourLive | null>(null);
-  const [previewNote, setPreviewNote] = useState('讀取中…');
+  const [previewNote, setPreviewNote] = useState('');
   useEffect(() => {
     if (!PREVIEW) return;
-    let alive = true, last = 0;
+    let alive = true, last = 0, opened = false;
     const pull = () => {
       if (document.hidden) return;
       getTourCheckins().then(({ recent }) => {
         if (!alive) return;
+        opened = true;
         const at = recent.find(c => c.stop_name !== TOUR_END);
         // 和聖壇第一天和最後一天都有，打卡只記站名：看它前一站是不是在後半段
         const prev = recent.find(c => c.stop_name !== TOUR_END && c.stop_name !== HOME);
@@ -267,7 +268,14 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
         setToday(di);
         // 有新的打卡才把畫面帶過去，不然看別天會一直被拉回來
         if (recent[0].id !== last) { last = recent[0].id; showDay(di); }
-      }).catch(() => { if (alive) setPreviewNote('請先在這個瀏覽器登入後台'); });
+      }).catch(() => {
+        if (!alive) return;
+        // 看到一半才失敗（斷線、登入過期）留在原頁；一開始就讀不到＝不是管理員
+        if (opened) { setPreviewNote('暫時讀不到打卡，請確認網路和後台登入'); return; }
+        const u = new URL(window.location.href);
+        u.searchParams.delete('preview');
+        window.location.replace(u.toString());
+      });
     };
     pull();
     const t = window.setInterval(pull, 10000);
@@ -978,7 +986,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
-      {PREVIEW && <p className="mt-1 text-sm font-bold text-amber-700" role="status">測試預覽・{previewNote}</p>}
+      {PREVIEW && previewNote && <p className="mt-1 text-sm font-bold text-amber-700" role="status">測試預覽・{previewNote}</p>}
       {/* 活動中才出現：車隊現在在哪（後台打卡） */}
       {liveNow && (
         <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gray-700" role="status">
