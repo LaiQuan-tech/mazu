@@ -47,3 +47,93 @@ export async function tourClearAll(): Promise<number> {
   if (error) throw error;
   return data as number;
 }
+
+// ─── 每一站的合照（2026-12-16 廟方：打卡後上傳一張合照，顯示在地圖上）─────────────
+// 資料表與權限見 supabase/migrations/tour_photos_2026_12.sql 檔頭。SQL 沒跑＝沒有合照，其他照常。
+
+const PHOTO_BUCKET = 'site-images';
+/** test：活動開始前上傳的，資料庫只給管理員讀 */
+export type TourPhoto = { day: string; stop: string; path: string; test: boolean };
+
+/**
+ * **刻意不走 /si/ 代理**：那支給一年的 CDN 快取，合照是人臉，有人要求撤下時要真的撤得掉。
+ * 直接用 Supabase 的公開網址（快取一小時），它自帶 noindex，Google 圖片也不會收。
+ */
+export const tourPhotoUrl = (path: string): string =>
+  path.startsWith('/') ? path : supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+
+/** 讀失敗回 null（畫面保留原本的，不要因為一次斷線就把照片收掉） */
+export async function getTourPhotos(): Promise<TourPhoto[] | null> {
+  // 本機開發測畫面用：?photomock=[{"day":"2027-01-12","stop":"笨港港口宮","path":"/memories/island-1.jpg","test":false}]
+  if (import.meta.env.DEV) {
+    const m = new URLSearchParams(window.location.search).get('photomock');
+    if (m) { try { return JSON.parse(m) as TourPhoto[]; } catch { /* 格式錯就當沒有 */ } }
+  }
+  const { data, error } = await supabase.rpc('get_tour_photos');
+  if (error || !Array.isArray(data)) return null;
+  return data as TourPhoto[];
+}
+
+/** 一定重新編碼：手機原檔帶 GPS 拍攝地點，這裡的照片是公開的 */
+const encodePhoto = async (file: File): Promise<Blob> => {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error('這張照片的格式讀不了，請改用 JPG 或直接用手機拍照上傳');
+  const r = Math.min(1, 1440 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('照片轉檔失敗');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('照片轉檔失敗'))), 'image/jpeg', 0.82));
+};
+
+/** storage 被權限擋下時不會報錯、只回空陣列，所以兩種都要看 */
+const removeFile = async (path: string): Promise<boolean> => {
+  const { data, error } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+  return !error && !!data?.length;
+};
+
+/**
+ * 上傳或更換：新圖先上去、紀錄換好，最後才刪舊圖；中途失敗舊的還在。
+ * 寫紀錄報錯不代表沒寫進去（手機斷線時可能寫好了、只是回應沒收到），所以先重讀再決定刪哪一張；
+ * 讀不到就兩張都不刪——多留一個檔案，好過地圖上破圖。
+ */
+export async function uploadTourPhoto(day: string, stop: string, file: File, oldPath?: string): Promise<void> {
+  const blob = await encodePhoto(file);
+  const path = `tour/${crypto.randomUUID()}.jpg`;
+  const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600', upsert: false });
+  if (up.error) throw up.error;
+  const { data, error } = await supabase.rpc('tour_photo_set', { p_day: day, p_stop: stop, p_path: path });
+  let old = data as string | null;
+  if (error) {
+    const now = await getTourPhotos();
+    if (!now?.some(p => p.path === path)) {
+      if (now) await removeFile(path);
+      throw error;
+    }
+    old = oldPath ?? null;
+  }
+  if (old && !(await removeFile(old))) throw new Error('新合照已換上，但舊照片的檔案沒有刪掉，請告訴網站管理人員');
+}
+
+/** 先刪檔案、再刪紀錄：有人要求撤照片時，檔案沒刪掉就要看得到失敗、可以再按一次 */
+export async function deleteTourPhoto(p: TourPhoto): Promise<void> {
+  if (!(await removeFile(p.path))) {
+    // 上次刪到一半：檔案已經不在了就繼續刪紀錄
+    const { data, error } = await supabase.storage.from(PHOTO_BUCKET).list('tour', { search: p.path.slice(5) });
+    if (error || data.length) throw new Error('照片檔案沒有刪掉，請再按一次刪除');
+  }
+  const { error } = await supabase.rpc('tour_photo_delete', { p_day: p.day, p_stop: p.stop });
+  if (error) throw error;
+}
+
+/** 只清活動開始前上傳的測試照，哪些是測試由資料庫判斷 */
+export async function clearTestPhotos(): Promise<void> {
+  const { data, error } = await supabase.rpc('tour_photos_clear_test');
+  if (error) throw error;
+  const left = [];
+  for (const path of (data ?? []) as string[]) if (!(await removeFile(path))) left.push(path);
+  if (left.length) throw new Error(`測試合照已從地圖拿掉，但有 ${left.length} 個照片檔案沒有刪掉，請告訴網站管理人員`);
+}

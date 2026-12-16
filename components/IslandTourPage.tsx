@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Navigation, Pause, Plus, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
-import { getTourLive, TourLive } from '../services/tourLive';
+import { getTourCheckins, getTourLive, getTourPhotos, TOUR_END, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 
 /**
  * 2027 承心環島路線（/island-tour）。歷程（都是 2026-12-12 廟方）：
@@ -87,9 +88,16 @@ const todayIndex = (): number | null => {
   return i >= 0 ? i : null;
 };
 
+/**
+ * 測試預覽（?preview=1，後台「環島打卡」的連結）：活動前打的卡日期對不上，前台照規則不會顯示，
+ * 這個模式把「最近一次測試打卡的那天」當成今天。資料走管理員才讀得到的函式，信眾加了參數也看不到。
+ */
+const PREVIEW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
 const ymdTaipei = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 /** 廟名小標（11px 粗體＋左右內距）的寬度，畫面像素、乘 k 之前 */
 const labelW = (t: string) => t.length * 11.5 + 22;
+/** 地圖上拍立得小照片的高度（畫面像素、乘 k 之前），含白框 */
+const PHOTO_H = 54, PHOTO_W = 62;
 /** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
 type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
 /** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
@@ -174,8 +182,47 @@ const Fireworks: React.FC = () => (
   </div>
 );
 
+/** 合照大圖：站名、日期，左右可以翻到前後站。掛在 body 上，才不會被地圖的拖曳手勢吃掉 */
+const PhotoBox: React.FC<{ photos: TourPhoto[]; at: number; onGo: (i: number) => void; onClose: () => void }> = ({ photos, at, onGo, onClose }) => {
+  const p = photos[at];
+  const f = fmt(p.day);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => back?.focus?.();
+  }, []);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      if (e.key === 'ArrowLeft' && at > 0) onGo(at - 1);
+      if (e.key === 'ArrowRight' && at < photos.length - 1) onGo(at + 1);
+    };
+    window.addEventListener('keydown', on, true);
+    return () => window.removeEventListener('keydown', on, true);
+  }, [at, photos.length, onGo, onClose]);
+  const nav = 'shrink-0 w-11 h-11 rounded-full text-temple-dark hover:bg-temple-gold/10 flex items-center justify-center disabled:invisible';
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`${p.stop}合照`} onClick={onClose}
+      className="fixed inset-0 z-[200] bg-black/75 flex items-center justify-center p-4">
+      <figure onClick={e => e.stopPropagation()} className="relative m-0 max-w-full bg-white p-2 sm:p-3 rounded shadow-2xl">
+        <img key={p.path} src={tourPhotoUrl(p.path)} alt={`和聖壇與${p.stop}的合照`} className="mourning-keep block max-w-full max-h-[72svh] w-auto h-auto" />
+        {/* 箭頭放在站名兩側，不壓在照片上（會擋到人） */}
+        <figcaption className="pt-2 flex items-center justify-between gap-2">
+          <button type="button" aria-label="上一張" disabled={at === 0} onClick={() => onGo(at - 1)} className={nav}><ChevronLeft className="w-6 h-6" /></button>
+          <span className="text-center min-w-0">
+            <span className="block font-bold text-lg text-temple-dark font-serif">{p.stop}</span>
+            <span className="block text-sm text-gray-500">{f.y}/{f.m}/{f.d}（{f.w}）</span>
+          </span>
+          <button type="button" aria-label="下一張" disabled={at === photos.length - 1} onClick={() => onGo(at + 1)} className={nav}><ChevronRight className="w-6 h-6" /></button>
+        </figcaption>
+      </figure>
+      <button ref={closeRef} type="button" aria-label="關閉" onClick={onClose} className="mourning-keep absolute top-4 right-4 w-11 h-11 rounded-full bg-white text-temple-dark shadow-lg flex items-center justify-center"><X className="w-6 h-6" /></button>
+    </div>, document.body);
+};
+
 const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
-  const [today] = useState<number | null>(todayIndex);
+  const [today, setToday] = useState<number | null>(() => (PREVIEW ? null : todayIndex()));
   const [day, setDay] = useState<number | null>(today);
   const [openPin, setOpenPin] = useState<number | null>(null);
   /** 滑鼠指到的圖釘（只有滑鼠；手指沒有「指到」） */
@@ -201,8 +248,54 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * SQL 還沒建或讀失敗＝null，照原本行程表走。
    */
   const [live, setLive] = useState<TourLive | null>(null);
+  const [previewNote, setPreviewNote] = useState('讀取中…');
   useEffect(() => {
-    if (today === null) return;
+    if (!PREVIEW) return;
+    let alive = true, last = 0;
+    const pull = () => {
+      if (document.hidden) return;
+      getTourCheckins().then(({ recent }) => {
+        if (!alive) return;
+        const at = recent.find(c => c.stop_name !== TOUR_END);
+        // 和聖壇第一天和最後一天都有，打卡只記站名：看它前一站是不是在後半段
+        const prev = recent.find(c => c.stop_name !== TOUR_END && c.stop_name !== HOME);
+        const di = !at ? undefined : at.stop_name === HOME && (daysOf.get(prev?.stop_name ?? '')?.[0] ?? 0) > days.length / 2
+          ? days.length - 1 : daysOf.get(at.stop_name)?.[0];
+        if (!at || di === undefined) { setLive(null); setToday(null); setPreviewNote('還沒有測試打卡，請先到後台按「抵達」'); return; }
+        setPreviewNote('只有登入的管理員看得到');
+        setLive({ checkin: recent[0].stop_name === TOUR_END ? { end: true, at: recent[0].checked_at } : { stop: at.stop_name, at: at.checked_at } });
+        setToday(di);
+        // 有新的打卡才把畫面帶過去，不然看別天會一直被拉回來
+        if (recent[0].id !== last) { last = recent[0].id; showDay(di); }
+      }).catch(() => { if (alive) setPreviewNote('請先在這個瀏覽器登入後台'); });
+    };
+    pull();
+    const t = window.setInterval(pull, 10000);
+    document.addEventListener('visibilitychange', pull);
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener('visibilitychange', pull); };
+    // 只在進頁面時掛一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** 每一站的合照。活動期間與預覽每分鐘重讀；平常只讀一次。測試照只在預覽畫 */
+  const [photos, setPhotos] = useState<TourPhoto[]>([]);
+  /** 正在看大圖的那張（記路徑不記順序：重讀時順序可能變） */
+  const [bigPhoto, setBigPhoto] = useState<string | null>(null);
+  /** 看大圖時媽祖先停著，關掉要還原，不然之後的打卡她不會再往前走 */
+  const holdWas = useRef(false);
+  const bigAt = photos.findIndex(p => p.path === bigPhoto);
+  // 正在看的那張被後台刪掉或換掉：當作關閉
+  useEffect(() => { if (bigPhoto !== null && bigAt < 0) { setBigPhoto(null); setHold(holdWas.current); } }, [bigPhoto, bigAt]);
+  useEffect(() => {
+    let alive = true;
+    const pull = () => { if (!document.hidden) getTourPhotos().then(p => { if (alive && p) setPhotos(p.filter(x => PREVIEW || !x.test)); }); };
+    pull();
+    // 在背景分頁打開時第一次不會讀，切回來要補
+    document.addEventListener('visibilitychange', pull);
+    const t = today === null && !PREVIEW ? 0 : window.setInterval(pull, PREVIEW ? 10000 : 60000);
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener('visibilitychange', pull); };
+  }, [today]);
+  useEffect(() => {
+    if (today === null || PREVIEW) return;
     let alive = true;
     const pull = () => { if (!document.hidden) getTourLive().then(x => { if (alive) setLive(x); }); };
     pull();
@@ -213,7 +306,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 今天打卡到第幾站（dayWalk 的索引）；「今日行程結束」時照原本走完全部 */
   const liveNow = (() => {
     const c = live?.checkin;
-    if (today === null || !c || ymdTaipei(c.at) !== days[today].date) return null;
+    if (today === null || !c || (!PREVIEW && ymdTaipei(c.at) !== days[today].date)) return null;
     if (c.end) return { end: true as const, at: c.at };
     const ci = dayWalk(today).indexOf(c.stop ?? '');
     return ci < 0 ? null : { end: false as const, ci, stop: c.stop!, at: c.at };
@@ -244,6 +337,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const viewRef = useRef(view);
   viewRef.current = view;
   const fitScale = useRef(0.3);
@@ -301,10 +396,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 地名盡量，因為下面的行程本來就有地名）。神明在畫面上大小固定（不跟地圖縮放），所以用「畫面像素」留邊：
    * 上方留神明＋地名的高度、左右留半組合照寬，從 1 倍往下試，找到放得下的最大倍率；放不下就以神明為準、地名可以出界。
    */
-  const focusPins = useCallback((idx: number[]) => {
+  const focusPins = useCallback((idx: number[], di: number | null = null) => {
     if (idx.length === 0) { fitAll(); return; }
-    const { w, h, top } = visibleRect();
+    const { w, h: h0, top } = visibleRect();
     if (!w) return;
+    // 當天有合照：下面多留一張小照片的高度
+    const h = h0 - (di !== null && photosRef.current.some(p => p.day === days[di].date) ? PHOTO_H + 4 : 0);
     const xs = idx.map(i => pins[i].x), ys = idx.map(i => pins[i].y);
     const y0 = Math.min(...ys), y1 = Math.max(...ys);
     // 每根釘要畫幾尊（和聖壇媽祖另外算，站在她走到的那組右邊）
@@ -346,12 +443,20 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const go = () => {
       const { w, h } = visibleRect();
       fitScale.current = Math.min((w - 40) / (ISLAND.x1 - ISLAND.x0), (h - 40) / (ISLAND.y1 - ISLAND.y0));
-      if (dayRef.current !== null) focusPins(dayPins(dayRef.current)); else fitAll();
+      if (dayRef.current !== null) focusPins(dayPins(dayRef.current), dayRef.current); else fitAll();
     };
     go();
     window.addEventListener('resize', go);
     return () => window.removeEventListener('resize', go);
   }, [visibleRect, focusPins, fitAll]);
+
+  // 合照是後來才讀到的：正在看的那天多了照片，重新構圖一次，照片才不會被下面的面板切掉
+  const dayPhotoN = day === null ? 0 : photos.filter(p => p.day === days[day].date).length;
+  useEffect(() => {
+    if (dayPhotoN > 0 && dayRef.current !== null && openPin === null && !sheetOpen) focusPins(dayPins(dayRef.current), dayRef.current);
+    // 只在張數變動時
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayPhotoN]);
 
   // 這頁是全螢幕地圖，整頁不能捲：iPhone 會把頁面往上推一點，導覽列縮小、日期列被蓋住（2026-12-13 廟方實機截圖）
   useEffect(() => {
@@ -379,7 +484,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     setSheetOpen(false);
     if (!keepPlaying) setPlaying(false);
     // 手機面板收起後高度才會變，下一幀再算位置
-    requestAnimationFrame(() => { if (di === null) fitAll(); else focusPins(dayPins(di)); });
+    requestAnimationFrame(() => { if (di === null) fitAll(); else focusPins(dayPins(di), di); });
   };
 
   /**
@@ -578,6 +683,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     .flatMap(n => deityFiles[n] ?? [])
     // 排在合照最前面（2026-12-14 廟方：「梧棲鴨母寮永天宮要排在前面」）
     .sort((a, b) => +FRONT.has(b) - +FRONT.has(a));
+  /** 這個標記下面要掛的合照：跟神明同一套規則——選了某天只掛那天的，從清單點某站只掛那站 */
+  const photosOf = (pi: number) => !showFace(pi) ? [] : photos.filter(p => pins[pi].stops.includes(p.stop)
+    && (!jumped || p.stop === jumped) && (day === null || !curPins.has(pi) || p.day === days[day].date))
+    .sort((a, b) => pins[pi].stops.indexOf(a.stop) - pins[pi].stops.indexOf(b.stop));   // 跟上面神明的左右順序一致
   /** 標記實際畫在哪：有神明時在排開後的位置，小圖釘在真實位置 */
   const anchorOf = (pi: number) => facesOf(pi).length ? { x: pins[pi].x, y: pins[pi].y } : { x: pins[pi].gx, y: pins[pi].gy };
   /** 圖釘在畫面上的實際大小係數：縮小時收小一點，不然擠在一起；放大到 1 倍以上就固定 */
@@ -639,6 +748,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const atHome = travelPi === homePi;
   const travelOff = attached ? groupW(hostFaces) / 2 + TRAVEL_W / 2 - TRAVEL_H * OVERLAP : 0;
+  /** 和聖壇的合照離定位點多高：在圖釘＋地名上方；媽祖在家時在她頭上的地名上方 */
+  const HOME_PHOTO_UP = atHome ? TRAVEL_H + 38 : 78;
   /** 地名離神明頭頂的距離：神明會歪、會抬高（LIFTS 最多 14），地名要高過它們才不會被擋（2026-12-14 廟方） */
   const LABEL_GAP = 18;
 
@@ -648,7 +759,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 重疊就往重疊比較少的方向各推一半，反覆幾次。回傳要多移的量（原圖像素）。
    */
   const shift = (() => {
-    type B = Box & { key: string; bx?: number };
+    type B = Box & { key: string; bx?: number; by?: number };
     const bs: B[] = [];
     const LABEL_H = 24;
     pins.forEach((p, pi) => {
@@ -656,7 +767,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       // 媽祖不能蓋到地點名稱（2026-12-13 廟方）：有廟名小標的那組，框往上加高、寬度至少蓋住小標
       const lab = labelOf(pi);
       const a = anchorOf(pi);
+      const ph = photosOf(pi).length;
       if (!n) {
+        // 和聖壇（1/3、1/24）的合照掛在地名上方：掛腳下會蓋到三清宮的臉，把三清宮推開又會把媽祖推出畫面
+        if (ph && !(pi === homePi && atHome)) bs.push({ key: `h${pi}`, x: a.x * view.s, y: a.y * view.s - HOME_PHOTO_UP * k, w: ph * PHOTO_W * k, h: (PHOTO_H + 4) * k, fixed: true });
         if (lab && !(p.stops.includes(HOME) && atHome)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
         return;
       }
@@ -665,22 +779,25 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       const extra = attached && pi === travelPi ? TRAVEL_W - TRAVEL_H * OVERLAP : 0;
       // 框要同時包住：合照（以錨點為中心、右邊多出媽祖）與地名（以合照為中心，可能比合照寬）
       const gw = groupW(facesOf(pi)) + 6, lw = lab ? labelW(lab) : 0;
-      const left = Math.min(-gw / 2, -lw / 2), right = Math.max(gw / 2 + extra, lw / 2);
+      const pw = ph * PHOTO_W;
+      const left = Math.min(-gw / 2, -lw / 2, -pw / 2), right = Math.max(gw / 2 + extra, lw / 2, pw / 2);
       const cx = (a.x * view.s) + ((left + right) / 2) * k;
-      bs.push({ key: `p${pi}`, x: cx, y: a.y * view.s, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0)) * k, bx: cx });
+      // 合照掛在腳下：框往下加高，下緣記在 by，推開的量才算得對
+      const by = a.y * view.s + (ph ? PHOTO_H + 4 : 0) * k;
+      bs.push({ key: `p${pi}`, x: cx, y: by, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0) + (ph ? PHOTO_H + 4 : 0)) * k, bx: cx, by });
     });
     // 和聖壇的「起點・終點」小旗
     const ta = anchorOf(travelPi);
     // 「像家的媽祖廟」小旗 2026-12-14 廟方要求移除（跟「台北和聖壇」重複、又會被擋住）。媽祖在家時站在定位點上、當固定框
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
-    if (atHome) { const hl = labelOf(homePi); bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k, fixed: true }); }
+    if (atHome) { const hl = labelOf(homePi), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
     else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
     relax(bs);
     const out = new Map<string, { dx: number; dy: number }>();
     bs.forEach(b => {
       if (b.fixed) return;
       const base = b.key === 'travel' ? { x: ta.x * view.s + travelOff * k, y: ta.y * view.s }
-        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: b.bx ?? a.x * view.s, y: (b.key[0] === 'l' ? a.y - 34 : a.y) * view.s }; })();
+        : (() => { const a = anchorOf(+b.key.slice(1)); return { x: b.bx ?? a.x * view.s, y: b.by ?? (b.key[0] === 'l' ? a.y - 34 : a.y) * view.s }; })();
       out.set(b.key, { dx: (b.x - base.x) / view.s, dy: (b.y - base.y) / view.s });
     });
     // 站在合照裡的媽祖跟著那組一起移動
@@ -859,6 +976,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
+      {PREVIEW && <p className="mt-1 text-sm font-bold text-amber-700" role="status">測試預覽・{previewNote}</p>}
       {/* 活動中才出現：車隊現在在哪（後台打卡） */}
       {liveNow && (
         <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gray-700" role="status">
@@ -1012,6 +1130,30 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
               </button>
             );
           })}
+          {/* 合照：像拍立得掛在那站神明腳下，媽祖走到那站才出現；點了看大張。圖釘本身是 button，不能包在裡面 */}
+          {pins.map((_, pi) => {
+            const ps = photosOf(pi).filter(p => !curPins.has(pi) || walk === null || reached.has(p.stop) || openPin === pi);
+            if (!ps.length) return null;
+            const a = anchorOf(pi), sh = shift.get(`p${pi}`);
+            const up = pi === homePi;
+            return (
+              <div key={pi} className="absolute flex justify-center"
+                style={{
+                  left: a.x + (sh?.dx ?? 0), top: a.y + (sh?.dy ?? 0), zIndex: 360, transformOrigin: up ? '50% 100%' : '50% 0',
+                  transform: up ? `translate(-50%, -100%) scale(${k / view.s}) translateY(${-HOME_PHOTO_UP}px)` : `translate(-50%, 0) scale(${k / view.s})`,
+                  transition: animate ? 'transform 450ms cubic-bezier(.2,.7,.2,1)' : undefined,
+                }}>
+                {ps.map((p, n) => (
+                  <button key={p.path} type="button" onClick={() => { setPlaying(false); holdWas.current = hold; setHold(true); setBigPhoto(p.path); }} aria-label={`看${p.stop}的合照`}
+                    className="shrink-0 pt-1 px-[3px] focus:outline-none group">
+                    <img src={tourPhotoUrl(p.path)} alt="" draggable={false}
+                      className="mourning-keep tour-drop block object-cover bg-white border-[3px] border-b-[7px] border-white rounded-[2px] shadow-[0_2px_6px_rgba(0,40,30,.45)] group-focus-visible:ring-2 group-focus-visible:ring-temple-red"
+                      style={{ width: PHOTO_W - 6, height: PHOTO_H - 4, maxWidth: 'none', rotate: `${[-3, 2, -2][n % 3]}deg` }} />
+                  </button>
+                ))}
+              </div>
+            );
+          })}
           {/* 和聖壇的神明跟著環島走：沒選日期時在和聖壇，選了哪天就走到那天最後一站（當晚所在）的旁邊（播放時一站一站移動） */}
           {(() => {
             const a = anchorOf(travelPi), sh = shift.get('travel');
@@ -1131,7 +1273,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           </div>
         )}
       </div>
-
+      {bigAt >= 0 && <PhotoBox photos={photos} at={bigAt} onGo={i => setBigPhoto(photos[i].path)} onClose={() => { setBigPhoto(null); setHold(holdWas.current); }} />}
     </div>
   );
 };
