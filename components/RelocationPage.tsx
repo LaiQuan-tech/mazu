@@ -4,6 +4,7 @@ import BankInfoBox, { BANK_RELOCATION } from './BankInfoBox';
 import LineLinkCard from './LineLinkCard';
 import StoryPage, { StoryBlock, splitParagraphs, renderInline } from './StoryPage';
 import BirthDatePicker from './BirthDatePickerLazy';
+import SuccessPanel from './SuccessPanel';
 import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImagePublicUrl, submitDonation, RelocationReport } from '../services/supabase';
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';
@@ -326,7 +327,7 @@ const RelocationDonationForm: React.FC<{
     return (
       // 成功畫面也帶表單與帳號的 id：頁首兩顆按鈕送出後照樣捲得過來
       <section id="relocation-form" className="mt-16 sr sr-up scroll-mt-24">
-        <div className="rounded-2xl border-2 border-temple-gold bg-temple-gold/10 px-5 py-9 sm:px-10 sm:py-11 text-center">
+        <SuccessPanel className="rounded-2xl border-2 border-temple-gold bg-temple-gold/10 px-5 py-9 sm:px-10 sm:py-11 text-center">
           <div className="w-16 h-16 rounded-full bg-temple-gold/25 flex items-center justify-center mx-auto mb-5">
             <CheckCircle2 className="w-9 h-9 text-temple-red" aria-hidden="true" />
           </div>
@@ -340,7 +341,7 @@ const RelocationDonationForm: React.FC<{
           <p className="text-gray-700 mb-5">請匯款至<span className="font-semibold text-temple-red">遷址募資專屬帳號</span>，金額如上。</p>
           {/* 帳號就放在成功畫面上（2026-11-30 起頁尾不再另放一份），照著抄不必往下找 */}
           <div id="relocation-bank" className="max-w-sm mx-auto text-left scroll-mt-24"><BankInfoBox account={BANK_RELOCATION} /></div>
-        </div>
+        </SuccessPanel>
         {/* 加 LINE 好友（廟方 2026-11-27）：之後的確認與感謝狀用 LINE 通知 */}
         <LineLinkCard table="donations" ids={[done.id]} className="mt-6" />
       </section>

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo} from 'react';
 import SiteImg from './components/SiteImg';
+import SuccessPanel from './components/SuccessPanel';
 import LineLinkCard, { type LineLinkTable } from './components/LineLinkCard';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -4668,7 +4669,7 @@ const App: React.FC = () => {
           <div className="bg-white text-gray-800 rounded-2xl shadow-2xl overflow-hidden">
             <div className="p-5 sm:p-8 md:p-12">
               {bookingStatus === 'success' ? (
-                <div className="text-center py-12">
+                <SuccessPanel className="text-center py-12">
                   <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
                     <CheckCircle2 className="w-10 h-10 text-green-600" />
                   </div>
@@ -4697,7 +4698,7 @@ const App: React.FC = () => {
                   >
                     再預約一筆
                   </button>
-                </div>
+                </SuccessPanel>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {!member && <LineLoginHint />}
@@ -5049,7 +5050,7 @@ const App: React.FC = () => {
               </div>
               <div className="p-5 sm:p-8">
                 {lampStatus === 'success' ? (
-                  <div className="text-center py-10">
+                  <SuccessPanel className="text-center py-10">
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                       <CheckCircle2 className="w-8 h-8 text-green-600" />
                     </div>
@@ -5076,7 +5077,7 @@ const App: React.FC = () => {
                     >
                       再登記一筆
                     </button>
-                  </div>
+                  </SuccessPanel>
                 ) : (
                   <form onSubmit={handleLampSubmit} className="space-y-4">
                     {!member && <LineLoginHint />}
@@ -5521,7 +5522,7 @@ const App: React.FC = () => {
                   </button>
                 )}
                 {blessingStatus === 'success' ? (
-                  <div className="text-center py-8">
+                  <SuccessPanel className="text-center py-8">
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                       <CheckCircle2 className="w-8 h-8 text-green-500" />
                     </div>
@@ -5544,7 +5545,7 @@ const App: React.FC = () => {
                       </div>
                     )}
                     <button onClick={() => setBlessingModal(null)} className="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors">關閉</button>
-                  </div>
+                  </SuccessPanel>
                 ) : (
                   <form onSubmit={handleBlessingSubmit} className="space-y-4">
                     {!member && <LineLoginHint />}
@@ -6279,7 +6280,7 @@ const App: React.FC = () => {
                 })()}
 
               {repairFormStatus === 'success' ? (
-                <div className="text-center py-8 bg-green-50 rounded-2xl border border-green-200">
+                <SuccessPanel className="text-center py-8 bg-green-50 rounded-2xl border border-green-200">
                   <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
                   <p className="text-lg font-bold text-gray-900 mb-1">感謝您護持修復「{repairSelectedProj.name}」！</p>
                   <p className="text-sm text-gray-500 mb-4">廟方人員將與您聯繫後續事宜。</p>
@@ -6289,7 +6290,7 @@ const App: React.FC = () => {
                     className="px-5 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm">
                     返回
                   </button>
-                </div>
+                </SuccessPanel>
               ) : (
                 <form onSubmit={async (e) => {
                   e.preventDefault();
@@ -6407,7 +6408,7 @@ const App: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 overflow-hidden">
             <div className="p-5 sm:p-8 md:p-12">
               {donationStatus === 'success' ? (
-                <div className="text-center py-12">
+                <SuccessPanel className="text-center py-12">
                   <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
                     <CheckCircle2 className="w-10 h-10 text-green-600" />
                   </div>
@@ -6436,7 +6437,7 @@ const App: React.FC = () => {
                   >
                     返回
                   </button>
-                </div>
+                </SuccessPanel>
               ) : (
                 <form onSubmit={handleDonationSubmit} className="space-y-4">
                   {!member && <LineLoginHint />}
