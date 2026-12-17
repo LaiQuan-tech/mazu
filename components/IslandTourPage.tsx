@@ -100,6 +100,9 @@ const labelW = (t: string) => t.length * 11.5 + 22;
 const PHOTO_H = 54, PHOTO_W = 62;
 /** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
 type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
+/** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人（2026-12-17 廟方）。換底圖要重量 */
+const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }];
+const artBoxes = (s: number): Box[] => ART.map(a => ({ x: (a.x0 + a.x1) / 2 * s, y: a.y1 * s, w: (a.x1 - a.x0) * s, h: (a.y1 - a.y0) * s, fixed: true }));
 /** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
 const relax = (bs: Box[]) => {
   for (let it = 0; it < 80; it++) {
@@ -453,7 +456,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           const l = Math.max(half, lw), r = Math.max(half + (n === at && faces[n] ? FACE_W : 0), lw);
           return { x: xs[n] * sc + (r - l) / 2 * k, y: ys[n] * sc, w: (l + r) * k, h: up };
         });
-        relax(bs);
+        relax([...bs, ...artBoxes(sc)]);
         bs.forEach(b => { left = Math.min(left, b.x - b.w / 2); right = Math.max(right, b.x + b.w / 2); });
       });
       return { ok: right - left <= w - 16 && (y1 - y0) * sc + up + 16 <= h, up, midX: (left + right) / 2 };
@@ -830,7 +833,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
     if (atHome) { const hl = labelOf(homePi) ?? (homeOpen ? HOME : null), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
     else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
-    relax(bs);
+    relax([...bs, ...artBoxes(view.s)]);
     const out = new Map<string, { dx: number; dy: number }>();
     bs.forEach(b => {
       if (b.fixed) return;
