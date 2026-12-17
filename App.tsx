@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo} from 'react';
 import SiteImg from './components/SiteImg';
 import SuccessPanel from './components/SuccessPanel';
+import { homeTourDay } from './services/tourSeason';
 import LineLinkCard, { type LineLinkTable } from './components/LineLinkCard';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -95,6 +96,7 @@ const CalendarPage = lazy(() => import('./components/CalendarPage'));
 const MazuPage = lazy(() => import('./components/MazuPage'));
 // 2027 承心環島路線（/island-tour，2026-12-12）
 const IslandTourPage = lazy(() => import('./components/IslandTourPage'));
+const HomeTour = lazy(() => import('./components/HomeTour'));
 const BulletinsPage = lazy(() => import('./components/BulletinsPage'));
 // 首頁的照片曬衣繩：在首屏之下，拆成自己的 chunk
 const PhotoClothesline = lazy(() => import('./components/PhotoMemories'));
@@ -3331,6 +3333,8 @@ const App: React.FC = () => {
      底色跟著對調：Hero 收邊淡進的是米色（HERO_FADE_RGB），緊接 Hero 的那一區要是米色，
      之後白、米交錯。class 由 index.html 在載入前就掛好，這裡讀一次即可。 */
   const mourningOrder = typeof document !== 'undefined' && document.documentElement.classList.contains('mourning');
+  /* 環島專區（12/21～1/24）緊接 Hero，底色與 Hero 收邊同一個米色。占位高度避免載入後往下推 */
+  const tourDay = page === 'home' ? homeTourDay() : null;
   const storyVideoSection = (
       <section id="story-video" className={`py-10 sm:py-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
         {/* 團紋：每一段都要有（2026-10-30 廟方：「不是一頁只有一個，要一段就要有」）。
@@ -4107,6 +4111,15 @@ const App: React.FC = () => {
           所以改放在 Hero 正下方：捲一下就看到，是「首頁最上面」的誠實版本，
           而且不必動 Hero 那層已經調好的疊放順序。
           手機量到整區約 430px（0.53 屏），首頁 7,605 → 8,035px。 */}
+      {tourDay && (
+        <section id="home-tour" aria-label="2027 承心環島" className="pt-8 pb-4 sm:pt-14 sm:pb-6 bg-temple-bg">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <Suspense fallback={<div className="rounded-3xl h-[820px] md:h-[620px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
+              <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} />
+            </Suspense>
+          </div>
+        </section>
+      )}
       {page === 'home' && !mourningOrder && storyVideoSection}
 
       {/* Bulletin Section (公佈欄)。ENABLE_BULLETIN 關閉時整區不渲染 */}
