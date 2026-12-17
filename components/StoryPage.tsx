@@ -1,4 +1,5 @@
 import React from 'react';
+import SiteImg from './SiteImg';
 import PatternMedallion, { PatternMotif } from './PatternMedallion';
 
 /**
@@ -146,8 +147,9 @@ const StoryFigure: React.FC<{ src: string; alt: string; caption?: string; captio
       <figure className="relative">
         {/* 偏移的金框：與首頁「關於我們」的照片同一個語彙 */}
         <div className="absolute -top-3 -left-3 w-full h-full border-2 border-temple-gold/70 rounded-lg z-0" aria-hidden="true" />
-        <img
+        <SiteImg
           src={src}
+          sizes="(max-width: 767px) 100vw, 560px"
           alt={alt}
           // 第一張圖在首屏，延遲載入只會讓它慢一拍才出現；其餘才 lazy
           loading={eager ? 'eager' : 'lazy'}

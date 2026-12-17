@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import SiteImg from './SiteImg';
 
 /**
  * 廟方海報的顯示方式（公佈欄 /bulletins 與祈福活動 /blessing 共用）。
@@ -58,8 +59,9 @@ interface Props {
 const PosterImage: React.FC<Props> = ({ src, alt = '', maxH, className = '' }) => {
   const [ratio, setRatio] = useState(1.5);
   return (
-    <img
+    <SiteImg
       src={src}
+      sizes="(max-width: 671px) 100vw, 624px"
       alt={alt}
       loading="lazy"
       onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 1.5)}

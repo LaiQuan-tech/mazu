@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, HeartHandshake } from 'lucide-react';
 import BankInfoBox, { BANK_RELOCATION } from './BankInfoBox';
 import LineLinkCard from './LineLinkCard';
 import StoryPage, { StoryBlock, splitParagraphs, renderInline } from './StoryPage';
-import BirthDatePicker from './BirthDatePicker';
+import BirthDatePicker from './BirthDatePickerLazy';
 import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImagePublicUrl, submitDonation, RelocationReport } from '../services/supabase';
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';

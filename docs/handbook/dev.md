@@ -38,3 +38,12 @@
 
 <!-- 原 L1077-1078 -->
 - **`submitRegistration()` 與 `bulletin_registrations` 是死碼**（2026-10-30 查證）：全專案沒有任何呼叫端，前台沒有「活動報名」這條路。真正的活動系統是 `blessing_events`（`event_type` 有祈福／法會／進香／祭典／其他）。`getRegistrations()` 還在用——信眾名冊與會員統計會讀那張表的舊資料，所以**不要直接把表刪掉**。
+
+## 載入速度（2026-12-17，廟方：「先做變快」）
+
+實測環島頁 4.0MB，其中 3.1MB 是 Google 中文字型；主程式 gzip 約 314KB，三分之一是農曆函式庫。四件事：
+
+- **內文黑體改用系統內建**（index.html 的 body、tailwind 的 `sans`，兩處同一串），不再下載 Noto Sans TC（約 1.4MB）。標題的 Noto Serif TC 不變。**不要再把 Noto Sans 加回 Google Fonts 那行。**
+- **後台上傳的圖用 `components/SiteImg.tsx`**：依顯示寬度走 `/_vercel/image` 縮圖，`src` 仍是原圖。允許的寬度寫在 vercel.json 的 `images.sizes`，與 SiteImg 的 `WIDTHS` 必須一致。免費額度用完會回 402，onError 會退回原圖；點開看的大圖仍用原圖。本機沒有縮圖服務，`vite preview` 會走退回那條路。
+- **快取標頭**：`/assets/*` 與帶 `?v=` 的圖給一年 immutable。因此 catch-all rewrite 排除了 `assets/`：否則舊檔名會拿到 index.html 而且被快取一年。
+- **拆檔**：React／Supabase 獨立成 `vendor`；農曆函式庫只在生日欄位用到時載（主程式裡一律 import `BirthDatePickerLazy`）。導覽列的點燈季改用瀏覽器內建農曆（`services/lunarMonth.ts`）。**App.tsx 會直接載入的檔案不要 import `lunarCalendar`／`BirthDatePicker`**，否則那 100KB 又回到首頁。

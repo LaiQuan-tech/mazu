@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo} from 'react';
+import SiteImg from './components/SiteImg';
 import LineLinkCard, { type LineLinkTable } from './components/LineLinkCard';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -58,7 +59,7 @@ import { submitBooking, submitDonation, getBulletins, getSiteImages, getSiteImag
 import SharedFormPanel from './components/SharedFormPanel';
 import ChatWidget from './components/ChatWidget';
 import Analytics from './components/Analytics';
-import BirthDatePicker from './components/BirthDatePicker';
+import BirthDatePicker from './components/BirthDatePickerLazy';
 import SilkSheen from './components/SilkSheen';
 import IncenseSmoke from './components/IncenseSmoke';
 import AboutPage from './components/AboutPage';
@@ -74,7 +75,7 @@ import PosterImage, { POSTER_LIST_MAX_H } from './components/PosterImage';
 import LampCard from './components/LampCard';
 import { lampYearGanZhi, choiceFor, withChoiceTag, lampSeasonStart, remainingFor, quotaShortfall, readChoiceTag, type LampChoices } from './services/lampChoice';
 import Pagination, { pageSlice, pageCountOf } from './components/Pagination';
-import { currentLunarMonth } from './services/lunarCalendar';
+import { currentLunarMonth } from './services/lunarMonth';
 import { TAG_BROWN, TAG_SOLID, TAG_STATE_OVER } from './components/tagStyles';
 import { withKeptParams } from './services/attribution';
 import faqContent from './content/faq.json';
@@ -612,7 +613,7 @@ const DeityCard: React.FC<{ deity: DeityRecord; index: number; compact?: boolean
           與神尊修復卡片、後台縮圖同一個比例，後台看到的裁切結果就是這裡的樣子。 */}
       <div className="mourning-bg aspect-[3/4] bg-gradient-to-br from-temple-red/10 to-temple-gold/10 flex items-center justify-center overflow-hidden">
         {deity.imagePath ? (
-          <img src={getSiteImagePublicUrl(deity.imagePath)} alt={deity.name} loading="lazy"
+          <SiteImg src={getSiteImagePublicUrl(deity.imagePath)} alt={deity.name} loading="lazy" sizes="(max-width: 639px) 50vw, 300px"
             className="mourning-keep w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         ) : (
           <div className="text-center">
@@ -4253,8 +4254,9 @@ const App: React.FC = () => {
                 <div className="relative">
                   <div className="absolute -top-4 -left-4 w-full h-full border-4 border-temple-gold rounded-lg z-0"></div>
                   {aboutImageUrl ? (
-                    <img
+                    <SiteImg
                       src={aboutImageUrl}
+                      sizes="(max-width: 767px) 100vw, 560px"
                       alt="和聖壇介紹"
                       className="relative z-10 rounded-lg shadow-2xl w-full h-48 sm:h-[500px] object-cover"
                       referrerPolicy="no-referrer"
@@ -4466,8 +4468,9 @@ const App: React.FC = () => {
                 <div className="sr-figure">
                   <div className="relative">
                     <div className="absolute -top-4 -left-4 w-full h-full border-4 border-temple-gold rounded-lg z-0" aria-hidden="true" />
-                    <img
+                    <SiteImg
                       src={getSiteImagePublicUrl(relocationLead.imagePath)}
+                      sizes="(max-width: 767px) 100vw, 560px"
                       alt={relocationLead.heading || '遷址'}
                       loading="lazy"
                       className="relative z-10 rounded-lg shadow-2xl w-full h-64 sm:h-[500px] object-cover"
@@ -6165,7 +6168,7 @@ const App: React.FC = () => {
                         {/* 直式比例：神尊立像是直的，方形會把頭尾裁掉 */}
                         <div className="relative aspect-[3/4] bg-gradient-to-br from-amber-50 to-gray-100 overflow-hidden">
                           {proj.imageUrl
-                            ? <img src={proj.imageUrl} alt={proj.name} loading="lazy"
+                            ? <SiteImg src={proj.imageUrl} alt={proj.name} loading="lazy" sizes="(max-width: 639px) 50vw, 300px"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                             : <div className="w-full h-full flex items-center justify-center">
                                 <Flame className="w-12 h-12 text-amber-200" />

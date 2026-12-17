@@ -1,4 +1,25 @@
 {
+  "images": {
+    "sizes": [480, 828, 1200],
+    "localPatterns": [
+      { "pathname": "^/si/.*$" },
+      { "pathname": "^/shared-poster-.*$" }
+    ],
+    "minimumCacheTTL": 2678400,
+    "qualities": [75],
+    "formats": ["image/webp"]
+  },
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/(.*)\\.(webp|jpg|png)",
+      "has": [{ "type": "query", "key": "v" }],
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ],
   "redirects": [
     {
       "source": "/shower/checkin",
@@ -151,7 +172,7 @@
       "destination": "/api/si?p=$1"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }
   ],

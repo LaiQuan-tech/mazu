@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import SiteImg from './SiteImg';
 import { BulletinRecord } from '../types';
 import { TAG_PINNED } from './BulletinBody';
 
@@ -262,8 +263,9 @@ const BulletinBanners: React.FC<Props> = ({ items, onOpen }) => {
             {/* 3:2 的框。廟方的海報就是這個比例，所以不裁；比例不同的改用 contain（見檔頭） */}
             <div className="aspect-[3/2] w-full bg-temple-gold/10">
               {b.imageUrl && (
-                <img
+                <SiteImg
                   src={b.imageUrl}
+                  sizes="(max-width: 639px) 86vw, 420px"
                   alt={b.title}
                   loading="lazy"
                   onLoad={(e) => {

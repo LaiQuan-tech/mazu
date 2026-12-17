@@ -115,6 +115,16 @@ export default defineConfig(() => {
       __HERO_V__: JSON.stringify(versions),
     },
     plugins: [react(), heroPreloadVersion(versions)],
+    build: {
+      rollupOptions: {
+        output: {
+          // React 與 Supabase 很少變，獨立成一支：網站改版後，回訪的人不必重新下載這一塊
+          manualChunks(id: string) {
+            if (/node_modules\/(react|react-dom|scheduler|@supabase)\//.test(id)) return 'vendor';
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

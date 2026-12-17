@@ -33,7 +33,8 @@ module.exports = {
       },
       fontFamily: {
         serif: ['"Noto Serif TC"', 'serif'],
-        sans: ['"Noto Sans TC"', 'sans-serif'],
+        // 內文用系統內建黑體、不下載字型（與 index.html 的 body 同一串）
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang TC"', '"Segoe UI"', '"Microsoft JhengHei"', '"Noto Sans TC"', '"Noto Sans CJK TC"', 'sans-serif'],
       },
     },
   },

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, Plus, Trash2, CheckCircle2, Users, X } from 'lucide-react';
-import BirthDatePicker from './BirthDatePicker';
+import BirthDatePicker from './BirthDatePickerLazy';
 import {
   SharedSessionRecord, SharedEntryData,
   LampServiceConfig, ProfileData, ZodiacSign, ConsultationType, BlessingEventRecord,
