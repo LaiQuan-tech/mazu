@@ -526,7 +526,8 @@ export const getBulletins = async (adminMode = false): Promise<BulletinRecord[]>
     id: row.id,
     title: row.title,
     content: row.content,
-    category: row.category,
+    // 2026-12-19 前存的「捐獻公告」一律當一般公告
+    category: row.category === '捐獻公告' ? '一般公告' : row.category,
     isPinned: row.is_pinned,
     publishAt: row.publish_at ?? null,
     linkedService: row.linked_service ?? null,

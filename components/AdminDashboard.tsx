@@ -5045,11 +5045,11 @@ const SocialTab = () => {
 
 /**
  * 公告的「分類」由「連結服務」推出來，不再另外選（2026-11-18 廟方：「分類跟連結服務只保留一個就好，不然都是重複資料干擾」）。
- * 兩者本來就一一對應（線上兩則：點燈公告↔點燈、捐獻公告↔遷址）。分類欄照樣存，因為前台 /bulletins 的分類篩選靠它。
+ * 兩者本來就一一對應（線上兩則：點燈公告↔點燈、捐獻公告↔遷址）。
+ * 2026-12-19 廟方移除「捐獻公告」：捐獻與遷址歸一般公告，展開後的前往按鈕照舊。分類欄照樣存，因為前台 /bulletins 的分類篩選靠它。
  */
 const categoryOfService = (svc: BulletinData['linkedService']): BulletinCategory => ({
   lamp: BulletinCategory.LAMP, blessing: BulletinCategory.BLESSING, booking: BulletinCategory.BOOKING,
-  donation: BulletinCategory.DONATION, relocation: BulletinCategory.DONATION,
 } as Record<string, BulletinCategory>)[svc ?? ''] ?? BulletinCategory.GENERAL;
 
 const BulletinsTab = ({ bulletins, onRefresh }: { bulletins: BulletinRecord[]; onRefresh: () => void }) => {
@@ -5191,7 +5191,6 @@ const BulletinsTab = ({ bulletins, onRefresh }: { bulletins: BulletinRecord[]; o
     if (cat === '點燈公告') return 'bg-orange-100 text-orange-700';
     if (cat === '祈福公告') return 'bg-purple-100 text-purple-700';
     if (cat === '問事公告') return 'bg-blue-100 text-blue-700';
-    if (cat === '捐獻公告') return 'bg-yellow-100 text-yellow-700';
     return 'bg-gray-100 text-gray-600';
   };
 

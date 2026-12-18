@@ -979,7 +979,7 @@ const bodyOf = (r) => {
     return [...r.body, ...bulletinSnapshot.map((b) => {
       const d = String(b.created_at || '').slice(0, 10).replace(/-/g, '/');
       const brief = String(b.content || '').replace(/\s+/g, ' ').trim().slice(0, 90);
-      return `${d}　【${b.category || '公告'}】${b.title}${brief ? `——${brief}…` : ''}`;
+      return `${d}　【${(b.category === '捐獻公告' ? '一般公告' : b.category) || '公告'}】${b.title}${brief ? `——${brief}…` : ''}`;
     })];
   }
   if (r.path === '/blessing' && upcomingEvents.length > 0) {

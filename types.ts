@@ -337,7 +337,7 @@ export enum BulletinCategory {
   BOOKING  = '問事公告',
   LAMP     = '點燈公告',
   BLESSING = '祈福公告',
-  DONATION = '捐獻公告',
+  // 「捐獻公告」2026-12-19 廟方移除，捐獻與遷址都算一般公告；舊資料在 services/supabase.ts 讀出時轉
 }
 
 export interface BulletinData {
