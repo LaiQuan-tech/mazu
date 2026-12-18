@@ -1132,8 +1132,6 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             const isHome = kind === 'home', isStatue = kind === 'landmark';
             /** 原圖像素 → 這個按鈕裡的座標（按鈕整個縮放了 k / view.s） */
             const u = view.s / k;
-            // 已經有廟名標籤的就不再跳泡泡（點清單的站名時，泡泡會疊在標籤上）
-            const showTip = (hoverPin === pi || isOpen) && !isStatue && !labelOf(pi);
             const color = kind === 'cleanup' ? PIN_BLUE : isHome ? PIN_GOLD : PIN_RED;
             // 和聖壇媽祖站在這根釘上時：她在圖釘前面、地名放在她頭上，不要蓋到臉
             const onHost = isHome && atHome;
@@ -1158,7 +1156,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   transformOrigin: '50% 100%',
                   transform: `translate(-50%, -100%) scale(${k / view.s})`,
                   transition: animate ? 'transform 450ms cubic-bezier(.2,.7,.2,1)' : undefined,
-                  zIndex: onHost ? 300 : showTip ? 400 : isCur || isOpen ? 300 : 10 + Math.round(p.y / 10),
+                  // 紅藍黃圖釘一律在神明下面（2026-12-19 廟方：「怎麼會神明顯示在紅色圖釘後面」）：
+                  // 圖釘 10–211（和聖壇金釘在家時 299）、神明 300、走路的和聖壇媽祖 350。站名泡泡另外一層，不要為了它把整根釘抬上來
+                  zIndex: faces.length ? 300 : onHost ? 299 : isCur || isOpen ? 211 : 10 + Math.round(p.y / 10),
                 }}
               >
                 {/* 腳下原本有一條同色的短橫線（小影子），2026-12-13 廟方：「紅黃藍圖釘下面的線都是重複的視覺干擾」→ 移除。
@@ -1193,21 +1193,15 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 </span>
                 {/* 「像家的媽祖廟」常駐小旗已移除（2026-12-14 廟方：重複、被擋、資訊過多） */}
                 {isStatue && <span className="absolute pointer-events-auto cursor-pointer" style={{ width: (STATUE.x1 - STATUE.x0) * u, height: (STATUE.y1 - STATUE.y0) * u, left: `calc(50% + ${(STATUE.x0 - p.gx) * u}px)`, bottom: (p.gy - STATUE.y1) * u }} />}
-                {/* 滑鼠指到／點開：站名泡泡 */}
-                {showTip && (
-                  // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
-                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : undefined}
-                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
-                    {p.stops.join('、')}
-                  </span>
-                )}
               </button>
             );
           })}
           {/* 走到過的地名：**自己一層、疊在所有神明上面**（2026-12-19 廟方：「還是有地點名稱被遮住」）。
               原本包在圖釘按鈕裡，媽祖（zIndex 350）走路經過時會踩在地名上 */}
           {pins.map((_, pi) => {
-            const lab = labelOf(pi);
+            // 沒有走到過的廟名時，滑鼠指到／點開也顯示站名（同一種格式；已經有廟名的不重複）
+            const reachedLab = labelOf(pi);
+            const lab = reachedLab ?? ((hoverPin === pi || openPin === pi) && pinKind(pi) !== 'landmark' ? pins[pi].stops.join('、') : null);
             if (!lab) return null;
             const n = facesOf(pi).length, onHost = pi === homePi && atHome;
             const a = anchorOf(pi), sh = n ? shift.get(`p${pi}`) : undefined, ls = n || onHost ? undefined : shift.get(`l${pi}`);
@@ -1215,7 +1209,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             const up = n ? Math.max(...facesOf(pi).map(hOf)) + LABEL_GAP : onHost ? TRAVEL_H + 12 : (pi === homePi ? 48 : 38) + 4;
             return (
               <div key={pi} className="absolute w-0 h-0 pointer-events-none"
-                style={{ left: a.x + (sh?.dx ?? ls?.dx ?? 0), top: a.y + (sh?.dy ?? ls?.dy ?? 0), zIndex: 380, transformOrigin: '0 0', transform: `scale(${k / view.s})`,
+                style={{ left: a.x + (sh?.dx ?? ls?.dx ?? 0), top: a.y + (sh?.dy ?? ls?.dy ?? 0), zIndex: reachedLab ? 380 : 400, transformOrigin: '0 0', transform: `scale(${k / view.s})`,
                   transition: animate ? 'transform 450ms cubic-bezier(.2,.7,.2,1)' : undefined }}>
                 <span style={{ bottom: up }} className="mourning-keep absolute left-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white">{lab}</span>
               </div>
