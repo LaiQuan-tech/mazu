@@ -1,7 +1,8 @@
 /**
  * 承心淨灘 /beach-cleanup（2026-12-19 廟方：環島有兩場淨灘，要志工報名表、活動源流、場次與時程）。
  *
- * - 順序：場次與流程 → 行前須知 → 報名 → 緣起。多數人從 LINE 點進來，先要知道哪天、在哪、怎麼報。
+ * - 順序：主視覺（一句話講緣起）→ 場次與流程 → 行前須知 → 報名 → 完整緣起。多數人從 LINE 點進來，先要知道哪天、在哪、怎麼報；
+ *   緣起的重點已放進主視覺，並有連結跳到完整那段。
  * - 一張表可以一次報完全家：聯絡人（滿 18 歲）＋同行的人。未成年只能當同行者，等於一定有大人帶。
  * - 剩幾位、截止、額滿都由資料庫決定（volunteer_seats），畫面只是照著顯示；送出時資料庫會再把關一次。
  * - 不做成卡片（docs/handbook/ui.md「少用卡片」）：主視覺是環島地圖的海，兩場用細線分隔。
@@ -17,6 +18,7 @@ import LineLinkCard from './LineLinkCard';
 import LineLoginHint from './LineLoginHint';
 
 const SEA = '#90ccb8';
+const SKY = '#d8eee2';
 const MAX_COMPANIONS = 9;   // 與資料庫的上限一致
 const input = 'w-full px-4 py-3 min-h-[48px] bg-white border border-gray-300 rounded-lg text-base text-gray-900 focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red outline-none';
 
@@ -24,6 +26,26 @@ const Ripple: React.FC<{ className: string }> = ({ className }) => (
   <svg viewBox="0 0 60 16" aria-hidden="true" className={`absolute pointer-events-none ${className}`}>
     <path d="M2 8q7-6 14 0t14 0 14 0 14 0" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2.2" strokeLinecap="round" />
     <path d="M12 14q7-5 14 0t14 0" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
+/** 主視覺的海邊：遠山、海、浪花、沙灘。貼齊底部，沙灘往下淡進頁面底色。
+ *  手機與電腦各畫一份（電腦橫向拉滿）；漸層 id 要分開，共用的話被隱藏的那份會讓另一份變白 */
+const Shore: React.FC<{ className: string; fit: 'slice' | 'none' }> = ({ className, fit }) => (
+  <svg viewBox="0 0 1600 470" preserveAspectRatio={fit === 'slice' ? 'xMidYMax slice' : 'none'} aria-hidden="true" className={`mourning-keep absolute inset-x-0 bottom-0 w-full pointer-events-none ${className}`}>
+    <defs>
+      <linearGradient id={`bc-sea-${fit}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7fc1ad" /><stop offset="1" stopColor="#a9dccb" /></linearGradient>
+      <linearGradient id={`bc-sand-${fit}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ecd8ac" /><stop offset=".55" stopColor="#f1e2c2" /><stop offset="1" stopColor="#F5F0E8" /></linearGradient>
+    </defs>
+    <path d="M0 92C120 60 190 40 300 66C380 30 470 22 560 62C650 44 720 70 800 92Z" fill="#b3d9c4" />
+    <path d="M900 92C1010 62 1090 58 1160 74C1260 34 1370 40 1440 64C1500 50 1560 58 1600 70V92Z" fill="#b3d9c4" />
+    <path d="M0 90H1600V300H0Z" fill={`url(#bc-sea-${fit})`} />
+    <g fill="none" stroke="#fff" strokeLinecap="round" strokeWidth="3" strokeOpacity=".65">
+      <path d="M150 130q14-9 28 0t28 0 28 0" /><path d="M520 118q12-8 24 0t24 0 24 0" /><path d="M690 160q14-9 28 0t28 0" /><path d="M880 124q12-8 24 0t24 0 24 0" /><path d="M1230 142q14-9 28 0t28 0 28 0" /><path d="M1480 120q12-8 24 0t24 0" /><path d="M360 172q14-9 28 0t28 0" />
+    </g>
+    <path d="M0 222C160 196 300 232 470 214C650 194 780 238 960 216C1130 196 1290 232 1600 204V470H0Z" fill="#fff" fillOpacity=".55" />
+    <path d="M0 236C160 210 300 246 470 228C650 208 780 252 960 230C1130 210 1290 246 1600 218V470H0Z" fill="#fff" />
+    <path d="M0 250C160 224 300 262 470 244C650 224 780 268 960 246C1130 226 1290 262 1600 234V470H0Z" fill={`url(#bc-sand-${fit})`} />
   </svg>
 );
 
@@ -90,6 +112,14 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
     return '';
   };
 
+  // 完成頁比表單短很多，一定要等畫面換好才捲到頂端，不然會停在頁尾、看不到「報名完成」（2026-12-19 正式站測到）
+  const doneRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!done) return;
+    doneRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [done]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
@@ -100,7 +130,6 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
     try {
       const id = await submitVolunteerSignup({ name, phone, lineId, sessions: picked, companions: mates });
       setDone({ id, sessions: picked, people });
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch (err) {
       const m = String((err as { message?: string })?.message ?? err);
       const hit = /VOLUNTEER_(FULL|CLOSED):(\w+)(?::(\d+))?/.exec(m);
@@ -128,7 +157,7 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
       <section className="pt-20 bg-temple-bg">
         <div className="max-w-2xl mx-auto px-5 py-14 text-center">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-5"><Check className="w-9 h-9 text-green-600" aria-hidden="true" /></div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-temple-dark font-serif">報名完成，海邊見</h1>
+          <h1 ref={doneRef} tabIndex={-1} className="text-3xl sm:text-4xl font-bold text-temple-dark font-serif outline-none">報名完成，海邊見</h1>
           <p className="mt-3 text-lg text-gray-700">{name.trim()}，共 {done.people} 位</p>
           <div className="mt-6 divide-y divide-temple-gold/40 border-y border-temple-gold/40 text-left">
             {cleanupSessions.filter(s => done.sessions.includes(s.key)).map(s => (
@@ -149,35 +178,34 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
   return (
     <div className="bg-temple-bg text-gray-800">
       {/* ── 主視覺：環島地圖的海，兩場的淨灘人物 ── */}
-      <section className="relative overflow-hidden pt-20" style={{ backgroundColor: SEA }}>
-        <Ripple className="w-14 left-[5%] top-[24%] hidden md:block" />
-        <Ripple className="w-10 left-[40%] top-[70%] hidden md:block" />
-        <Ripple className="w-12 right-[7%] top-[16%]" />
+      <section className="relative overflow-hidden pt-20" style={{ backgroundColor: SKY }}>
+        <Shore className="md:hidden h-[430px]" fit="slice" />
+        <Shore className="hidden md:block h-[400px]" fit="none" />
         <div className="relative z-10 max-w-5xl mx-auto px-6 pt-10 md:pt-16 md:grid md:grid-cols-[1.1fr_1fr] md:items-end text-[#3D2800]">
-          <div className="md:pb-36">
+          <div className="md:pb-[250px]">
             <p className="font-serif font-bold tracking-[.2em] text-base sm:text-lg">2027 承心環島</p>
             <h1 className="mt-1 font-serif font-bold text-5xl sm:text-6xl tracking-wider">{content.title}</h1>
             <p className="mt-4 font-serif font-bold text-xl sm:text-2xl leading-snug">{content.lead}</p>
             <p className="mt-4 text-base sm:text-lg leading-relaxed max-w-md">{content.intro}</p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
             <button type="button" onClick={() => toForm()}
-              className="tap mt-7 inline-flex items-center justify-center rounded-full bg-[#7C5C1E] text-white font-bold text-lg px-9 py-3 min-h-[52px] shadow-lg hover:bg-[#5C4310] transition-colors">
+              className="tap inline-flex items-center justify-center rounded-full bg-[#7C5C1E] text-white font-bold text-lg px-9 py-3 min-h-[52px] shadow-lg hover:bg-[#5C4310] transition-colors">
               我要報名
             </button>
+            <a href="#why" onClick={e => { e.preventDefault(); document.getElementById('why')?.scrollIntoView({ behavior: 'smooth' }); }}
+              className="inline-flex items-center min-h-[48px] text-base font-bold underline underline-offset-4 decoration-[#3D2800]/40 hover:decoration-[#3D2800]">為什麼環島要淨灘</a>
+            </div>
           </div>
-          <div className="relative flex items-end justify-center gap-4 mt-8 md:mt-0 pb-14 md:pb-24" aria-hidden="true">
-            {cleanupSessions.map((s, i) => (
-              <img key={s.key} src={s.img} width={s.w} height={s.h} alt="" draggable={false}
-                className={`mourning-keep h-auto ${i ? 'w-[38%]' : 'w-[44%]'}`} style={{ filter: 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 6px 5px rgba(0,60,45,.25))' }} />
-            ))}
-          </div>
+          {/* 一張完整的畫：媽祖踏雲在前面帶路，大家在同一片沙灘上跟著走、邊走邊撿（2026-12-19 廟方：「不是三張不相干的圖，要跟著媽祖」）。
+              產生方式見 docs/handbook/media.md「淨灘主視覺」；神明圖只縮放、不重畫、不被擋住 */}
+          <img src="/beach-cleanup/follow.webp" width={1250} height={880} alt="媽祖踏雲走在前面，志工跟在後面沿著海邊淨灘" draggable={false} fetchPriority="high"
+            className="mourning-keep w-[calc(100%+2rem)] max-w-none -mx-4 md:w-[104%] lg:w-[122%] md:mx-0 lg:-ml-[12%] h-auto mt-2 md:mt-0 mb-10 md:mb-12" />
         </div>
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 sm:h-32 pointer-events-none"
-          style={{ background: 'linear-gradient(to top, #F5F0E8 0%, rgb(245 240 232 / .85) 25%, rgb(245 240 232 / .45) 60%, rgb(245 240 232 / 0) 100%)' }} />
       </section>
 
       {/* ── 場次與當天流程 ── */}
       <section className="max-w-5xl mx-auto px-6 pt-10 pb-16">
-        <Title>兩場淨灘</Title>
+        <Title>一南一北，海邊有約</Title>
         <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-temple-gold/40">
           {cleanupSessions.map(s => {
             const { left, state } = stateOf(seatOf(s.key));
@@ -249,7 +277,7 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
                 {cleanupSessions.map(s => {
                   const { left, state } = stateOf(seatOf(s.key)), on = picked.includes(s.key), off = state !== 'open';
                   return (
-                    <label key={s.key} className={`relative flex items-center gap-3 rounded-xl border-2 px-4 py-3.5 focus-within:ring-2 focus-within:ring-temple-red/40 ${off ? 'opacity-60 border-gray-200' : 'cursor-pointer'} ${on ? 'border-temple-red bg-temple-red/5' : 'border-gray-300 bg-white'}`}>
+                    <label key={s.key} className={`relative flex items-center gap-3 rounded-xl border-2 px-4 py-3.5 focus-within:ring-2 focus-within:ring-temple-red/40 ${off ? 'opacity-60 border-gray-200' : 'cursor-pointer'} ${on ? 'border-temple-red bg-[#F8F1E3]' : 'border-gray-300 bg-white'}`}>
                       <input type="checkbox" className="sr-only" checked={on && !off} disabled={off} onChange={() => setPicked(p => on ? p.filter(k => k !== s.key) : [...p, s.key])} />
                       <span aria-hidden="true" className={`w-6 h-6 shrink-0 rounded-md border-2 flex items-center justify-center ${on ? 'bg-temple-red border-temple-red text-white' : 'border-gray-400'}`}>{on && <Check className="w-4 h-4" strokeWidth={3} />}</span>
                       <span><span className="block font-bold text-lg text-temple-dark">{cleanupDay(s.date)} {s.start}</span>
@@ -314,13 +342,11 @@ const BeachCleanupPage: React.FC<Props> = ({ defaults, onTour }) => {
       </section>
 
       {/* ── 緣起 ── */}
-      <section className="relative overflow-hidden" style={{ backgroundColor: SEA }}>
+      <section id="why" className="relative overflow-hidden scroll-mt-10" style={{ backgroundColor: SEA }}>
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-20 sm:h-32" style={{ background: 'linear-gradient(#F5F0E8 0%, rgb(245 240 232 / .85) 25%, rgb(245 240 232 / .45) 60%, rgb(245 240 232 / 0) 100%)' }} />
         <Ripple className="w-14 left-[6%] bottom-[18%]" />
         <Ripple className="w-12 right-[10%] top-[34%]" />
-        <div className="relative z-10 max-w-4xl mx-auto px-6 pt-24 sm:pt-36 pb-16 sm:pb-20 grid md:grid-cols-[auto_1fr] gap-8 md:gap-14 items-center text-[#3D2800]">
-          <img src={`/island-tour/deities/${encodeURI('台北和聖壇')}.webp`} alt="和聖壇媽祖" loading="lazy" className="w-36 md:w-52 h-auto mx-auto"
-            style={{ filter: 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)' }} />
+        <div className="relative z-10 max-w-2xl mx-auto px-6 pt-24 sm:pt-36 pb-16 sm:pb-20 text-[#3D2800]">
           <div>
             <h2 className="font-serif font-bold text-3xl sm:text-4xl mb-5">為什麼環島要淨灘</h2>
             {content.story.map((t, i) => <p key={t} className={i === content.story.length - 1 ? 'mt-5 font-serif font-bold text-xl sm:text-2xl leading-snug' : 'mb-3 text-lg leading-loose'}>{t}</p>)}

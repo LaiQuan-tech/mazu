@@ -627,7 +627,7 @@ html.mourning .mourning-filter { filter: grayscale(1) !important; }
 /* 按鈕、照片保留原色之後，裝著它們的區塊就不會被濾鏡蓋到，區塊自己的底色與框線要換成同亮度的灰。
    （裡面的文字、小圖示是子元素，照樣被上面那條濾成灰。）按鈕本身不換。 */
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-bg"], [class*=" bg-temple-bg"]):not(button, a) { background-color: #f1f1f1 !important; }
-html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-red"], [class*=" bg-temple-red"]):not(button, a) { background-color: #5f5f5f !important; }
+html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-red"], [class*=" bg-temple-red"]):not(button, a, [class*=" bg-temple-red/5"], [class*=" bg-temple-red/10"]) { background-color: #5f5f5f !important; }
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-dark"], [class*=" bg-temple-dark"]):not(button, a) { background-color: #2a2a2a !important; }
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="bg-temple-gold"], [class*=" bg-temple-gold"]):not(button, a) { background-color: rgba(150,150,150,.12) !important; }
 html.mourning :is(section, div, header, footer, nav, article, aside, main, li, figure, form, label, details, ul):is([class^="border-temple-"], [class*=" border-temple-"]):not(button, a) { border-color: #dddddd !important; }
