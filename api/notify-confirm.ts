@@ -187,6 +187,15 @@ const TABLES: Record<string, {
     line: r => `${r.name}　${r.type ?? ''} NT$${Number(r.amount ?? 0).toLocaleString()}${r.repair_project_name ? `（${r.repair_project_name}）` : ''}`,
     amount: r => Number(r.amount ?? 0),
   },
+  // 活動志工（2026-12-19）：目前只有後台代為報名時推 LINE，沒有 subject 那種確認信的按鈕
+  volunteer_signups: {
+    proxy: '登記志工報名',
+    label: '志工報名',
+    subject: '志工報名已確認',
+    intro: () => '您的志工報名已經由本壇確認：',
+    extra: ['詳細集合資訊會在活動前再通知您。'],
+    line: r => `${r.name}　共 ${r.people ?? 1} 位　${r.session_text ?? ''}`,
+  },
   fahui_registrations: {
     label: '法會報名',
     subject: '法會報名已確認、款項已收到',
@@ -582,7 +591,8 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         : table === 'blessing_registrations' ? ['blessing_events', clean(row.event_id)] : ['', ''];
       // 台北的今天：場次已經過了就是事後補登，不要再叫人到壇或匯款
       const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-      let past = table === 'bookings' && !!row.booking_date && clean(row.booking_date) < today;
+      let past = (table === 'bookings' && !!row.booking_date && clean(row.booking_date) < today)
+        || (table === 'volunteer_signups' && !!row.last_date && clean(row.last_date) < today);
       if (cfgTable && uuids([cfgId]).length > 0) {
         const c = await fetch(`${supabaseUrl}/rest/v1/${cfgTable}?id=eq.${cfgId}`, { headers: svc });
         const list: Row[] = c.ok ? await c.json().catch(() => []) : [];

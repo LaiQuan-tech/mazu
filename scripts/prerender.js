@@ -95,6 +95,7 @@ const BATH_ORIGIN = 'https://17bath.org';
  */
 const MAZU = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'mazu.json'), 'utf8'));
 // 2027 承心環島（/island-tour）。與 components/IslandTourPage.tsx 讀同一份
+const CLEANUP = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'beach-cleanup.json'), 'utf8'));
 const TOUR = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'island-tour.json'), 'utf8'));
 const fillMazuDates = (text) => {
   const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -228,6 +229,24 @@ const ROUTES = [
       '行程可能依天候與路況調整，以和聖壇公告為準。',
     ],
     images: [{ src: '/island-tour/route-map-1400.webp', alt: '2027 台北和聖壇承心環島路線圖｜和聖壇' }],
+  },
+  {
+    // 承心淨灘志工報名（2026-12-19）。連結主要靠 LINE 轉傳，所以要有自己的分享卡片。內容同畫面，在 content/beach-cleanup.json
+    enabled: true,
+    path: '/beach-cleanup',
+    priority: '0.7',
+    title: '承心淨灘志工報名｜1/10 台南台江、1/23 基隆和平島｜和聖壇',
+    desc: '跟著媽祖，一起守護台灣海岸。台北和聖壇 2027 承心環島途中舉辦兩場淨灘：1 月 10 日台南台江國家公園、1 月 23 日基隆和平島地質公園。免費參加，每場 30 位，親子與第一次參加都歡迎，線上報名。',
+    h1: '承心淨灘',
+    image: '/og-beach-cleanup.jpg',
+    imageAlt: '承心淨灘：1/10 台南台江、1/23 基隆和平島',
+    body: [
+      CLEANUP.lead + '。' + CLEANUP.intro,
+      ...CLEANUP.sessions.map((s) => { const [, m, d] = s.date.split('-').map(Number), [, dm, dd] = s.deadline.split('-').map(Number);
+        return `${m}/${d} ${s.start}－${s.end}　${s.city}${s.name}：${s.meet}集合${s.area ? `，淨灘區域在${s.area}` : ''}。免費${s.note ? `，${s.note}` : ''}，${s.quota} 位，報名到 ${dm}/${dd}，額滿提前截止。流程：${s.flow.map(([t, w]) => `${t} ${w}`).join('；')}。`; }),
+      ...CLEANUP.notes.map(([k, v]) => `${k}：${v}`),
+      ...CLEANUP.story,
+    ],
   },
   {
     // 隱私權政策。**這一頁存在的理由是「要有一個網址可以填給別人」**：
@@ -1563,6 +1582,14 @@ for (const r of ACTIVE_ROUTES) {
       },
       ...(isScriptureRoute(r) ? [scriptureWorkNode()] : []),
       ...(r.path === '/island-tour' ? [tourEventNode(url)] : []),
+      ...(r.path === '/beach-cleanup' ? CLEANUP.sessions.map((s) => ({
+        '@type': 'Event', '@id': `${url}#${s.key}`, name: `承心淨灘：${s.city}${s.name}`, description: CLEANUP.lead + '。' + CLEANUP.intro,
+        startDate: `${s.date}T${s.start}:00+08:00`, endDate: `${s.date}T${s.end}:00+08:00`,
+        eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        location: { '@type': 'Place', name: s.meet, address: { '@type': 'PostalAddress', addressRegion: s.city, addressCountry: 'TW' } },
+        image: ORIGIN + '/og-beach-cleanup.jpg', url, isAccessibleForFree: true, maximumAttendeeCapacity: s.quota,
+        organizer: { '@id': ORIGIN + '/#temple' },
+      })) : []),
       // 麵包屑第一層是和聖壇——別的單位的頁面不給（Google 會顯示成「和聖壇 › 17 沐浴車」）
       ...(r.org ? [] : [{
         '@type': 'BreadcrumbList',

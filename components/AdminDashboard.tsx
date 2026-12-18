@@ -19,6 +19,9 @@ import AdminReportsTab from './AdminReportsTab';
 import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
+import AdminVolunteerTab from './AdminVolunteerTab';
+import { Companion, VolunteerSession, VolunteerSignup, addVolunteerSignup, cleanupDay, getVolunteerSessions, getVolunteerSignups } from '../services/volunteer';
+import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
 import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPanel, useTempleInfo } from './AdminReceipts';
 import ReceiptPrint from './ReceiptPrint';
 import { LineName, LineNameOf, reloadLineNames } from './AdminLineName';
@@ -1001,7 +1004,7 @@ const todayYmd = (): string => {
 };
 
 /**
- * 代為報名：廟方在後台直接幫信眾報名祈福活動、問事或新春點燈。
+ * 代為報名：廟方在後台直接幫信眾報名祈福活動、問事、新春點燈或志工（2026-12-19 加志工）。
  *
  * ── 為什麼需要這個 ──
  * 廟方 2026-10-30：「目前還是有大量的信眾從 LINE 官方帳號手動通知報名。」
@@ -1034,7 +1037,12 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
   onClose: () => void;
   onDone: () => void;
 }) => {
-  const [kind, setKind] = useState<'blessing' | 'booking' | 'lamp'>('blessing');
+  const [kind, setKind] = useState<'blessing' | 'booking' | 'lamp' | 'volunteer'>('blessing');
+  /** 志工：可同時選幾場；名冊沒電話的人要在這裡補，現場才聯絡得到 */
+  const [volSessions, setVolSessions] = useState<VolunteerSession[]>([]);
+  const [volKeys, setVolKeys] = useState<string[]>([]);
+  const [volPhone, setVolPhone] = useState('');
+  const [mates, setMates] = useState<Companion[]>([]);
   const [lampConfigs, setLampConfigs] = useState<LampServiceConfig[]>([]);
   const [lampChoiceMap, setLampChoiceMap] = useState<LampChoices>({});
   const [lampCounts, setLampCounts] = useState<Record<string, number> | null>(null);
@@ -1065,14 +1073,16 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [ev, ss, ct, lc, ch] = await Promise.all([
+      const [ev, ss, ct, lc, ch, vs] = await Promise.all([
         getBlessingEvents().catch(() => [] as BlessingEventRecord[]),
         getBookingSessions(false).catch(() => [] as BookingSessionRecord[]),
         getBookingCountsBySession().catch(() => ({} as Record<string, number>)),
         getLampServiceConfigs(true).catch(() => [] as LampServiceConfig[]),
         getLampChoices(),
+        getVolunteerSessions().catch(() => [] as VolunteerSession[]),
       ]);
       if (!alive) return;
+      setVolSessions(vs);
       setEvents(ev); setSessions(ss); setCounts(ct); setLampConfigs(lc); setLampChoiceMap(ch); setLoading(false);
     })();
     return () => { alive = false; };
@@ -1129,6 +1139,11 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
 
   /** 重複報名偵測：同姓名＋同電話、同一場。**只提醒不擋**（廟方 2026-10-30）。 */
   const nameK = toNameKey(person.name);
+  const volPeople = 1 + mates.length;
+  const volTaken = (k: string) => (sources.signups ?? []).filter(r => r.status !== 'cancelled' && r.sessions.includes(k)).reduce((n, r) => n + r.people, 0);
+  const volOpen = (s: VolunteerSession) => !s.closed && s.deadline >= today;
+  const volPicked = volSessions.filter(s => volKeys.includes(s.key));
+  const volDupes = (sources.signups ?? []).filter(r => r.status !== 'cancelled' && toNameKey(r.name) === nameK && r.sessions.some(k => volKeys.includes(k)));
   const dupes = kind === 'blessing'
     ? (sources.blessings ?? []).filter(b =>
         b.eventId === eventId && toNameKey(b.name) === nameK && (b.phone ?? '') === person.phone)
@@ -1137,11 +1152,13 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
     ? (sources.lamps ?? []).filter(l =>
         l.serviceId === lampId && toNameKey(l.name) === nameK && (l.phone ?? '') === person.phone
         && l.status !== '已取消' && (l.createdAt ?? '') >= lampSeasonStart())
+    : kind === 'volunteer' ? []
     : (sources.bookings ?? []).filter(b =>
         b.sessionId === sessionId && toNameKey(b.name) === nameK && (b.phone ?? '') === person.phone);
 
   const chosenClosed = kind === 'blessing'
     ? (evt ? !isOpen(evt) : false)
+    : kind === 'volunteer' ? volPicked.some(s => !volOpen(s))
     : kind === 'lamp' ? false
     : (sess ? !(sess.isActive && sess.sessionDate >= today) : false);
   const lampLeft = lampCh && lampChoice ? remainingFor(lampCh, lampChoice, lampCounts) : null;
@@ -1149,13 +1166,18 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
   const canSubmit = !saving && !!person.name
     && (kind === 'blessing' ? !!eventId
       : kind === 'lamp' ? (!!lampId && !!person.birthDate && (!lampCh || !!lampChoice) && (lampLeft == null || lampLeft > 0))
+      : kind === 'volunteer' ? (volKeys.length > 0 && mates.every(m => !!m.name.trim()))
       : (!!sessionId && !!person.birthDate));
 
   const submit = async () => {
+    const volTel = (volPhone || person.phone).trim();
+    if (kind === 'volunteer' && !isValidPhone(volTel)) { setErr(PHONE_FORMAT_HINT); return; }
     setErr(''); setSaving(true);
     try {
       let newId = '';
-      if (kind === 'blessing') {
+      if (kind === 'volunteer') {
+        newId = await addVolunteerSignup({ name: person.name, phone: volTel, sessions: volKeys, companions: mates, note: notes, source: PROXY_SOURCE });
+      } else if (kind === 'blessing') {
         newId = await createBlessingRegistration({
           eventId,
           name: person.name,
@@ -1199,10 +1221,12 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
         }, { notify: false, source: PROXY_SOURCE });
       }
       setDone(kind === 'blessing' ? `已幫 ${person.name} 報名「${evt?.title}」`
+        : kind === 'volunteer' ? `已幫 ${person.name} 報名志工「${volPicked.map(s => `${s.activity} ${s.title}`).join('、')}」，共 ${volPeople} 位`
         : kind === 'lamp' ? `已幫 ${person.name} 登記「${lampCfg?.name}${lampChoice ? `・${lampChoice}` : ''}」`
         : `已幫 ${person.name} 預約 ${sess?.sessionDate} 的問事`);
       // 不 await：報名已經成功，先讓完成頁出來，LINE 的結果到了再補上
       void sendProxyNotice(kind === 'blessing' ? 'blessing_registrations'
+        : kind === 'volunteer' ? 'volunteer_signups'
         : kind === 'lamp' ? 'lamp_registrations' : 'bookings', newId).then(setNotice);
       onDone();
     } catch (e) {
@@ -1234,10 +1258,10 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
                 : notice === 'failed' ? 'LINE 沒有送成功（可能沒加官方帳號好友、已封鎖，或連線問題），請自行告知信眾。報名已經成功，不用重報。'
                 : '正在用 LINE 通知信眾…'}
             </div>
-            <p className="text-xs text-gray-500">
+            {kind !== 'volunteer' && <p className="text-xs text-gray-500">
               等款項收到（問事為確認）後，到該服務的分頁更新狀態，
               <strong>確認通知在那一刻才會寄</strong>。這筆代報不寄 email。
-            </p>
+            </p>}
             <button onClick={onClose} className="w-full py-2.5 bg-temple-red text-white rounded-lg text-sm font-medium">關閉</button>
           </div>
         ) : (
@@ -1253,9 +1277,9 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
 
             {/* 服務 */}
             <div className="flex gap-2">
-              {([['blessing', '祈福活動'], ['booking', '問事'], ['lamp', '新春點燈']] as const).map(([k, label]) => (
+              {([['blessing', '祈福活動'], ['booking', '問事'], ['lamp', '新春點燈'], ['volunteer', '志工']] as const).map(([k, label]) => (
                 <button key={k} onClick={() => { setKind(k); setErr(''); }}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium border ${kind === k
+                  className={`flex-1 py-2 whitespace-nowrap rounded-lg text-sm font-medium border ${kind === k
                     ? 'bg-temple-red text-white border-temple-red'
                     : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}>
                   {label}
@@ -1263,7 +1287,55 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
               ))}
             </div>
 
-            {loading ? <p className="text-sm text-gray-400 py-6 text-center">載入場次…</p> : kind === 'lamp' ? (
+            {loading ? <p className="text-sm text-gray-400 py-6 text-center">載入場次…</p> : kind === 'volunteer' ? (
+              <>
+                <div>
+                  <span className="block text-xs font-medium text-gray-600 mb-1">志工場次 *（可選多場）</span>
+                  {volSessions.length === 0 && <p className="text-sm text-gray-500 py-2">還沒有志工活動，請先到「志工報名」新增。</p>}
+                  {/* 還沒辦的在前；辦過的也列，可以補登 */}
+                  <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
+                    {[...volSessions].sort((a, b) => Number(a.event_date < today) - Number(b.event_date < today) || a.event_date.localeCompare(b.event_date)).map(s => {
+                      const left = s.quota - volTaken(s.key);
+                      return (
+                        <label key={s.key} className="flex items-start gap-2.5 px-3 py-2.5 text-sm cursor-pointer hover:bg-gray-50">
+                          <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#7C5C1E]" checked={volKeys.includes(s.key)}
+                            onChange={() => setVolKeys(ks => ks.includes(s.key) ? ks.filter(k => k !== s.key) : [...ks, s.key])} />
+                          <span><span className="font-medium text-gray-800">{s.activity}・{cleanupDay(s.event_date)} {s.title}</span>
+                            <span className="block text-xs text-gray-500">{[s.time_text, volOpen(s) ? (left > 0 ? `還有 ${left} 位` : '已額滿') : '已截止'].filter(Boolean).join('・')}</span></span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                {!isValidPhone(person.phone) && (
+                  <label className="block">
+                    <span className="block text-xs font-medium text-gray-600 mb-1">聯絡電話 *（名冊上沒有可用的電話）</span>
+                    <input type="tel" value={volPhone} onChange={e => setVolPhone(e.target.value)} className={field} placeholder="0912345678" />
+                  </label>
+                )}
+                <div>
+                  <span className="block text-xs font-medium text-gray-600 mb-1">同行的人（選填）</span>
+                  {mates.map((m, i) => (
+                    <div key={i} className="flex items-center gap-2 mb-2">
+                      <input value={m.name} maxLength={60} placeholder="姓名" aria-label={`同行第 ${i + 1} 位姓名`} className={field}
+                        onChange={e => setMates(ms => ms.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+                      <label className="shrink-0 inline-flex items-center gap-1 text-xs text-gray-600"><input type="checkbox" checked={m.minor} className="accent-[#7C5C1E]"
+                        onChange={e => setMates(ms => ms.map((x, j) => j === i ? { ...x, minor: e.target.checked } : x))} />未滿 18</label>
+                      <button type="button" aria-label={`刪除同行第 ${i + 1} 位`} onClick={() => setMates(ms => ms.filter((_, j) => j !== i))} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                  {mates.length < 9 && <button type="button" onClick={() => setMates(ms => [...ms, { name: '', minor: false }])} className="text-sm text-temple-red hover:underline">加一位</button>}
+                </div>
+                {volPicked.filter(s => s.quota - volTaken(s.key) < volPeople).map(s => (
+                  <div key={s.key} className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                    {s.title}<strong>名額不夠</strong>（已報 {volTaken(s.key)}／{s.quota}，這筆 {volPeople} 位）。送出去會超過名額，請先確認。
+                  </div>
+                ))}
+                {volDupes.length > 0 && (
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">名單上<strong>已經有同名的人報過</strong>（{volDupes.map(r => r.session_text).join('；')}）。</div>
+                )}
+              </>
+            ) : kind === 'lamp' ? (
               <>
                 <label className="block">
                   <span className="block text-xs font-medium text-gray-600 mb-1">燈種 *</span>
@@ -1373,7 +1445,7 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
               </div>
             )}
 
-            <label className="block">
+            {kind !== 'volunteer' && <label className="block">
               <span className="block text-xs font-medium text-gray-600 mb-1">稱謂／關係 *</span>
               <select value={relation} onChange={e => setRelation(e.target.value)} className={field}>
                 {RELATION_OPTIONS.map(r => <option key={r} value={r}>{r === '本人' ? '本人（他自己報名、自己出錢）' : r}</option>)}
@@ -1383,7 +1455,7 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
                   ? `名冊上他是 ${row.relationOf[0].who || row.relationOf[0].tag} 的${row.relationOf[0].relation}，已幫您帶入。`
                   : '家人代為報名時請選他和報名人的關係，感謝狀才會併進報名人那張「闔家」。'}
               </span>
-            </label>
+            </label>}
             <label className="block">
               <span className="block text-xs font-medium text-gray-600 mb-1">備註（選填）</span>
               <input value={notes} onChange={e => setNotes(e.target.value)} className={field}
@@ -1391,7 +1463,7 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
             </label>
 
             <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-xs text-blue-800 space-y-1">
-              <p>送出後狀態是<strong>{kind === 'booking' ? '待處理' : '待匯款'}</strong>，<strong>會用 LINE 通知信眾</strong>（電話要對得到綁定 LINE 的會員），不寄 email。</p>
+              <p>送出後狀態是<strong>{kind === 'volunteer' ? '已聯絡' : kind === 'booking' ? '待處理' : '待匯款'}</strong>，<strong>會用 LINE 通知信眾</strong>（電話要對得到綁定 LINE 的會員），不寄 email。</p>
               <p>報名來源會標成 <code className="font-mono">admin/line</code>，在「流量來源」那一頁跟信眾自己報的分得開。</p>
               {amount > 0 && <p>應收金額 <strong>${amount.toLocaleString()}</strong>。</p>}
             </div>
@@ -1428,6 +1500,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
   const rosterInfo = useOpenRows();
   /** 按「志工」徽章就地展開出勤與用餐習慣（2026-11-25 志工報名併進這一頁） */
   const rosterVol = useOpenRows();
+  const signupById = useMemo(() => new Map((sources.signups ?? []).map(v => [v.id, v] as const)), [sources.signups]);
   const volunteerById = useMemo(() => new Map((sources.volunteers ?? []).map(v => [v.id, v] as const)), [sources.volunteers]);
   /**
    * 統計卡兼篩選（2026-11-18 廟方：「信眾資訊頁，整體再調整優化一下」）：原本六張大卡疊在最上面、
@@ -1762,7 +1835,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                       {rosterBadges(r.counts).map(b => b.label === '志工' && canSeeVolunteer ? (
                         <button key={b.label} type="button" aria-expanded={rosterVol.isOpen(r.name)}
                           onClick={e => { e.stopPropagation(); rosterVol.toggle(r.name); }}
-                          title="看出勤時段與用餐習慣"
+                          title="看參加哪一場"
                           className="text-[11px] px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 whitespace-nowrap inline-flex items-center gap-0.5">
                           {b.label}{b.total > 1 ? ` ${b.total}` : ''}
                           <ChevronDown className={`w-3 h-3 transition-transform ${rosterVol.isOpen(r.name) ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -1796,6 +1869,12 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                             <p className="text-gray-400">報名 {fmtDate(v.createdAt)}・{v.status === 'contacted' ? '已聯絡' : '待聯絡'}</p>
                           </div>
                         ))}
+                        {r.records.map(x => signupById.get(x.volunteerId)).filter((v): v is VolunteerSignup => !!v).map(v => (
+                          <div key={v.id} className="border-l-2 border-green-200 pl-2">
+                            <p>{v.session_text}{v.people > 1 && `，共 ${v.people} 位`}</p>
+                            <p className="text-gray-400">報名 {fmtDate(v.created_at)}・{v.status === 'contacted' ? '已聯絡' : '待聯絡'}</p>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </td>
@@ -1824,7 +1903,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                       ) : (
                         <>
                           {/* 日常最常按的放最前面；校正（檢視／合併／拆分）是偶爾才做的事 */}
-                          <button onClick={() => setProxyRow(r)} disabled={busy} title="直接幫這個人報名祈福活動、問事或新春點燈"
+                          <button onClick={() => setProxyRow(r)} disabled={busy} title="直接幫這個人報名祈福活動、問事、新春點燈或志工"
                             className="inline-flex items-center gap-1 text-sm font-semibold px-3 py-1.5 rounded-lg bg-temple-red text-white shadow-sm hover:bg-[#5C4310] disabled:opacity-40">
                             {/* 實心深底（2026-11-18 廟方：「代為報名，這是重要的按鈕，請凸顯」）；旁邊的檢視／合併維持細框小字 */}
                             <UserPlus className="w-4 h-4" aria-hidden="true" />代為報名
@@ -8895,7 +8974,7 @@ const splitSource = (s: string): { platform: string; medium: string; campaign: s
   return { platform, medium: medium === '-' ? '' : medium, campaign: campaign === '-' ? '' : campaign };
 };
 
-const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, volunteerRegistrations }: {
+const TrafficTab = ({ volunteerSignups, bookings, donations, lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, volunteerRegistrations }: {
   bookings: BookingRecord[];
   donations: DonationRecord[];
   lampRegistrations: LampRegistrationRecord[];
@@ -8905,6 +8984,7 @@ const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, bless
   blessingEvents: BlessingEventRecord[];
   fahuiRegistrations: FahuiRegistrationRecord[];
   volunteerRegistrations: VolunteerRegistrationRecord[];
+  volunteerSignups: VolunteerSignup[];
 }) => {
   const [view, setView] = useState<'summary' | 'detail'>('summary');
   const trafficRows = useOpenRows();
@@ -8935,13 +9015,14 @@ const TrafficTab = ({ bookings, donations, lampRegistrations, lampConfigs, bless
       ...donations.map(r => ({ service: '捐獻', name: r.name, amount: Number(r.amount) || 0, source: r.source, createdAt: r.createdAt })),
       ...fahuiRegistrations.map(r => ({ service: '法會', name: r.name, amount: Number(r.totalAmount) || 0, source: r.source, createdAt: r.createdAt })),
       ...volunteerRegistrations.map(r => ({ service: '志工', name: r.name, amount: 0, source: r.source, createdAt: r.createdAt })),
+      ...volunteerSignups.filter(r => r.status !== 'cancelled').map(r => ({ service: '志工', name: r.name, amount: 0, source: r.source ?? undefined, createdAt: r.created_at })),
     ];
     return {
       rows: all.filter((r): r is TrafficRow => !!r.source)
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
       untracked: all.filter(r => !r.source).length,
     };
-  }, [bookings, donations, lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, volunteerRegistrations]);
+  }, [bookings, donations, lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, volunteerRegistrations, volunteerSignups]);
 
   const filtered = useMemo(() => rows.filter(r => inDateRange(r.createdAt, dateFrom, dateTo)), [rows, dateFrom, dateTo]);
 
@@ -9169,8 +9250,13 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
    * 現在 fetchAll 一起抓一次，進到那一頁之後由那一頁回報最新的數字（標記已祈福就立刻少一個）。
    */
   const [urgentPending, setUrgentPending] = useState(0);
+  /** 活動志工（volunteer_signups）：專頁、紅點、信眾名冊、流量來源共用。表還沒建時當作沒有 */
+  const [volunteerSignups, setVolunteerSignups] = useState<VolunteerSignup[]>([]);
+  const signupPending = volunteerSignups.filter(r => r.status === 'pending').length;
+  const loadSignups = () => getVolunteerSignups().then(setVolunteerSignups).catch(() => {});
   const fetchAll = async (initial = false) => {
     if (initial) setLoading(true); else setRefreshing(true);
+    void loadSignups();
     void reloadLineNames();   // 報名完用 LINE 確認過的人（AdminLineName.tsx）
     setError(null);
     try {
@@ -9279,24 +9365,20 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
    */
   const fahuiInBlessings = allowed.includes('blessings');
   /**
-   * 志工報名 2026-11-25 併進信眾資訊（廟方選「併畫面」，**資料表不動**）：選單不另列，
-   * 在信眾資訊上方切換。`volunteer` 仍是獨立的 Tab 值——權限、重新整理停在原頁、
-   * 總覽待辦與小幫手的「前往」都靠它。財務組沒有 volunteer 權限，看不到切換。
+   * 志工報名 2026-11-25 曾併進信眾資訊，**2026-12-19 廟方要回獨立專頁**（「以後會有各式各樣的活動都需要志工報名」）。
+   * 財務組沒有 volunteer 權限，看不到這一頁。
    */
   const canSeeVolunteer = allowed.includes('volunteer');
   const navItems = allNavItems.filter(n => allowed.includes(n.key)
-    && !(n.key === 'fahui' && fahuiInBlessings)
-    && !(n.key === 'volunteer' && allowed.includes('roster')));
-  /** 側邊欄要亮哪一項：志工報名畫面屬於信眾資訊 */
-  const navKey: Tab = tab === 'volunteer' && allowed.includes('roster') ? 'roster' : tab;
-  const volunteerPending = canSeeVolunteer ? volunteerRegistrations.filter(r => r.status !== 'contacted').length : 0;
+    && !(n.key === 'fahui' && fahuiInBlessings));
+  const legacyVolunteerPending = volunteerRegistrations.filter(r => r.status !== 'contacted').length;
+  const volunteerPending = canSeeVolunteer ? legacyVolunteerPending + signupPending : 0;
 
   /** 各分頁的待辦數字。抽屜收起時漢堡鈕要靠總和顯示紅點，所以從 nav 內部抽出來共用。 */
   const badgeFor = (key: Tab): number =>
       key === 'lamps'     ? lampRegistrations.filter(r => r.status === LampRegistrationStatus.PENDING).length
     : key === 'fahui'     ? fahuiPending
-    // 志工報名併進信眾資訊了，紅點掛在信眾資訊上
-    : key === 'volunteer' || key === 'roster' ? volunteerPending
+    : key === 'volunteer' ? volunteerPending
     : key === 'blessings' ? blessingRegistrations.filter(r => r.status === BlessingStatus.PENDING).length + (fahuiInBlessings ? fahuiPending : 0)
     : key === 'bookings'  ? bookings.filter(b => b.status === BookingStatus.PENDING).length
     // 捐獻原本是「24 小時內的新捐款」，跟有沒有收到錢無關——放一天紅點就自己消失，
@@ -9313,11 +9395,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
    */
   const TODO_LABEL: Partial<Record<Tab, string>> = {
     bookings: '問事待處理', lamps: '點燈待匯款', blessings: '祈福待匯款', fahui: '法會待匯款',
-    donations: '捐獻待匯款', roster: '志工待聯絡', urgent: '緊急祈願待處理',
+    donations: '捐獻待匯款', volunteer: '志工待聯絡', urgent: '緊急祈願待處理',
   };
   const overviewTodos = navItems
-    // 信眾資訊的待辦就是志工待聯絡，點了直接到志工報名那一面
-    .map(n => ({ tab: n.key === 'roster' ? 'volunteer' as Tab : n.key, label: TODO_LABEL[n.key] ?? `${n.label}待處理`, count: badgeFor(n.key) }))
+    .map(n => ({ tab: n.key, label: TODO_LABEL[n.key] ?? `${n.label}待處理`, count: badgeFor(n.key) }))
     .filter(t => t.count > 0);
   /** 等同點側邊欄那一項 */
   const goTab = (key: Tab) => { setTab(key); setNavOpen(false); };
@@ -9343,10 +9424,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     /**
      * 「常用」組內也有先後：**每天會用的排前面，檔期性的排後面**。
      * 法會報名（只剩財務組有）跟著一場法會跑，辦完就閒置，所以排最後。
-     * 志工報名 2026-11-25 併進信眾資訊，不在選單上。
+     * 志工報名 2026-12-19 起是獨立專頁（各種活動共用）。
      */
     // 緊急祈願排在捐獻之後、法會之前：它每天都可能有新的一筆，而且晚一天看就失去意義
-    { title: '常用',       keys: ['overview', 'bookings', 'lamps', 'blessings', 'donations', 'urgent', 'fahui', 'tour'] },
+    { title: '常用',       keys: ['overview', 'bookings', 'lamps', 'blessings', 'donations', 'urgent', 'volunteer', 'fahui', 'tour'] },
     /**
      * 下面這幾組維持 2026-10-13 之前**畫面上實際的順序**，不是這串 keys 原本寫的順序。
      * 在那之前組內順序是跟著 allNavItems 走、這串 keys 的先後沒有作用，所以兩者本來
@@ -9410,7 +9491,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-2">
           {navGroups.map(({ title, items }) => {
             // 沒手動動過的話：「常用」與「正在看的那一組」預設展開
-            const containsActive = items.some(n => n.key === navKey);
+            const containsActive = items.some(n => n.key === tab);
             const open = openGroups[title] ?? (title === '常用' || containsActive);
             const groupBadge = items.reduce((sum, n) => sum + badgeFor(n.key), 0);
             return (
@@ -9434,7 +9515,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                     return (
                       <button key={key} onClick={() => { setTab(key); setNavOpen(false); }}
                         className={`w-full flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-lg text-sm transition-colors ${
-                          navKey === key ? 'bg-temple-red text-white' : 'text-gray-300 hover:bg-white/10'
+                          tab === key ? 'bg-temple-red text-white' : 'text-gray-300 hover:bg-white/10'
                         }`}>
                         {icon}
                         <span className="flex-1 text-left">{label}</span>
@@ -9479,7 +9560,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               )}
             </button>
             <h2 className="font-semibold text-gray-700 truncate">
-              {navItems.find(n => n.key === navKey)?.label}
+              {navItems.find(n => n.key === tab)?.label}
             </h2>
           </div>
           <button onClick={() => fetchAll(false)} disabled={refreshing}
@@ -9513,28 +9594,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 bookings={bookings} volunteerRegistrations={volunteerRegistrations} memberProfiles={memberProfiles} lineStats={lineStats}
                 serviceBadges={{ bookings: badgeFor('bookings'), lamps: badgeFor('lamps'), blessings: badgeFor('blessings'), donations: badgeFor('donations') }} />}
               {tab === 'fahui'     && <FahuiTab registrations={fahuiRegistrations} onRefresh={fetchAll} />}
-              {(tab === 'roster' || tab === 'volunteer') && canSeeVolunteer && (
-                <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1 mb-5" role="group" aria-label="信眾資訊切換">
-                  {([['roster', '信眾名冊'], ['volunteer', '志工報名']] as const).map(([k, text]) => (
-                    <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}
-                      className={`px-4 py-2 rounded-md text-sm font-medium inline-flex items-center gap-1.5 transition-colors ${
-                        tab === k ? 'bg-temple-red text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
-                      {text}
-                      {k === 'volunteer' && volunteerPending > 0 && (
-                        <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 leading-none"
-                          title={`志工待聯絡 ${volunteerPending} 筆`}>
-                          {volunteerPending > 9 ? '9+' : volunteerPending}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {tab === 'volunteer' && <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />}
+              {tab === 'volunteer' && <AdminVolunteerTab signups={volunteerSignups} reload={loadSignups} exportExcel={exportExcel} legacyPending={legacyVolunteerPending}
+                legacy={<VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
               {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
-              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
+              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
               {tab === 'bulletins' && <BulletinsTab bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
               {tab === 'photos'   && <PhotosTab siteImages={siteImages} heroSlides={heroSlidesList} onRefresh={fetchAll} />}
@@ -9558,14 +9623,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'reports'     && <AdminReportsTab />}
               {tab === 'expenses'    && <AdminExpensesTab refreshKey={incomeAll} />}
               {tab === 'vouchers'    && <AdminVouchersTab income={incomeAll} />}
-              {tab === 'traffic'     && <TrafficTab bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} volunteerRegistrations={volunteerRegistrations} />}
+              {tab === 'traffic'     && <TrafficTab volunteerSignups={volunteerSignups} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} volunteerRegistrations={volunteerRegistrations} />}
               {tab === 'receivables' && <ReceivablesTab lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} donations={donations} memberProfiles={memberProfiles} onRefresh={() => fetchAll()} />}
             </>
           )}
         </div>
       </main>
       {/* 操作小幫手（2026-11-18）：只教操作、看不到報名資料。前往鈕只給這個角色看得到的頁 */}
-      <AdminHelpChat pages={navItems.map(n => ({ key: n.key as string, label: n.label })).concat(canSeeVolunteer ? [{ key: 'volunteer', label: '志工報名' }] : [])} onGo={k => goTab(k as Tab)}
+      <AdminHelpChat pages={navItems.map(n => ({ key: n.key as string, label: n.label }))} onGo={k => goTab(k as Tab)}
         onFind={(k, q) => { setJump(j => ({ q, n: (j?.n ?? 0) + 1 })); goTab(k as Tab); }} />
     </div>
   );

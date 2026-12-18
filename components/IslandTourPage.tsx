@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
+import { cleanupDay, cleanupRecruiting, cleanupSessions } from '../services/volunteer';
 import tour from '../content/island-tour.json';
 import { getLineUrl, trackLine } from '../services/lineLink';
 import { getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
@@ -230,7 +231,7 @@ const PhotoBox: React.FC<{ photos: TourPhoto[]; at: number; onGo: (i: number) =>
     </div>, document.body);
 };
 
-const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
+const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = ({ onCleanup }) => {
   const [today, setToday] = useState<number | null>(() => (PREVIEW ? null : todayIndex()));
   const [day, setDay] = useState<number | null>(today);
   const [openPin, setOpenPin] = useState<number | null>(null);
@@ -1068,8 +1069,18 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
           <span className="text-gray-400">・{hmTaipei(liveNow.at)}</span>
         </p>
       )}
+      {cleanupRecruiting() && (
+        <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }} onPointerDown={e => e.stopPropagation()}
+          className="mt-1 inline-flex items-center gap-0.5 min-h-[32px] text-sm font-bold text-sky-800 underline underline-offset-4">
+          淨灘志工報名<ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </a>
+      )}
     </div>
   );
+
+  /** 地圖上看到淨灘那一站（點了藍色圖釘，或選了那一天）時，日期列下面出現這一場的報名鈕；那一場截止就不出現 */
+  const cleanupHere = cleanupSessions.find(c => cleanupRecruiting(c.key)
+    && (openPin !== null ? pins[openPin].stops.includes(c.stop) : day !== null && days[day].stops.some(x => x.name === c.stop)));
 
   return (
     // 導覽列 h-20 是固定的，地圖佔它以下的整個畫面；svh：手機網址列收合時高度不會跳
@@ -1281,6 +1292,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             );
           })}
         </div>
+
+        {cleanupHere && (
+          <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }} onPointerDown={e => e.stopPropagation()}
+            className="absolute z-20 top-16 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-700 text-white font-bold text-[15px] pl-5 pr-4 min-h-[44px] shadow-lg ring-2 ring-white hover:bg-sky-800">
+            報名 {cleanupDay(cleanupHere.date)}{cleanupHere.short}淨灘<ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </a>
+        )}
 
         {/* 桌機：日期列兩端的箭頭，還有沒看到的日期才出現（手機用手指滑就好） */}
         {wide && ([[-1, chipEdge.l], [1, chipEdge.r]] as const).map(([dir, show]) => show && (

@@ -27,6 +27,7 @@ export type NotifyTable =
   | 'blessing_registrations'
   | 'fahui_registrations'
   | 'volunteer_registrations'
+  | 'volunteer_signups'
   | 'donations'
   | 'urgent_prayers';
 

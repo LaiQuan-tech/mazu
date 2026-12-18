@@ -35,7 +35,8 @@ export type ConfirmTable =
   | 'blessing_registrations'
   | 'donations'
   | 'fahui_registrations'
-  | 'urgent_prayers';
+  | 'urgent_prayers'
+  | 'volunteer_signups';
 
 /**
  * 停手多久才送出。

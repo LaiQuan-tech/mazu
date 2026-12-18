@@ -3,6 +3,7 @@ import { ChevronRight, MapPin } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { getTourGps, getTourLive, TourGps, TourLive } from '../services/tourLive';
 import { ymdTaipei } from '../services/tourSeason';
+import { cleanupRecruiting } from '../services/volunteer';
 
 /**
  * 首頁主畫面正下方的環島專區（2026-12-17 廟方：「12/21 要把承心環島頁，在首頁凸顯」）。
@@ -10,7 +11,7 @@ import { ymdTaipei } from '../services/tourSeason';
  *
  * - 站名、日期、圖釘座標都讀 content/island-tour.json，改行程不必動這裡。
  * - 進度來源與環島頁相同：保母車位置（延遲 15 分鐘）優先，沒有就看打卡，都沒有只列今天的行程。
- * - 地圖只是圖，不能拖曳；整塊只有一顆按鈕，互動都在 /island-tour。
+ * - 地圖只是圖，不能拖曳；互動都在 /island-tour；淨灘還在收件時多一個連到 /beach-cleanup 的入口（2026-12-19），兩場都截止就自己消失。
  * - **一整片海洋，不做成卡片**（2026-12-18 廟方三輪）：
  *   ①「整個網站都是一塊一塊的卡片」→ 改滿版綠底，上下用直線漸層接米色；
  *   ②「變很突兀」→ 試過米色底、地圖淡成橢圓，廟方：「不要，用撐開，海洋的概念」；
@@ -50,7 +51,7 @@ const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8))}`
 const hm = (at: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
-const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }) => {
+const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => void }> = ({ day, onOpen, onCleanup }) => {
   const i = days.findIndex(d => d.date === day);
   const going = i >= 0;
   const [live, setLive] = useState<TourLive | null>(null);
@@ -155,6 +156,12 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
           {going ? '看媽祖走到哪裡' : '看環島路線'}
           <ChevronRight className="w-5 h-5" aria-hidden="true" />
         </button>
+        {cleanupRecruiting() && (
+          <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }}
+            className="mt-4 flex w-fit items-center gap-1 min-h-[44px] text-lg font-bold underline decoration-2 underline-offset-4 hover:text-[#7C5C1E]">
+            淨灘志工報名<ChevronRight className="w-5 h-5" aria-hidden="true" />
+          </a>
+        )}
       </div>
 
       <div className="relative mx-auto mt-14 mb-16 md:mt-20 md:mb-20 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">

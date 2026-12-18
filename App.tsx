@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState, useEffect, useRef, useMemo} from 'reac
 import SiteImg from './components/SiteImg';
 import SuccessPanel from './components/SuccessPanel';
 import { homeTourDay, TOUR_SEA_RGB } from './services/tourSeason';
+import { cleanupOver, cleanupRecruiting } from './services/volunteer';
 import LineLinkCard, { type LineLinkTable } from './components/LineLinkCard';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -93,6 +94,7 @@ const FahuiRegistration = lazy(() => import('./components/FahuiRegistration'));
 const VolunteerRegistration = lazy(() => import('./components/VolunteerRegistration'));
 const CalendarPage = lazy(() => import('./components/CalendarPage'));
 // 認識媽祖（/mazu）。帶著農曆換算套件，拆成自己的 chunk
+const BeachCleanupPage = lazy(() => import('./components/BeachCleanupPage'));
 const MazuPage = lazy(() => import('./components/MazuPage'));
 // 2027 承心環島路線（/island-tour，2026-12-12）
 const IslandTourPage = lazy(() => import('./components/IslandTourPage'));
@@ -186,7 +188,7 @@ const ENABLE_GROUP_BOOKING = true;
 // ── 頁面路由 ─────────────────────────────────────────────────────────────────
 // 四項服務各自獨立成頁（有自己的網址、可單獨分享、瀏覽器上一頁可返回），
 // 其餘內容仍是首頁上的區塊，靠捲動抵達。
-type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation' | 'mazu' | 'islandTour';
+type SitePage = 'home' | 'booking' | 'lamps' | 'blessing' | 'urgent' | 'repair' | 'about' | 'relocation' | 'deitiesAll' | 'calendar' | 'bulletins' | 'privacy' | 'donation' | 'mazu' | 'islandTour' | 'cleanup';
 
 const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   booking: '/booking',
@@ -215,6 +217,8 @@ const PAGE_PATHS: Record<Exclude<SitePage, 'home'>, string> = {
   // 認識媽祖（2026-12-03）：衝「媽祖＋具體問題」的知識頁，內容在 content/mazu.json
   mazu: '/mazu',
   islandTour: '/island-tour',
+  // 承心淨灘（2026-12-19）：環島期間兩場淨灘的說明與報名。入口在環島頁、首頁環島專區與「更多」，辦完自動從選單消失
+  cleanup: '/beach-cleanup',
   /**
    * 公佈欄完整清單。首頁 #bulletin 只放置頂＋最新 5 則，其餘在這裡。
    * **刻意不進導覽列**：它是首頁那個區塊的「更多」，不是一個獨立的服務；
@@ -1523,6 +1527,7 @@ const NAV_MORE: NavItem[] = [
   ...(ENABLE_CALENDAR ? [{ id: 'calendar', label: '歲時節慶', kind: 'page' } as NavItem] : []),
   { id: 'mazu', label: '認識媽祖', kind: 'page' },
   { id: 'islandTour', label: '承心環島', kind: 'page', tag: islandTourTag() },
+  ...(cleanupOver() ? [] : [{ id: 'cleanup', label: '承心淨灘', kind: 'page', tag: cleanupRecruiting() ? '招募中' : null } as NavItem]),
   // 上面那一列放不下的那一個落在這裡：旺季是關於我們、淡季是新春點燈（見 isLampSeason）
   isLampSeason() ? ABOUT_NAV : LAMP_NAV,
   // 神尊修復由 ENABLE_REPAIR 控制；關閉時整個項目不出現在導覽列（桌機下拉與手機選單共用這份資料）
@@ -1669,6 +1674,7 @@ const App: React.FC = () => {
       // 與 scripts/prerender.js 的 ROUTES 一致
       mazu:       '認識媽祖｜媽祖是誰、媽祖生日與大媽二媽三媽｜和聖壇',
       islandTour: '2027 承心環島路線圖｜1/3–1/24 台灣一圈參拜宮廟｜和聖壇',
+      cleanup:    '承心淨灘志工報名｜1/10 台南台江、1/23 基隆和平島｜和聖壇',
     };
     // 聖母經與志工報名各有網址但不是 PAGE_PATHS 的一員，要各自給標題——
     // 不給的話分享 /scripture 出去，分頁上顯示的會是法會報名的標題。
@@ -4117,7 +4123,7 @@ const App: React.FC = () => {
           /* -mt-px：Hero 高度有小數時交界會透出一條 1px 的亮線，往上蓋住一像素 */
           className="relative -mt-px">
           <Suspense fallback={<div className="h-[900px] md:h-[700px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
-            <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} />
+            <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} onCleanup={() => goToPage('cleanup')} />
           </Suspense>
         </section>
       )}
@@ -5969,7 +5975,12 @@ const App: React.FC = () => {
           入口是首頁「關於我們」區塊的「更多」按鈕；導覽列的「關於我們」仍捲到首頁區塊 */}
       {page === 'about' && <AboutPage onBack={() => goToPage('home')} />}
       {page === 'mazu' && <Suspense fallback={<PageLoading />}><MazuPage onBack={() => goToPage('home')} /></Suspense>}
-      {page === 'islandTour' && <Suspense fallback={<PageLoading />}><IslandTourPage onBack={() => goToPage('home')} /></Suspense>}
+      {page === 'islandTour' && <Suspense fallback={<PageLoading />}><IslandTourPage onBack={() => goToPage('home')} onCleanup={() => goToPage('cleanup')} /></Suspense>}
+      {page === 'cleanup' && (
+        <Suspense fallback={<PageLoading />}>
+          <BeachCleanupPage defaults={{ name: selfDefaults.name, phone: member ? (memberProfile?.phone ?? '') : '' }} onTour={() => goToPage('islandTour')} />
+        </Suspense>
+      )}
 
       {/* ── 歲時節慶（獨立分頁 /calendar）──
           入口在導覽列的「更多」下拉最上方。聖誕來自 deity_feasts（存農曆規則，

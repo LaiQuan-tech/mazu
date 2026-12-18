@@ -43,6 +43,7 @@ const TABLES: Record<string, { label: string; title: (r: Record<string, any>) =>
   blessing_registrations:  { label: '祈福活動報名', title: r => `${r.name}　${r.package_name ?? ''}` },
   fahui_registrations:     { label: '法會報名', title: r => `${r.name}　共 NT$${Number(r.total_amount ?? 0).toLocaleString()}` },
   volunteer_registrations: { label: '志工報名', title: r => `${r.name}` },
+  volunteer_signups:       { label: '活動志工報名', title: r => `${r.name}　${r.people ?? 1} 位　${r.session_text ?? ''}` },
   donations:               { label: '隨喜捐獻', title: r => `${r.name}　${r.type ?? ''} NT$${Number(r.amount ?? 0).toLocaleString()}` },
   // 緊急祈願：主旨要一眼看出是哪一種急事。這是這幾張表裡唯一「晚一天就沒意義」的
   urgent_prayers:          { label: '緊急祈願', title: r => `${r.name}　${URGENT_KIND[r.kind as string] ?? ''}` },
@@ -65,6 +66,8 @@ const FIELDS: { key: string; label: string }[] = [
   { key: 'name',          label: '姓名' },
   { key: 'phone',         label: '電話' },
   { key: 'type',          label: '項目' },
+  { key: 'session_text',  label: '場次' },
+  { key: 'people',        label: '人數' },
   { key: 'package_name',  label: '方案' },
   // 遷址護持（donations，type = '遷址護持'）專用。這兩欄只有那一種捐獻有值，
   // 其餘的捐獻是 null 就不會印出來——而廟方第一眼要知道的就是「選了哪一級」。

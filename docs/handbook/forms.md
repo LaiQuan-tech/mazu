@@ -120,3 +120,16 @@
 
 - **送出成功一律用 `components/SuccessPanel.tsx` 當外框**（2026-12-17）：表單換成成功畫面後頁面變短，瀏覽器會停在頁尾，信眾看不到「登記成功！」（正式站點燈實測，標題在畫面上方 834px）。它一出現就捲到眼前並移焦點。問事、點燈、祈福、捐獻、神尊修復、遷址都已套用；**新表單照用，不要自己寫 `<div>`**。
   本機測送出不要直接用 `npm run preview`：那份連的是正式資料庫。用 `VITE_SUPABASE_URL` 指到本機假後端另外建一份，只轉發 GET。
+
+## 活動志工報名（通用）與承心淨灘 /beach-cleanup（2026-12-19）
+
+- **檔案**：資料表 `supabase/migrations/volunteer_activities_2026_12.sql`（`volunteer_sessions` 場次、`volunteer_signups` 報名）、讀寫 `services/volunteer.ts`、後台專頁 `components/AdminVolunteerTab.tsx`（左邊選單「志工報名」）、淨灘頁 `components/BeachCleanupPage.tsx` 與 `content/beach-cleanup.json`（畫面與 prerender 共用）。
+- **為什麼通用**：廟方「以後會有各式各樣的活動都需要志工報名」。後台可自己「新增活動」，新增後馬上能代為報名；**不會自動產生給信眾填的報名頁**，要公開報名得另外做頁面。
+- **舊的法會志工 `volunteer_registrations` 沒有搬**（欄位不同：有地址、生日、飲食、出勤時段），放在專頁最後一個選項。兩張表不要混用。
+- **先跑 SQL 再上程式**。SQL 沒跑時淨灘頁照常，報名區改顯示「用 LINE 告訴我們」。
+- **名額與截止日以資料庫為準**，後台可改、立刻生效。額滿由觸發器 `guard_volunteer_signup` 先鎖那一場再數，搶最後一位也不會超收。淨灘兩場的日期地點同時寫在 JSON，所以後台鎖住不給改。
+- **一張表報一群人**：聯絡人須滿 18 歲，未成年只能填在同行。`people`／`session_text`／`last_date` 由資料庫算。
+- **取消報名會放出名額**；報兩場的人可以只取消一場。有報名紀錄的場次不能刪。
+- **代為報名**：信眾資訊 →「代為報名」→「志工」。不受名額與截止日限制（會提醒），狀態直接是已聯絡，來源 `admin/line`，會推 LINE（`notify-confirm` 的 proxy）。
+- **名冊只收聯絡人**，同行的人只有姓名，不進信眾名冊。
+- **淨灘入口會自己消失**：地圖的報名鈕看那一場截止日、首頁與環島頁文字連結看兩場是否都截止、選單「更多」留到 1/23。

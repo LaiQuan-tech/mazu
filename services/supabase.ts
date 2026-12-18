@@ -10,7 +10,7 @@ import { notifyRegistration } from './notifyRegistration';
  * 丟 TypeError，整筆報名失敗而且畫面上看起來只是「送不出去」。
  * 退路用 `getRandomValues`（支援度遠高於 randomUUID）照 RFC 4122 v4 組字串。
  */
-const newUuid = (): string => {
+export const newUuid = (): string => {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
   const b = new Uint8Array(16);

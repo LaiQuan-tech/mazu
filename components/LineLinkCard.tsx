@@ -14,7 +14,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 // urgent_prayers／volunteer_registrations 2026-12-12 補（廟方：「盡可能鼓勵使用者用 LINE」），要先跑 line_links_more_tables.sql
-export type LineLinkTable = 'bookings' | 'lamp_registrations' | 'blessing_registrations' | 'donations' | 'fahui_registrations' | 'urgent_prayers' | 'volunteer_registrations';
+export type LineLinkTable = 'bookings' | 'lamp_registrations' | 'blessing_registrations' | 'donations' | 'fahui_registrations' | 'urgent_prayers' | 'volunteer_registrations' | 'volunteer_signups';
 
 /** fallback：拿不到確認碼時改顯示的東西（例如志工完成頁原本那顆「加入 LINE 官方帳號」），拿到就不顯示，免得同一件事兩顆按鈕 */
 const LineLinkCard: React.FC<{ table: LineLinkTable; ids: string[]; className?: string; fallback?: React.ReactNode }> = ({ table, ids, className, fallback }) => {

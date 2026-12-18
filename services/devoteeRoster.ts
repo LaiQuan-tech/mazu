@@ -11,6 +11,7 @@
 //   是廟方自己給的、程式不產，沒編號的帳號照樣是會員（會員管理那邊本來就印得出
 //   「（無編號）」）。拿編號當判準會讓那些人在這一頁上看起來不是會員。
 
+import type { VolunteerSignup } from './volunteer';
 import type {
   FahuiRegistrationRecord,
   VolunteerRegistrationRecord,
@@ -236,6 +237,8 @@ function pushUnique(arr: string[], v?: string): void {
 export interface RosterSources {
   fahui?: FahuiRegistrationRecord[];
   volunteers?: VolunteerRegistrationRecord[];
+  /** 活動志工（volunteer_signups，2026-12-19）。只收聯絡人；同行的人只有姓名，不進名冊 */
+  signups?: VolunteerSignup[];
   members?: MemberProfileRecord[];
   contacts?: MemberContact[];
   bookings?: BookingRecord[];
@@ -274,6 +277,11 @@ function collectSightings(src: RosterSources): Sighting[] {
   (src.volunteers ?? []).forEach(v => out.push({
     name: v.name, source: '志工', at: localDate(v.createdAt), phone: v.phone,
     address: v.address, birthDate: v.birthDate, zodiac: v.zodiac, lineId: v.lineId, volunteerId: v.id,
+  }));
+
+  (src.signups ?? []).filter(v => v.status !== 'cancelled').forEach(v => out.push({
+    name: v.name, source: '志工', at: localDate(v.created_at), phone: v.phone,
+    lineId: v.line_id ?? undefined, volunteerId: v.id, ref: `volunteer_signups:${v.id}`,
   }));
 
   (src.members ?? []).forEach(m => out.push({

@@ -152,6 +152,10 @@
       "destination": "/island-tour.html"
     },
     {
+      "source": "/beach-cleanup",
+      "destination": "/beach-cleanup.html"
+    },
+    {
       "source": "/shower",
       "destination": "/shower.html"
     },
