@@ -15,7 +15,7 @@ export const TOUR_END = '__end__';
 export type TourLive = { checkin: { stop?: string; end?: boolean; at: string } | null };
 
 export async function getTourLive(): Promise<TourLive | null> {
-  // 本機開發測畫面用：?livemock={"checkin":{"stop":"笨港港口宮","at":"2027-01-12T02:00:00Z"}}（正式站不理這個參數）
+  // 本機開發測畫面用：?livemock={"checkin":{"stop":"笨港口港口宮","at":"2027-01-12T02:00:00Z"}}（正式站不理這個參數）
   if (import.meta.env.DEV) {
     const m = new URLSearchParams(window.location.search).get('livemock');
     if (m) { try { return JSON.parse(m) as TourLive; } catch { /* 格式錯就當沒有 */ } }
@@ -110,7 +110,7 @@ export const tourPhotoUrl = (path: string): string =>
 
 /** 讀失敗回 null（畫面保留原本的，不要因為一次斷線就把照片收掉） */
 export async function getTourPhotos(): Promise<TourPhoto[] | null> {
-  // 本機開發測畫面用：?photomock=[{"day":"2027-01-12","stop":"笨港港口宮","path":"/memories/island-1.jpg","test":false}]
+  // 本機開發測畫面用：?photomock=[{"day":"2027-01-12","stop":"笨港口港口宮","path":"/memories/island-1.jpg","test":false}]
   if (import.meta.env.DEV) {
     const m = new URLSearchParams(window.location.search).get('photomock');
     if (m) { try { return JSON.parse(m) as TourPhoto[]; } catch { /* 格式錯就當沒有 */ } }

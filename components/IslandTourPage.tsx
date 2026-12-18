@@ -1160,7 +1160,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                     ] : [],
                   ) : <>
                     <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
-                    {/* 沒有神明圖的站（例如和聖壇、笨港港口宮）媽祖走到時也標廟名 */}
+                    {/* 沒有神明圖的站（例如和聖壇、笨港口港口宮）媽祖走到時也標廟名 */}
                     {labelOf(pi) && (() => {
                       // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
                       const ls = shift.get(`l${pi}`); const f = view.s / k;
