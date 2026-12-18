@@ -4112,12 +4112,10 @@ const App: React.FC = () => {
           而且不必動 Hero 那層已經調好的疊放順序。
           手機量到整區約 430px（0.53 屏），首頁 7,605 → 8,035px。 */}
       {tourDay && (
-        <section id="home-tour" aria-label="2027 承心環島" className="pt-8 pb-4 sm:pt-14 sm:pb-6 bg-temple-bg">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <Suspense fallback={<div className="rounded-3xl h-[820px] md:h-[620px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
-              <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} />
-            </Suspense>
-          </div>
+        <section id="home-tour" aria-label="2027 承心環島" className="bg-temple-bg">
+          <Suspense fallback={<div className="h-[900px] md:h-[700px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
+            <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} />
+          </Suspense>
         </section>
       )}
       {page === 'home' && !mourningOrder && storyVideoSection}
@@ -4540,22 +4538,21 @@ const App: React.FC = () => {
             <span className="w-12 h-px bg-temple-gold/70" />
           </div>
 
-          {/* 手機改成「圖示在左、文字在右」的橫式小卡（2026-12-07 廟方：首頁過長，服務區也縮短）；md 以上照舊三欄直式卡 */}
-          <div className="grid md:grid-cols-3 gap-4 md:gap-8">
+          {/* 手機「圖示在左、文字在右」（2026-12-07 廟方：首頁過長，服務區也縮短）；md 以上三欄。
+              **不做卡片**（2026-12-18 廟方：「常常被批評整個網站都是一塊一塊的卡片」）：沒有底色、陰影、圓角框，
+              欄與欄之間只用一條淡金線（手機是橫線）。 */}
+          <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-temple-gold/40">
             {/* Service 1 —— 只做進場，**不要加視差**。
                 曾經給三張卡不同的位移做高低錯落，結果捲動時三欄不齊，看起來像沒對好。
                 卡片自己有 hover:-translate-y-2，那是第二個 transform；
                 視差若寫在同一層，JS 寫的 inline transform 會把 hover 的位移吃掉。 */}
             <div className="sr sr-up h-full">
-            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100 relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-temple-gold text-white text-xs px-2 py-1 font-bold rounded-bl-lg">
-                熱門服務
-              </div>
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
               <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
                 <HeartHandshake className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
               <div className="flex-1 min-w-0">
-              <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">問事服務</h4>
+              <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">問事服務<span className="ml-2 align-middle text-xs font-sans font-bold text-temple-gold border border-temple-gold/60 rounded px-1.5 py-0.5">熱門</span></h4>
               <p className="text-gray-600 text-[15px] md:text-base leading-relaxed mb-2 md:mb-6">
                 事業、感情、家運遇有瓶頸，誠心向神明請示。本壇提供一對一專人解籤與問事服務。
               </p>
@@ -4572,7 +4569,7 @@ const App: React.FC = () => {
                 所以位置換了之後延遲要留在原位，不要跟著卡片一起搬。 */}
             {/* Service 2 */}
             <div className="sr sr-up sr-d1 h-full">
-            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
               <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
                 {/* 太極（2026-11-10 廟方要求，原本是 Sparkles）。不用 ☯ 字元的理由見 TaijiIcon */}
                 <TaijiIcon className="w-6 h-6 md:w-8 md:h-8 text-white" />
@@ -4591,7 +4588,7 @@ const App: React.FC = () => {
 
             {/* Service 3 */}
             <div className="sr sr-up sr-d2 h-full">
-            <div className="h-full group bg-temple-bg p-5 md:p-8 flex md:block items-start gap-4 text-left md:text-center rounded-xl shadow-lg transition-all hover:-translate-y-2 hover:shadow-2xl border border-gray-100">
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
               <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
                 <Flame className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>

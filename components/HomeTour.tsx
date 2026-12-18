@@ -12,6 +12,8 @@ import { ymdTaipei } from '../services/tourSeason';
  * - 進度來源與環島頁相同：保母車位置（延遲 15 分鐘）優先，沒有就看打卡，都沒有只列今天的行程。
  * - 地圖只是圖，不能拖曳；整塊只有一顆按鈕，互動都在 /island-tour。
  * - 海的顏色與底圖相同（SEA），圖外不露邊。
+ * - **滿版、不做成卡片**（2026-12-18 廟方：「常常被批評整個網站都是一塊一塊的卡片」）：海從螢幕左邊鋪到右邊，
+ *   上下用漸層接米色，沒有圓角、陰影。地圖的海和底色同色，所以地圖溢出內容寬度也看不出邊。
  */
 type Stop = { name: string; home?: boolean; kind?: string };
 type Day = { date: string; stops: Stop[] };
@@ -79,8 +81,12 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
   const pct = (v: number, o: number, size: number) => `${((v - o) / size) * 100}%`;
 
   return (
-    <div className="relative overflow-hidden rounded-3xl shadow-xl text-[#3D2800] md:grid md:grid-cols-[1.15fr_1fr] md:items-center" style={{ backgroundColor: SEA }}>
-      <div className="relative z-10 px-6 pt-8 md:py-12 md:pl-14 md:pr-4">
+    <div className="relative overflow-hidden text-[#3D2800]" style={{ backgroundColor: SEA }}>
+      {/* 上下接米色（Hero 收邊淡進的是米色，下一段影片也是米色） */}
+      <div className="absolute inset-x-0 top-0 h-10 sm:h-16 pointer-events-none z-20" style={{ background: 'linear-gradient(#F5F0E8, rgba(245,240,232,0))' }} />
+      <div className="absolute inset-x-0 bottom-0 h-10 sm:h-16 pointer-events-none z-20" style={{ background: 'linear-gradient(rgba(245,240,232,0), #F5F0E8)' }} />
+      <div className="max-w-5xl mx-auto md:grid md:grid-cols-[1.15fr_1fr] md:items-center">
+      <div className="relative z-10 px-6 pt-14 sm:pt-20 md:py-24 md:pl-8 md:pr-4">
         <p className="font-serif font-bold tracking-[.2em] text-base sm:text-lg">和聖壇 2027</p>
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
@@ -101,7 +107,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
             )}
             <p className="mt-4 text-base font-bold">今天行程</p>
             <p className="mt-1 text-base sm:text-lg leading-relaxed">
-              {stops.map((s, k) => <React.Fragment key={k}>{k > 0 && '、'}<span className="inline-block">{s}</span></React.Fragment>)}
+              {/* 頓號黏在前一個站名後面，換行時「、」不會跑到行首 */}
+              {stops.map((s, k) => <span key={k} className="inline-block">{s}{k < stops.length - 1 && '、'}</span>)}
             </p>
           </>
         ) : (
@@ -128,7 +135,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
         </button>
       </div>
 
-      <div className="relative mx-auto mt-12 md:mt-24 md:mb-6 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
+      <div className="relative mx-auto mt-12 mb-6 md:mt-28 md:mb-16 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
         {/* 底圖比框大，四周的海讓它溢出去，剛好鋪到卡片邊 */}
         <img
           src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
@@ -149,6 +156,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
             style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
           />
         )}
+      </div>
       </div>
     </div>
   );
