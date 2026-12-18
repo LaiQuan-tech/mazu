@@ -51,7 +51,8 @@ const PIN_GOLD = '#E8A317';
 const STICKER = 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))';
 
 const allStops = days.flatMap(d => d.stops);
-const templeCount = new Set(allStops.filter(x => !x.home && x.kind !== 'cleanup').map(x => x.name)).size;
+// kind：cleanup＝淨灘、landmark＝不是宮廟的站（大安媽祖文化園區），都不算進宮廟數
+const templeCount = new Set(allStops.filter(x => !x.home && !x.kind).map(x => x.name)).size;
 const cleanupCount = allStops.filter(x => x.kind === 'cleanup').length;
 const totalKm = Math.round(days.reduce((a, d) => a + d.km, 0));
 const S = fmt(tour.start);
@@ -100,8 +101,8 @@ const labelW = (t: string) => t.length * 11.5 + 22;
 const PHOTO_H = 54, PHOTO_W = 62;
 /** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
 type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
-/** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人（2026-12-17 廟方）。換底圖要重量 */
-const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }];
+/** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人、大安媽祖雕像（這站沒有另外的神明圖，雕像就是）（2026-12-17、19 廟方）。換底圖要重量 */
+const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }, { x0: 563, y0: 797, x1: 617, y1: 898 }];
 const artBoxes = (s: number): Box[] => ART.map(a => ({ x: (a.x0 + a.x1) / 2 * s, y: a.y1 * s, w: (a.x1 - a.x0) * s, h: (a.y1 - a.y0) * s, fixed: true }));
 /** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
 const relax = (bs: Box[]) => {
@@ -1159,7 +1160,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                       <span key="visit" style={{ marginBottom: LABEL_GAP }} className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
                     ] : [],
                   ) : <>
-                    <PinIcon color={color} ring={isCur || isOpen} big={isHome} />
+                    {/* 沒有神明圖的站（大安媽祖），和聖壇媽祖站上去時把圖釘收起來，不然會從她頭後面露出一截 */}
+                    <span className={!isHome && !road && travelPi === pi ? 'opacity-0' : undefined}><PinIcon color={color} ring={isCur || isOpen} big={isHome} /></span>
                     {/* 沒有神明圖的站（例如和聖壇、笨港口港口宮）媽祖走到時也標廟名 */}
                     {labelOf(pi) && (() => {
                       // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標

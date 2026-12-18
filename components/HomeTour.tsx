@@ -44,7 +44,7 @@ const Ripple: React.FC<{ className: string }> = ({ className }) => (
 );
 
 const all = days.flatMap(d => d.stops);
-const temples = new Set(all.filter(s => !s.home && s.kind !== 'cleanup').map(s => s.name)).size;
+const temples = new Set(all.filter(s => !s.home && !s.kind).map(s => s.name)).size;
 const pinOf = (name: string) => pins.find(p => p.stops.includes(name));
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8))}`;
 const hm = (at: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at));
