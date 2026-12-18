@@ -217,9 +217,10 @@ const ROUTES = [
     // 分享圖是直式路線圖置中、左右補上路線圖外框的米白色，做成 1200x630（LINE／FB 會裁直式圖）。
     enabled: true,
     path: '/island-tour',
-    priority: '0.6',
-    title: '2027 承心環島路線圖｜1/3–1/24 台灣一圈參拜宮廟｜和聖壇',
-    desc: '2027 年 1 月 3 日至 1 月 24 日，台北和聖壇承心環島：從台北出發順時針，經宜蘭、花蓮、台東繞過南端，再沿西部北上回到台北，沿途參拜鹿耳門天后宮、北港朝天宮、鹿港天后宮、白沙屯拱天宮等宮廟並淨灘。附每日行程。',
+    faq: 'tour',
+    priority: '0.9',
+    title: '承心環島 2027｜1/3–1/24 單車環島路線與每日行程｜和聖壇',
+    desc: '承心環島是台北和聖壇的單車環島祈福之旅，2027 年 1 月 3 日至 1 月 24 日，22 天參拜 47 間宮廟、舉辦兩場淨灘。沿途經鹿耳門天后宮、北港朝天宮、鹿港天后宮、白沙屯拱天宮，附路線圖與每日行程。',
     h1: '承心環島路線圖',
     image: '/og-island-tour.jpg',
     imageAlt: '2027 台北和聖壇承心環島路線圖',
@@ -1334,6 +1335,7 @@ const isScriptureRoute = (r) => r.path === '/scripture' || r.path === '/scriptur
  * 整趟是一個 Event、每天是一個 subEvent（日期＋當天參拜的宮廟），AI 被問「和聖壇環島哪天到哪間廟」時
  * 可以直接引用；內容與畫面、noscript 同一份 content/island-tour.json。
  */
+const FAQ_OF = { mazu: MAZU_FAQ, shower: SHOWER_FAQ, tour: TOUR.faq };
 const tourEventNode = (url) => {
   const place = (name) => ({ '@type': 'Place', name, address: { '@type': 'PostalAddress', addressCountry: 'TW' } });
   const base = { eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', organizer: { '@id': ORIGIN + '/#temple' } };
@@ -1341,8 +1343,8 @@ const tourEventNode = (url) => {
     '@type': 'Event',
     '@id': url + '#event',
     name: TOUR.title,
-    alternateName: ['和聖壇承心環島', '2027 承心環島'],
-    description: '台北和聖壇從台北出發，順時針環島一圈，經宜蘭、花蓮、台東繞過南端，再沿西部北上回到台北，沿途參拜宮廟並淨灘。',
+    alternateName: ['承心環島', '和聖壇承心環島', '2027 承心環島', '「承心環島」祈福巡禮'],
+    description: TOUR.faq[0].a,
     startDate: TOUR.start,
     endDate: TOUR.end,
     image: ORIGIN + '/og-island-tour.jpg',
@@ -1589,6 +1591,7 @@ for (const r of ACTIVE_ROUTES) {
         location: { '@type': 'Place', name: s.meet, address: { '@type': 'PostalAddress', addressRegion: s.city, addressCountry: 'TW' } },
         image: ORIGIN + '/og-beach-cleanup.jpg', url, isAccessibleForFree: true, maximumAttendeeCapacity: s.quota,
         organizer: { '@id': ORIGIN + '/#temple' },
+        superEvent: { '@type': 'Event', '@id': ORIGIN + '/island-tour#event', name: TOUR.title, url: ORIGIN + '/island-tour', startDate: TOUR.start, endDate: TOUR.end, location: { '@type': 'Place', name: '台灣', address: { '@type': 'PostalAddress', addressCountry: 'TW' } } },
       })) : []),
       // 麵包屑第一層是和聖壇——別的單位的頁面不給（Google 會顯示成「和聖壇 › 17 沐浴車」）
       ...(r.org ? [] : [{
@@ -1675,7 +1678,7 @@ for (const r of ACTIVE_ROUTES) {
         '@type': 'FAQPage',
         '@id': url + '#faq',
         inLanguage: 'zh-TW',
-        mainEntity: (r.faq === 'mazu' ? MAZU_FAQ : SHOWER_FAQ).map((f) => ({
+        mainEntity: FAQ_OF[r.faq].map((f) => ({
           '@type': 'Question',
           name: f.q,
           acceptedAnswer: { '@type': 'Answer', text: f.a },
@@ -1692,7 +1695,7 @@ for (const r of ACTIVE_ROUTES) {
   // 而問答正是被引用時最好用的格式（一問一答，不必自己從長段落裡切）。
   const faqText = r.faq
     ? `\n        <h2 style="font-size:1.15rem;margin:1.75rem 0 .5rem">常見問題</h2>\n`
-      + (r.faq === 'mazu' ? MAZU_FAQ : SHOWER_FAQ).map((f) => `        <p><strong>${esc(f.q)}</strong><br />${esc(f.a)}</p>`).join('\n')
+      + FAQ_OF[r.faq].map((f) => `        <p><strong>${esc(f.q)}</strong><br />${esc(f.a)}</p>`).join('\n')
     : '';
 
   // 署名：有 `org` 的路由署那個單位（沐浴車是協會的），其餘署宮廟。
@@ -1862,10 +1865,13 @@ ${bodyOf(r).map((p) => `        <p>${esc(p)}</p>`).join('\n')}${scriptureText}${
    * 法會辦完標記還掛著，Search Console 回報過期活動，AI 讀到的也是錯的。
    * 一場都沒有就整個不輸出：沒有標記好過一個騙人的標記。
    */
-  if (upcomingEvents.length > 0) {
+  // 承心環島也放進首頁（到結束那天為止）：首頁是站上最有分量的一頁，原本一個字都沒提到
+  const { subEvent: _days, ...tourEvent } = tourEventNode(ORIGIN + '/island-tour');
+  const homeEvents = [...(new Date(TOUR.end + 'T23:59:59+08:00') > new Date() ? [tourEvent] : []), ...upcomingEvents.map(toEventNode)];
+  if (homeEvents.length > 0) {
     const eventsLd = {
       '@context': 'https://schema.org',
-      '@graph': upcomingEvents.map(toEventNode),
+      '@graph': homeEvents,
     };
     home = home.replace('</head>',
       `  <script type="application/ld+json">\n${JSON.stringify(eventsLd, null, 2)}\n    </script>\n  </head>`);

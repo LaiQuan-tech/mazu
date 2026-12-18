@@ -990,6 +990,18 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           );
         })}
       </ol>
+      {/* 看得到的問答才能標 FAQPage（2026-12-19 廟方：強化「承心環島」的 GEO 與 AI SEO） */}
+      <section className="mt-8" aria-labelledby="tour-faq">
+        <h2 id="tour-faq" className="font-serif font-bold text-lg text-temple-dark mb-1">關於承心環島</h2>
+        {tour.faq.map(f => (
+          <details key={f.q} className="group border-b border-temple-gold/30">
+            <summary className="flex items-center justify-between gap-2 min-h-[48px] py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-bold text-temple-dark">
+              {f.q}<ChevronRight className="w-4 h-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <p className="pb-3 leading-relaxed text-gray-700">{f.a}</p>
+          </details>
+        ))}
+      </section>
       <div className="mt-8 mb-2">
         <a href={getLineUrl()} target="_blank" rel="noopener noreferrer" onClick={() => trackLine('island-tour')}
           className="mourning-keep inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#06C755] text-white font-bold hover:bg-[#05B04B] transition-colors">
