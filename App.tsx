@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo} from 'react';
 import SiteImg from './components/SiteImg';
 import SuccessPanel from './components/SuccessPanel';
-import { homeTourDay } from './services/tourSeason';
+import { homeTourDay, TOUR_SEA_RGB } from './services/tourSeason';
 import LineLinkCard, { type LineLinkTable } from './components/LineLinkCard';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -4089,12 +4089,13 @@ const App: React.FC = () => {
         {/* 底部的倒三角切角已移除，改成平的收邊：
             用一道極短的漸層讓織錦自然過渡到下一段的米白，不做幾何造型。 */}
         <div
-          className="hero-bottom-fade absolute bottom-0 inset-x-0 pointer-events-none"
+          /* 環島專區期間（12/21～1/24）Hero 下面接的是海：直接淡進海色，中間不夾一段米色（2026-12-18 廟方） */
+          className={`hero-bottom-fade absolute bottom-0 inset-x-0 pointer-events-none${tourDay ? ' tour-hero-fade' : ''}`}
           /* **深色底要更長的淡出。** 128px 從靛藍直接收到純白，在交界處是一道
              很明顯的亮帶（廟方對青花版反映過「hero 與下一區塊間隔有點突兀」）；
              金箔牆本來就接近米色，128px 綽綽有餘。 */
           style={{
-            '--hero-fade-rgb': HERO_FADE_RGB,
+            '--hero-fade-rgb': tourDay ? TOUR_SEA_RGB : HERO_FADE_RGB,
             ...('dark' in HERO ? { '--hero-fade': '224px' } : {}),
           } as React.CSSProperties}
         />
@@ -4112,7 +4113,9 @@ const App: React.FC = () => {
           而且不必動 Hero 那層已經調好的疊放順序。
           手機量到整區約 430px（0.53 屏），首頁 7,605 → 8,035px。 */}
       {tourDay && (
-        <section id="home-tour" aria-label="2027 承心環島" className="bg-temple-bg">
+        <section id="home-tour" aria-label="2027 承心環島"
+          /* -mt-px：Hero 高度有小數時交界會透出一條 1px 的亮線，往上蓋住一像素 */
+          className="relative -mt-px">
           <Suspense fallback={<div className="h-[900px] md:h-[700px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
             <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} />
           </Suspense>
@@ -4540,15 +4543,16 @@ const App: React.FC = () => {
 
           {/* 手機「圖示在左、文字在右」（2026-12-07 廟方：首頁過長，服務區也縮短）；md 以上三欄。
               **不做卡片**（2026-12-18 廟方：「常常被批評整個網站都是一塊一塊的卡片」）：沒有底色、陰影、圓角框，
-              欄與欄之間只用一條淡金線（手機是橫線）。 */}
+              欄與欄之間只用一條淡金線（手機是橫線）。
+              滑過時整欄上浮、圓形圖示變金色（廟方要跟卡片版一樣；只剩變色的話，哀悼灰階期間兩色都是灰，看起來像沒反應）。 */}
           <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-temple-gold/40">
             {/* Service 1 —— 只做進場，**不要加視差**。
                 曾經給三張卡不同的位移做高低錯落，結果捲動時三欄不齊，看起來像沒對好。
                 卡片自己有 hover:-translate-y-2，那是第二個 transform；
                 視差若寫在同一層，JS 寫的 inline transform 會把 hover 的位移吃掉。 */}
             <div className="sr sr-up h-full">
-            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
-              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center transition-transform duration-300 hover:-translate-y-2">
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold group-hover:shadow-xl transition-[background-color,box-shadow]">
                 <HeartHandshake className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
               <div className="flex-1 min-w-0">
@@ -4569,8 +4573,8 @@ const App: React.FC = () => {
                 所以位置換了之後延遲要留在原位，不要跟著卡片一起搬。 */}
             {/* Service 2 */}
             <div className="sr sr-up sr-d1 h-full">
-            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
-              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center transition-transform duration-300 hover:-translate-y-2">
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold group-hover:shadow-xl transition-[background-color,box-shadow]">
                 {/* 太極（2026-11-10 廟方要求，原本是 Sparkles）。不用 ☯ 字元的理由見 TaijiIcon */}
                 <TaijiIcon className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
@@ -4588,8 +4592,8 @@ const App: React.FC = () => {
 
             {/* Service 3 */}
             <div className="sr sr-up sr-d2 h-full">
-            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center">
-              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold transition-colors">
+            <div className="h-full group py-6 md:py-2 md:px-8 flex md:block items-start gap-4 text-left md:text-center transition-transform duration-300 hover:-translate-y-2">
+              <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-temple-red rounded-full flex items-center justify-center md:mx-auto md:mb-6 shadow-lg group-hover:bg-temple-gold group-hover:shadow-xl transition-[background-color,box-shadow]">
                 <Flame className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
               <div className="flex-1 min-w-0">

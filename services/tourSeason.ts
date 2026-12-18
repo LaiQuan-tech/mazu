@@ -2,6 +2,9 @@
 const FROM = '2026-12-21';
 const TO = '2027-01-24';
 
+/** 環島專區的海色（地圖底圖的海 #90ccb8）。Hero 收邊在環島期間直接淡進這個顏色 */
+export const TOUR_SEA_RGB = '144 204 184';
+
 export const ymdTaipei = (d: Date | string = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d));
 

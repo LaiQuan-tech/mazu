@@ -11,9 +11,14 @@ import { ymdTaipei } from '../services/tourSeason';
  * - 站名、日期、圖釘座標都讀 content/island-tour.json，改行程不必動這裡。
  * - 進度來源與環島頁相同：保母車位置（延遲 15 分鐘）優先，沒有就看打卡，都沒有只列今天的行程。
  * - 地圖只是圖，不能拖曳；整塊只有一顆按鈕，互動都在 /island-tour。
- * - 海的顏色與底圖相同（SEA），圖外不露邊。
- * - **滿版、不做成卡片**（2026-12-18 廟方：「常常被批評整個網站都是一塊一塊的卡片」）：海從螢幕左邊鋪到右邊，
- *   上下用漸層接米色，沒有圓角、陰影。地圖的海和底色同色，所以地圖溢出內容寬度也看不出邊。
+ * - **一整片海洋，不做成卡片**（2026-12-18 廟方三輪）：
+ *   ①「整個網站都是一塊一塊的卡片」→ 改滿版綠底，上下用直線漸層接米色；
+ *   ②「變很突兀」→ 試過米色底、地圖淡成橢圓，廟方：「不要，用撐開，海洋的概念」；
+ *   ③ 試過上下緣做浪形海岸線＋浪花，廟方：「浪形海岸線很突兀，要不要都漸層」；
+ *   ④ 現況：海從螢幕左邊撐到右邊，上緣不另做漸層——Hero 的收邊直接淡進海色（廟方：「hero 跟環島直接漸層，
+ *      中間不用再卡一段白色」）；下緣是長的多段漸層（手機 96px、桌機 144px）淡進米色，
+ *      左邊的海上有幾道浪紋，跟地圖本身的海連成一片。地圖的海色＝SEA，所以地圖溢出也看不出邊。
+ *   哀悼灰階期間（到 2026-12-20）海一起變灰（index.css 的 .tour-sea），不會半綠半灰。
  */
 type Stop = { name: string; home?: boolean; kind?: string };
 type Day = { date: string; stops: Stop[] };
@@ -21,9 +26,22 @@ type Pin = { x: number; y: number; stops: string[] };
 const days = tour.days as Day[];
 const pins = tour.pins as Pin[];
 const HOME = '台北和聖壇';
-const SEA = '#90ccb8';
 /** 底圖 1400×2000，只露出台灣本島這一塊 */
 const BOX = { x: 285, y: 400, w: 930, h: 1550 };
+const SEA = '#90ccb8';
+/** 下緣：從海慢慢淡進米色（長一點、分段，才不會像一條色帶的邊）。上緣接 Hero，由 Hero 的收邊直接淡進海色 */
+const Fade: React.FC<{ bottom?: boolean }> = ({ bottom }) => (
+  <div aria-hidden="true"
+    className={`tour-fade absolute inset-x-0 h-24 sm:h-36 z-20 pointer-events-none ${bottom ? 'bottom-0 rotate-180' : 'top-0'}`}
+    style={{ background: 'linear-gradient(rgb(var(--tour-shore)) 0%, rgb(var(--tour-shore) / .85) 25%, rgb(var(--tour-shore) / .45) 60%, rgb(var(--tour-shore) / 0) 100%)' }} />
+);
+/** 左邊空海上的浪紋（與底圖上的浪同一種畫法：兩道白色短弧） */
+const Ripple: React.FC<{ className: string }> = ({ className }) => (
+  <svg viewBox="0 0 60 16" aria-hidden="true" className={`absolute pointer-events-none ${className}`}>
+    <path d="M2 8q7-6 14 0t14 0 14 0 14 0" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M12 14q7-5 14 0t14 0" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
 
 const all = days.flatMap(d => d.stops);
 const temples = new Set(all.filter(s => !s.home && s.kind !== 'cleanup').map(s => s.name)).size;
@@ -81,12 +99,16 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
   const pct = (v: number, o: number, size: number) => `${((v - o) / size) * 100}%`;
 
   return (
-    <div className="relative overflow-hidden text-[#3D2800]" style={{ backgroundColor: SEA }}>
-      {/* 上下接米色（Hero 收邊淡進的是米色，下一段影片也是米色） */}
-      <div className="absolute inset-x-0 top-0 h-10 sm:h-16 pointer-events-none z-20" style={{ background: 'linear-gradient(#F5F0E8, rgba(245,240,232,0))' }} />
-      <div className="absolute inset-x-0 bottom-0 h-10 sm:h-16 pointer-events-none z-20" style={{ background: 'linear-gradient(rgba(245,240,232,0), #F5F0E8)' }} />
+    <div className="tour-sea relative overflow-hidden text-[#3D2800]" style={{ backgroundColor: SEA }}>
+      {/* 上緣不用漸層：Hero 的收邊直接淡進海色（App.tsx 的 tour-hero-fade） */}
+      <Fade bottom />
+      <Ripple className="w-14 left-[6%] top-[18%] hidden md:block" />
+      <Ripple className="w-10 left-[30%] top-[78%] hidden md:block" />
+      <Ripple className="w-12 left-[46%] top-[12%] hidden md:block" />
+      <Ripple className="w-12 right-[8%] top-[14%] md:hidden" />
+      <Ripple className="w-10 left-[10%] top-[45%] md:hidden" />
       <div className="max-w-5xl mx-auto md:grid md:grid-cols-[1.15fr_1fr] md:items-center">
-      <div className="relative z-10 px-6 pt-14 sm:pt-20 md:py-24 md:pl-8 md:pr-4">
+      <div className="relative z-10 px-6 pt-10 sm:pt-14 md:py-20 md:pl-8 md:pr-4">
         <p className="font-serif font-bold tracking-[.2em] text-base sm:text-lg">和聖壇 2027</p>
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
@@ -135,8 +157,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
         </button>
       </div>
 
-      <div className="relative mx-auto mt-12 mb-6 md:mt-28 md:mb-16 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
-        {/* 底圖比框大，四周的海讓它溢出去，剛好鋪到卡片邊 */}
+      <div className="relative mx-auto mt-14 mb-16 md:mt-20 md:mb-20 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
+        {/* 底圖比框大，四周的海溢出去跟外面的海連成一片（同色） */}
         <img
           src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
           className="absolute max-w-none"
