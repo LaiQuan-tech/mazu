@@ -67,7 +67,8 @@ const HOME = days[0].stops.find(st => st.home)?.name ?? '台北和聖壇';
 const homeTag = (name: string, di: number) => name !== HOME ? null : di === 0 ? '起點・出發' : di === days.length - 1 ? '終點・回到' : null;
 const pinMinDay = (pi: number) => Math.min(...pins[pi].stops.flatMap(n => daysOf.get(n) ?? [Infinity]));
 const pinKind = (pi: number) => pins[pi].stops.includes(HOME) ? 'home'
-  : pins[pi].stops.every(n => allStops.find(x => x.name === n)?.kind === 'cleanup') ? 'cleanup' : 'temple';
+  : pins[pi].stops.every(n => allStops.find(x => x.name === n)?.kind === 'cleanup') ? 'cleanup'
+  : pins[pi].stops.every(n => allStops.find(x => x.name === n)?.kind === 'landmark') ? 'landmark' : 'temple';
 const pinOf = (name: string) => pins.findIndex(p => p.stops.includes(name));
 /**
  * 當天依行程順序的站（地圖上有的）：出發播放時媽祖照這個順序一站一站走。
@@ -101,8 +102,10 @@ const labelW = (t: string) => t.length * 11.5 + 22;
 const PHOTO_H = 54, PHOTO_W = 62;
 /** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
 type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
+/** 大安媽祖雕像：這站不畫紅圖釘，點雕像就是點這站（2026-12-19 廟方：「大安媽祖不用紅色圖釘」）。JSON 的 gx,gy 是和聖壇媽祖走到時站的位置 */
+const STATUE = { x0: 563, y0: 797, x1: 617, y1: 898 };
 /** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人、大安媽祖雕像（這站沒有另外的神明圖，雕像就是）（2026-12-17、19 廟方）。換底圖要重量 */
-const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }, { x0: 563, y0: 797, x1: 617, y1: 898 }];
+const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }, STATUE];
 const artBoxes = (s: number): Box[] => ART.map(a => ({ x: (a.x0 + a.x1) / 2 * s, y: a.y1 * s, w: (a.x1 - a.x0) * s, h: (a.y1 - a.y0) * s, fixed: true }));
 /** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
 const relax = (bs: Box[]) => {
@@ -1099,7 +1102,9 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             const past = day !== null && !isCur && pinMinDay(pi) < day;
             const future = day !== null && !isCur && !past;
             const ds = daysOf.get(p.stops[0]);
-            const isHome = kind === 'home';
+            const isHome = kind === 'home', isStatue = kind === 'landmark';
+            /** 原圖像素 → 這個按鈕裡的座標（按鈕整個縮放了 k / view.s） */
+            const u = view.s / k;
             // 已經有廟名標籤的就不再跳泡泡（點清單的站名時，泡泡會疊在標籤上）
             const showTip = (hoverPin === pi || isOpen) && !labelOf(pi);
             const color = kind === 'cleanup' ? PIN_BLUE : isHome ? PIN_GOLD : PIN_RED;
@@ -1119,7 +1124,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 onPointerLeave={() => setHoverPin(h => (h === pi ? null : h))}
                 onFocus={() => setHoverPin(pi)}
                 onBlur={() => setHoverPin(h => (h === pi ? null : h))}
-                className="absolute flex items-end justify-center focus:outline-none group"
+                className={`absolute flex items-end justify-center focus:outline-none group ${isStatue ? 'pointer-events-none' : ''}`}
                 // 腳底對到座標；標記跟著地圖移動，但大小不跟著縮放：反向縮回去（再乘上 k），手指一直點得到
                 style={{
                   left: px, top: py,
@@ -1160,8 +1165,8 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                       <span key="visit" style={{ marginBottom: LABEL_GAP }} className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
                     ] : [],
                   ) : <>
-                    {/* 沒有神明圖的站（大安媽祖），和聖壇媽祖站上去時把圖釘收起來，不然會從她頭後面露出一截 */}
-                    <span className={!isHome && !road && travelPi === pi ? 'opacity-0' : undefined}><PinIcon color={color} ring={isCur || isOpen} big={isHome} /></span>
+                    {/* 雕像那站圖釘只留位置、不顯示（廟名小標的位置靠它算） */}
+                    <span className={isStatue ? 'opacity-0' : undefined}><PinIcon color={color} ring={isCur || isOpen} big={isHome} /></span>
                     {/* 沒有神明圖的站（例如和聖壇、笨港口港口宮）媽祖走到時也標廟名 */}
                     {labelOf(pi) && (() => {
                       // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
@@ -1174,11 +1179,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                   </>}
                 </span>
                 {/* 「像家的媽祖廟」常駐小旗已移除（2026-12-14 廟方：重複、被擋、資訊過多） */}
+                {isStatue && <span className="absolute pointer-events-auto cursor-pointer" style={{ width: (STATUE.x1 - STATUE.x0) * u, height: (STATUE.y1 - STATUE.y0) * u, left: `calc(50% + ${(STATUE.x0 - p.gx) * u}px)`, bottom: (p.gy - STATUE.y1) * u }} />}
                 {/* 滑鼠指到／點開：站名泡泡 */}
                 {showTip && (
                   // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
-                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : undefined}
-                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
+                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : isStatue ? { left: `calc(50% + ${((STATUE.x0 + STATUE.x1) / 2 - p.gx) * u}px)`, bottom: (p.gy - STATUE.y0) * u + 4 } : undefined}
+                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost || isStatue ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
                     {p.stops.join('、')}
                   </span>
                 )}

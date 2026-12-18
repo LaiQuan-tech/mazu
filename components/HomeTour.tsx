@@ -166,6 +166,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void }> = ({ day, onOpen }
         />
         {pins.map((p, k) => {
           const on = going && p.stops.some(s => stops.includes(s));
+          // 大安媽祖：底圖上的雕像就是標記，不畫紅點
+          if (!on && p.stops.every(n => all.find(x => x.name === n)?.kind === 'landmark')) return null;
           return (
             <span key={k} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ${on ? 'w-4 h-4 bg-[#2F9BD1]' : 'w-3 h-3 bg-[#E04646]'}`}
               style={{ left: pct(p.x, BOX.x, BOX.w), top: pct(p.y, BOX.y, BOX.h) }} />
