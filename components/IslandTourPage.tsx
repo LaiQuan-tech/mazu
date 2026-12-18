@@ -37,6 +37,7 @@ const pins = tour.pins as Pin[];
 const deityFiles = tour.deities as Record<string, string[]>;
 /** 每尊的高度倍數，讓每尊「看起來一樣大」（說明見 island-tour.json 的 _deityScale說明） */
 const deityScale = (tour as { deityScale?: Record<string, number> }).deityScale ?? {};
+const deityAspect = tour.deityAspect as Record<string, number>;
 const deityUrl = (f: string) => `/island-tour/deities/${encodeURI(f)}.webp`;
 const MAP_W = 1400;
 const MAP_H = 2000;
@@ -78,6 +79,8 @@ const dayWalk = (di: number) => days[di].stops.map(st => st.name).filter(n => pi
 /** 圖檔名 → 站名（三清宮的 -左／-中／-右 是同一站） */
 /** 合照裡排在最前面（最左、疊在最上層）的神明圖 */
 const FRONT = new Set(['梧棲鴨母寮永天宮']);
+/** 左右反過來畫的神明：社寮媽祖捧的船原本在左邊、身體也朝左，像背對右邊的和聖壇媽祖（2026-12-19 廟方） */
+const FLIP = new Set(['社寮天后宮']);
 const fileStop = (f: string) => f.replace(/-(左|中|右)$/, '');
 const dayPins = (di: number) => [...new Set(days[di].stops.map(st => pinOf(st.name)).filter(i => i >= 0))];
 
@@ -445,35 +448,44 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const xs = idx.map(i => pins[i].x), ys = idx.map(i => pins[i].y);
     const y0 = Math.min(...ys), y1 = Math.max(...ys);
     // 每根釘要畫幾尊（和聖壇媽祖另外算，站在她走到的那組右邊）
-    const faces = idx.map(i => pins[i].stops.filter(n => n !== HOME).reduce((t, n) => t + (deityFiles[n]?.length ?? 0), 0));
-    const FACE_W = 70;   // 一尊大約的寬度（高 84）
+    // 寬度跟 groupW 同一套算法（高 84、疊 5%），抓鏡頭與實際排出來的位置才會一致
+    const wide1 = (f: string) => 84 * (deityScale[f] ?? 1) * (deityAspect[f] ?? 0.8);
+    const groups = idx.map(i => pins[i].stops.filter(n => n !== HOME).flatMap(n => deityFiles[n] ?? []).reduce((t, f, at) => t + wide1(f) - (at ? 84 * 0.05 : 0), 0));
+    const GUEST = wide1(deityFiles[HOME][0]);
     const fits = (sc: number, withLabel: boolean) => {
       const k = Math.min(1.15, 0.5 + 0.7 * sc);
       const up = (84 + 16 + (withLabel ? 24 + 18 : 0)) * k + 8;   // 神明高＋跳動＋地名＋間距
       // 左右要留的寬度：神明或地名，取寬的。地名可能比合照寬很多（1/4 花蓮三間連寫約 25 字），
       // 不算進去會被畫面邊緣切掉。同一天兩組靠太近會被推開（同 shift），所以用推開後的位置算；
-      // 媽祖一站一站走，走到哪組哪組就變寬，每一種都算、取最外圍（2026-12-15：1/9 臺南那組原本超出畫面右邊）
-      let left = Infinity, right = -Infinity;
-      idx.forEach((_, at) => {
-        const bs: Box[] = idx.map((i, n) => {
-          const half = Math.max(faces[n], 1) * FACE_W / 2, lw = withLabel ? labelW(pins[i].stops.join('、')) / 2 : 0;
-          const l = Math.max(half, lw), r = Math.max(half + (n === at && faces[n] ? FACE_W : 0), lw);
-          return { x: xs[n] * sc + (r - l) / 2 * k, y: ys[n] * sc, w: (l + r) * k, h: up };
-        });
-        relax([...bs, ...artBoxes(sc)]);
-        bs.forEach(b => { left = Math.min(left, b.x - b.w / 2); right = Math.max(right, b.x + b.w / 2); });
+      // 每組右邊都先留媽祖的位置，跟 shift 的排法一樣（2026-12-15：1/9 臺南那組原本超出畫面右邊）
+      const bs: Box[] = idx.map((i, n) => {
+        const half = (groups[n] ? groups[n] + 6 : GUEST) / 2, lw = withLabel ? labelW(pins[i].stops.join('、')) / 2 : 0;
+        const l = Math.max(half, lw), r = Math.max(half + (groups[n] ? GUEST - 84 * 0.05 : 0), lw);
+        return { x: xs[n] * sc + (r - l) / 2 * k, y: ys[n] * sc, w: (l + r) * k, h: up };
       });
-      return { ok: right - left <= w - 16 && (y1 - y0) * sc + up + 16 <= h, up, midX: (left + right) / 2 };
+      relax([...bs, ...artBoxes(sc)]);
+      const left = Math.min(...bs.map(b => b.x - b.w / 2)), right = Math.max(...bs.map(b => b.x + b.w / 2));
+      const t = Math.min(...bs.map(b => b.y - b.h)), b = Math.max(...bs.map(x => x.y));
+      return { left, right, t, b };
     };
-    let sc = 1.0, lab = true;
-    for (; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, true).ok) break; }
-    if (!fits(sc, true).ok) { lab = false; for (sc = 1.0; sc > fitScale.current * 0.9; sc -= 0.02) { if (fits(sc, false).ok) break; } }
+    /** 找放得進 aw × ah 的最大倍率；0＝放不下 */
+    const best = (aw: number, ah: number, withLabel: boolean) => {
+      for (let sc = 1.0; sc > fitScale.current * 0.9; sc -= 0.02) { const f = fits(sc, withLabel); if (f.right - f.left <= aw && f.b - f.t <= ah) return sc; }
+      return 0;
+    };
+    // 右下角的「出發」與縮放鈕（約 60 × 195）會壓到神明或地名（2026-12-19）：先試按鈕上方、按鈕左邊兩塊，都要縮很小才用整塊
+    const BTN_W = 60, BTN_H = 195;
+    const all = best(w - 16, h - 16, true), above = best(w - 16, h - BTN_H - 8, true), beside = best(w - 16 - BTN_W, h - 16, true);
+    const clear = Math.max(above, beside);
+    let sc = all, lab = true, aw = w, ah = h;
+    if (clear > 0 && clear >= all * 0.7) { sc = clear; if (above >= beside) ah = h - BTN_H; else aw = w - BTN_W; }
+    else if (!all) { lab = false; sc = best(w - 16, h - 16, false); }
     sc = Math.max(sc, fitScale.current * 0.9);
-    const { up, midX } = fits(sc, lab);
-    // 範圍＝釘子（下緣）到神明頭頂（上緣），整塊放在看得到的區域正中
-    const midY = top + up + ((h - up) - (y1 - y0) * sc) / 2;
+    const f = fits(sc, lab);
+    // 放得下就放正中間，壓到按鈕才往上或往左挪
+    const ty = top + Math.min(h / 2 - (f.t + f.b) / 2, ah - 8 - f.b), tx = Math.min(w / 2 - (f.left + f.right) / 2, aw - 8 - f.right);
     setAnimate(true);
-    setView({ s: sc, tx: w / 2 - midX, ty: midY - y0 * sc });
+    setView({ s: sc, tx, ty });
   }, [visibleRect, fitAll]);
 
   // 第一次、以及畫面大小改變時：有選某一天就移到那天，否則整張
@@ -744,10 +756,10 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
   /** 單尊實際高度：同一基準高 × 這尊的視覺大小倍數 */
   const hOf = (f: string) => FACE_H * (deityScale[f] ?? 1);
   /** 每張神明圖的寬高比（載入後才知道，先用 0.8）；用來算一組合照實際多寬，和聖壇媽祖才貼得緊 */
-  const [aspect, setAspect] = useState<Record<string, number>>({});
+  const [aspect, setAspect] = useState<Record<string, number>>(deityAspect);
   const noteAspect = (f: string) => (ev: React.SyntheticEvent<HTMLImageElement>) => {
     const im = ev.currentTarget; const r = im.naturalWidth / im.naturalHeight;
-    if (r > 0) setAspect(a => (a[f] ? a : { ...a, [f]: r }));
+    if (r > 0) setAspect(a => (Math.abs((a[f] ?? 0) - r) < 0.01 ? a : { ...a, [f]: r }));
   };
   const wOf = (f: string) => hOf(f) * (aspect[f] ?? 0.8);
   /** 一組合照疊在一起的比例（faces.map 的 marginLeft 也用這個） */
@@ -774,6 +786,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    */
   const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, road && beforeFirst ? 0 : Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
+    if (pinKind(pi) === 'landmark') return null;   // 大安媽祖雕像認得出來，地圖上不標地名（2026-12-19 廟方）；點了下面的卡片有站名
     // 地名順序跟合照一樣：排最前面的那尊（FRONT）先寫
     const ns = pins[pi].stops.filter(n => reached.has(n)).sort((a, b) => +(deityFiles[b] ?? []).some(f => FRONT.has(f)) - +(deityFiles[a] ?? []).some(f => FRONT.has(f)));
     return ns.length ? ns.join('、') : null;
@@ -802,7 +815,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
    * 神明不互相遮住（2026-12-13 廟方：「地圖上的神明不要互相遮住，和聖壇的也是」）。
    * 神明在畫面上大小固定、地圖會縮放，所以在畫面座標裡算：每尊（一組）當一個框，
    * 重疊就往重疊比較少的方向各推一半，反覆幾次。回傳要多移的量（原圖像素）。
+   *
+   * **當天的位置一開始就排定，媽祖走到哪都不再變**（2026-12-19 廟方：「1/19 的動畫怪怪的，華懿慈馨閣跑來跑去」）：
+   * 原本媽祖走到、地名出現時才加寬那組的框，旁邊的神明就被推開一次。現在當天每一組從頭就留好
+   * 「媽祖站旁邊＋全部地名」的空間（plan），框只跟日期、縮放有關，跟走到第幾站無關。改這裡不要再用 walk 或 reached。
    */
+  const plan = new Set(jumped ? [jumped] : walkSeq);
+  const planLabel = (pi: number): string | null => pinKind(pi) === 'landmark' ? null : pins[pi].stops.filter(n => plan.has(n)).join('、') || null;
   const shift = (() => {
     type B = Box & { key: string; bx?: number; by?: number };
     const bs: B[] = [];
@@ -810,18 +829,22 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     pins.forEach((p, pi) => {
       const n = facesOf(pi).length;
       // 媽祖不能蓋到地點名稱（2026-12-13 廟方）：有廟名小標的那組，框往上加高、寬度至少蓋住小標
-      const lab = labelOf(pi);
+      const lab = planLabel(pi), mine = p.stops.some(x => plan.has(x));
       const a = anchorOf(pi);
       const ph = photosOf(pi).length;
       if (!n) {
+        // 當天會走到和聖壇（1/3、1/24）：她站的位置整段留著
+        if (pi === homePi && (mine || atHome)) return;
+        // 沒有神明圖的站（大安雕像）：媽祖固定站在定位點上跟雕像並肩，別人讓開
+        if (mine) { bs.push({ key: `t${pi}`, x: a.x * view.s, y: a.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 16 + (ph ? PHOTO_H + 4 : 0)) * k, fixed: true }); return; }
         // 和聖壇（1/3、1/24）的合照掛在地名上方：掛腳下會蓋到三清宮的臉，把三清宮推開又會把媽祖推出畫面
-        if (ph && !(pi === homePi && atHome)) bs.push({ key: `h${pi}`, x: a.x * view.s, y: a.y * view.s - HOME_PHOTO_UP * k, w: ph * PHOTO_W * k, h: (PHOTO_H + 4) * k, fixed: true });
-        if (lab && !(p.stops.includes(HOME) && atHome)) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
+        if (ph) bs.push({ key: `h${pi}`, x: a.x * view.s, y: a.y * view.s - HOME_PHOTO_UP * k, w: ph * PHOTO_W * k, h: (PHOTO_H + 4) * k, fixed: true });
+        if (lab) bs.push({ key: `l${pi}`, x: a.x * view.s, y: (a.y - 34) * view.s, w: labelW(lab) * k, h: LABEL_H * k });   // 不固定：地點名稱彼此也不能遮住（2026-12-13 廟方），會被推開
         return;
       }
-      const h = Math.max(...facesOf(pi).map(hOf), attached && pi === travelPi ? TRAVEL_H : 0);
+      const h = Math.max(...facesOf(pi).map(hOf), mine || (attached && pi === travelPi) ? TRAVEL_H : 0);
       // 和聖壇媽祖站在這組旁邊時，框往右加寬把她包進來（中心也跟著右移），整組一起避讓
-      const extra = attached && pi === travelPi ? TRAVEL_W - TRAVEL_H * OVERLAP : 0;
+      const extra = mine || (attached && pi === travelPi) ? TRAVEL_W - TRAVEL_H * OVERLAP : 0;
       // 框要同時包住：合照（以錨點為中心、右邊多出媽祖）與地名（以合照為中心，可能比合照寬）
       const gw = groupW(facesOf(pi)) + 6, lw = lab ? labelW(lab) : 0;
       const pw = ph * PHOTO_W;
@@ -835,8 +858,12 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
     const ta = roadAt ?? anchorOf(travelPi);
     // 「像家的媽祖廟」小旗 2026-12-14 廟方要求移除（跟「台北和聖壇」重複、又會被擋住）。媽祖在家時站在定位點上、當固定框
     // 走到和聖壇（1/3 出發、1/24 回到）時她頭上標「台北和聖壇」，框一起加高、加寬（2026-12-14 廟方：1/24 最後台北和聖壇要顯示）
-    if (atHome) { const hl = labelOf(homePi) ?? (homeOpen ? HOME : null), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0; bs.push({ key: 'travel', x: ta.x * view.s, y: ta.y * view.s, w: Math.max(TRAVEL_W, hl ? hl.length * 11.5 + 22 : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true }); }
-    else if (!attached) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
+    if (atHome || planLabel(homePi)) {
+      const hl = planLabel(homePi) ?? (homeOpen ? HOME : null), hp = photosOf(homePi).length ? (PHOTO_H + 4) * k : 0, h = anchorOf(homePi);
+      bs.push({ key: 'home', x: h.x * view.s, y: h.y * view.s, w: Math.max(TRAVEL_W, hl ? labelW(hl) : 0) * k, h: (TRAVEL_H + 16 + (hl ? 28 : 0)) * k + hp, fixed: true });
+    }
+    const spot = bs.some(b => b.key === `t${travelPi}`) && !road;
+    if (!atHome && !attached && !spot) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
     relax([...bs, ...artBoxes(view.s)]);
     const out = new Map<string, { dx: number; dy: number }>();
     bs.forEach(b => {
@@ -846,7 +873,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
       out.set(b.key, { dx: (b.x - base.x) / view.s, dy: (b.y - base.y) / view.s });
     });
     // 站在合照裡的媽祖跟著那組一起移動
-    if (attached) out.set('travel', out.get(`p${travelPi}`) ?? { dx: 0, dy: 0 });
+    if (attached || spot) out.set('travel', out.get(`${attached ? 'p' : 't'}${travelPi}`) ?? { dx: 0, dy: 0 });
     return out;
   })();
 
@@ -1106,7 +1133,7 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
             /** 原圖像素 → 這個按鈕裡的座標（按鈕整個縮放了 k / view.s） */
             const u = view.s / k;
             // 已經有廟名標籤的就不再跳泡泡（點清單的站名時，泡泡會疊在標籤上）
-            const showTip = (hoverPin === pi || isOpen) && !labelOf(pi);
+            const showTip = (hoverPin === pi || isOpen) && !isStatue && !labelOf(pi);
             const color = kind === 'cleanup' ? PIN_BLUE : isHome ? PIN_GOLD : PIN_RED;
             // 和聖壇媽祖站在這根釘上時：她在圖釘前面、地名放在她頭上，不要蓋到臉
             const onHost = isHome && atHome;
@@ -1155,27 +1182,13 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                       <span key={f} className={`relative block ${here ? 'tour-hop' : ''}`}
                         style={{ marginLeft: fi === 0 ? 1 : -hOf(f) * OVERLAP, zIndex: FRONT.has(f) ? 3 : n > 2 && fi === Math.floor(n / 2) ? 2 : 1 }}>
                         <img src={deityUrl(f)} alt="" draggable={false} onLoad={noteAspect(f)}
-                          style={{ height: hOf(f), width: 'auto', filter: STICKER, transform: `translateY(${-lift}px) rotate(${rot}deg)`, transformOrigin: '50% 100%' }}
+                          style={{ height: hOf(f), width: 'auto', filter: STICKER, transform: `translateY(${-lift}px) rotate(${rot}deg)${FLIP.has(f) ? ' scaleX(-1)' : ''}`, transformOrigin: '50% 100%' }}
                           className="mourning-keep block max-w-none" />
                       </span>
                     );
-                  }).concat(
-                    // 走到的那站廟名一律標在整組正上方（那尊會跳，看得出是哪一尊）；位置固定，媽祖才算得出要怎麼避開它
-                    labelOf(pi) ? [
-                      <span key="visit" style={{ marginBottom: LABEL_GAP }} className="mourning-keep absolute left-1/2 -translate-x-1/2 bottom-full whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none">{labelOf(pi)}</span>,
-                    ] : [],
-                  ) : <>
+                  }) : <>
                     {/* 雕像那站圖釘只留位置、不顯示（廟名小標的位置靠它算） */}
                     <span className={isStatue ? 'opacity-0' : undefined}><PinIcon color={color} ring={isCur || isOpen} big={isHome} /></span>
-                    {/* 沒有神明圖的站（例如和聖壇、笨港口港口宮）媽祖走到時也標廟名 */}
-                    {labelOf(pi) && (() => {
-                      // 被推開的量是原圖像素；這個按鈕整個縮放了 k / view.s，換回按鈕裡的座標
-                      const ls = shift.get(`l${pi}`); const f = view.s / k;
-                      return (
-                      <span style={onHost ? { bottom: TRAVEL_H + 12, transform: 'translateX(-50%)' } : { transform: `translate(calc(-50% + ${(ls?.dx ?? 0) * f}px), ${(ls?.dy ?? 0) * f}px)` }}
-                        className={`mourning-keep absolute left-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white pointer-events-none`}>{labelOf(pi)}</span>
-                      );
-                    })()}
                   </>}
                 </span>
                 {/* 「像家的媽祖廟」常駐小旗已移除（2026-12-14 廟方：重複、被擋、資訊過多） */}
@@ -1183,12 +1196,29 @@ const IslandTourPage: React.FC<{ onBack: () => void }> = () => {
                 {/* 滑鼠指到／點開：站名泡泡 */}
                 {showTip && (
                   // 跟走過留下的地名同一種格式（2026-12-14 廟方：「地圖地名怎麼會有二種格式，請統一」）：紅底白字一行、多站用「、」
-                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : isStatue ? { left: `calc(50% + ${((STATUE.x0 + STATUE.x1) / 2 - p.gx) * u}px)`, bottom: (p.gy - STATUE.y0) * u + 4 } : undefined}
-                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost || isStatue ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
+                  <span role="tooltip" style={onHost ? { bottom: TRAVEL_H + 12 } : undefined}
+                    className={`mourning-keep pointer-events-none absolute left-1/2 -translate-x-1/2 ${onHost ? '' : 'bottom-full mb-1'} whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white`}>
                     {p.stops.join('、')}
                   </span>
                 )}
               </button>
+            );
+          })}
+          {/* 走到過的地名：**自己一層、疊在所有神明上面**（2026-12-19 廟方：「還是有地點名稱被遮住」）。
+              原本包在圖釘按鈕裡，媽祖（zIndex 350）走路經過時會踩在地名上 */}
+          {pins.map((_, pi) => {
+            const lab = labelOf(pi);
+            if (!lab) return null;
+            const n = facesOf(pi).length, onHost = pi === homePi && atHome;
+            const a = anchorOf(pi), sh = n ? shift.get(`p${pi}`) : undefined, ls = n || onHost ? undefined : shift.get(`l${pi}`);
+            // 離定位點多高：神明頭頂、和聖壇媽祖頭頂，或圖釘頂端（大 48、小 38）
+            const up = n ? Math.max(...facesOf(pi).map(hOf)) + LABEL_GAP : onHost ? TRAVEL_H + 12 : (pi === homePi ? 48 : 38) + 4;
+            return (
+              <div key={pi} className="absolute w-0 h-0 pointer-events-none"
+                style={{ left: a.x + (sh?.dx ?? ls?.dx ?? 0), top: a.y + (sh?.dy ?? ls?.dy ?? 0), zIndex: 380, transformOrigin: '0 0', transform: `scale(${k / view.s})`,
+                  transition: animate ? 'transform 450ms cubic-bezier(.2,.7,.2,1)' : undefined }}>
+                <span style={{ bottom: up }} className="mourning-keep absolute left-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-temple-red text-white text-[11px] font-bold px-2 py-0.5 shadow ring-2 ring-white">{lab}</span>
+              </div>
             );
           })}
           {/* 合照：像拍立得掛在那站神明腳下，媽祖走到那站才出現；點了看大張。圖釘本身是 button，不能包在裡面 */}
