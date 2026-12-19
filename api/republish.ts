@@ -16,6 +16,8 @@
 // 該表的 RLS 是「只讀得到自己那一列」，所以非管理員一定拿到空陣列 → 403。
 // 不自己解 JWT：驗簽章要密鑰，交給 Supabase 判斷比較不會寫錯。
 
+import { canRepublish } from '../lib/backend-role.js';
+
 interface ResLike {
   status: (code: number) => ResLike;
   json: (body: unknown) => void;
@@ -60,7 +62,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
 
   // 是不是管理員：讓 Supabase 的 RLS 回答
   try {
-    const check = await fetch(`${supabaseUrl}/rest/v1/admin_profiles?select=user_id&limit=1`, {
+    const check = await fetch(`${supabaseUrl}/rest/v1/admin_profiles?select=role&limit=1`, {
       headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
     });
     if (!check.ok) {
@@ -68,7 +70,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     const rows = await check.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!canRepublish(rows)) {
       res.status(403).json({ ok: false, error: '只有管理員可以重新發布' });
       return;
     }

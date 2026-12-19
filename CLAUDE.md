@@ -44,7 +44,8 @@ Apex 用 A 記錄指 `216.198.79.1`（Vercel 新 IP 段，不是網路上常見�
 - 祕密／權杖不可放 site_settings（anon 可讀），放 app_secrets（RLS 零政策）。
 - 報名表加後台才填欄位要進 public_insert_guard patch；勿加 authenticated 全放行。
 - Deploy Hook／金鑰類環境變數一律不加 VITE_ 前綴，否則被內嵌進前端 JS 而公開。
-- 財務憑證表只給 has_finance_access()；REVOKE 同收 PUBLIC 與 anon
+- 後台六組（admin.md）：會計／活動／小編不算 is_admin()，給頁面要連資料庫規則一起開
+- 財務憑證表只給 has_finance_access()（會計組另有唯讀規則）；REVOKE 同收 PUBLIC 與 anon
 - 發票附件只放私有 bucket finance-docs 用簽名網址，不放 site-images
 - 不可用較鬆的權限覆蓋 get_users_last_login（現定義在 rls_holes_2026_11.sql，限 is_admin()）；service key 不得進瀏覽器，信箱 RPC 限 is_admin()
 - 帳號合併只准 identity linking，禁用未驗證電話自動併（外洩通訊錄）；也不自動幫報名者開帳號

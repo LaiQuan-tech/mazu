@@ -22,7 +22,8 @@ const taipeiYmd = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipe
 const hm = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 const dayText = (d: Day) => { const [, m, dd] = d.date.split('-').map(Number); return `${m}/${dd}`; };
 
-const AdminTourTab: React.FC = () => {
+/** canManage：GPS 設定（含密碼）與全部清空，活動組不給（資料庫也擋） */
+const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const todayI = days.findIndex(d => d.date === taipeiYmd());
   const [di, setDi] = useState(todayI >= 0 ? todayI : 0);
   const [st, setSt] = useState<TourCheckins | null>(null);
@@ -39,11 +40,11 @@ const AdminTourTab: React.FC = () => {
   const [gpsErr, setGpsErr] = useState('');
 
   const load = useCallback(async () => {
-    getTourGpsStatus().then(g => { setGps(g); setGpsErr(''); }).catch(e => setGpsErr((e as { message?: string })?.message ?? String(e)));
+    if (canManage) getTourGpsStatus().then(g => { setGps(g); setGpsErr(''); }).catch(e => setGpsErr((e as { message?: string })?.message ?? String(e)));
     getTourPhotos().then(p => { if (p) setPhotos(p); });
     try { setSt(await getTourCheckins()); setErr(''); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
-  }, []);
+  }, [canManage]);
   useEffect(() => { load(); const t = window.setInterval(load, 30000); return () => window.clearInterval(t); }, [load]);
 
   const run = async (f: () => Promise<unknown>) => {
@@ -153,7 +154,7 @@ const AdminTourTab: React.FC = () => {
         )}
       </section>
 
-      <section className="bg-white rounded-xl border border-gray-200 p-4">
+      {canManage && <><section className="bg-white rounded-xl border border-gray-200 p-4">
         <h3 className="font-bold text-gray-800 flex items-center gap-1.5"><MapPin className="w-4 h-4" />保母車 GPS</h3>
         {gpsErr ? <p className="text-sm text-red-700 mt-2">{/function|does not exist|schema cache/i.test(gpsErr) ? '資料庫還沒建好 GPS，請先執行 SQL。' : `讀不到 GPS 狀態：${gpsErr}`}</p> : !gps ? <p className="text-sm text-gray-400 mt-2">讀取中…</p> : (
           <>
@@ -185,7 +186,7 @@ const AdminTourTab: React.FC = () => {
         <p className="text-sm text-gray-500">出發前測試完，把打卡紀錄全部清掉（目前 {st ? st.total : '…'} 筆{testPhotos.length ? `、測試合照 ${testPhotos.length} 張` : ''}）。活動期間上傳的合照不會被清掉。</p>
         <button type="button" disabled={busy} onClick={() => { if (window.confirm('確定清空全部的環島打卡紀錄和測試合照？清掉就救不回來。')) run(async () => { await tourClearAll(); if (photos) await clearTestPhotos(); }); }}
           className="mt-2 inline-flex items-center gap-1 text-sm text-red-700 font-bold"><Trash2 className="w-4 h-4" />全部清空</button>
-      </section>
+      </section></>}
     </div>
   );
 };

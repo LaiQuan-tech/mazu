@@ -27,7 +27,8 @@ type Props = {
   /** 重新讀名單（父層也用同一份算紅點與流量來源） */
   reload: () => Promise<void>;
   exportExcel: (file: string, rows: (string | number)[][], headers: string[]) => void;
-  legacy: React.ReactNode;
+  /** null＝這一組看不到舊的法會志工 */
+  legacy: React.ReactNode | null;
   legacyPending: number;
 };
 
@@ -177,7 +178,7 @@ const AdminVolunteerTab: React.FC<Props> = ({ signups, reload, exportExcel, lega
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 mb-5 border-b border-gray-200">
         <div className="flex flex-wrap gap-x-6" role="group" aria-label="選活動">
-          {[...activities.map(a => [a.name, a.name, pendingOf(a.xs)] as const), [LEGACY, '2026 法會志工', legacyPending] as const].map(([k, text, n]) => {
+          {[...activities.map(a => [a.name, a.name, pendingOf(a.xs)] as const), ...(legacy ? [[LEGACY, '2026 法會志工', legacyPending] as const] : [])].map(([k, text, n]) => {
             const on = k === LEGACY ? activity === LEGACY || !act : activity !== LEGACY && act?.name === k;
             return <button key={k} type="button" aria-pressed={on} onClick={() => { setActivity(k); setKey(''); setDraft(null); }}
               className={`pb-2.5 -mb-px border-b-2 text-base font-medium inline-flex items-center ${on ? 'border-temple-red text-temple-red' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>{text}{badge(n)}</button>;
@@ -186,7 +187,7 @@ const AdminVolunteerTab: React.FC<Props> = ({ signups, reload, exportExcel, lega
         <button type="button" disabled={!!err} onClick={() => setDraft(blank())} className="mb-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C4310] disabled:opacity-50"><Plus className="w-4 h-4" aria-hidden="true" />新增活動</button>
       </div>
       {form}
-      {activity === LEGACY || (!act && !err) ? legacy : body()}
+      {activity === LEGACY || (!act && !err && legacy) ? legacy : body()}
     </div>
   );
 };

@@ -32,6 +32,7 @@
  * Vercel 的機器跑在 UTC。用 UTC 算「明天」，台灣早上 8 點前會整個差一天
  * ——問事提醒就會在錯的日子寄出去（同 prerender 的 lastmod 踩過的坑）。
  */
+import { canContact } from '../lib/backend-role.js';
 import {
   type Row, type Parcel, clean, isEmail, readEnv, svcHeaders,
   lookupContacts, deliver, stamp, siteSettings, bankLines, mailSignature,
@@ -96,11 +97,11 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     who = 'cron';
   } else if (token && env.supabaseUrl && env.anonKey) {
     try {
-      const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=user_id&limit=1`, {
+      const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=role&limit=1`, {
         headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
       });
       const rows = check.ok ? await check.json() : [];
-      if (Array.isArray(rows) && rows.length > 0) who = 'admin';
+      if (canContact(rows)) who = 'admin';
     } catch { /* 下面會擋掉 */ }
   }
   if (!who) {

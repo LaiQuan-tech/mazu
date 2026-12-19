@@ -1,7 +1,7 @@
 /**
  * 會計傳票（借貸分錄）與廠商名單的資料存取。資料表見 supabase/migrations/journal_entries.sql。
  * 與收支管理的憑證（services/vouchers.ts）是兩套：憑證記一筆收或支，傳票記借貸兩邊。
- * 只有財務組與管理組讀寫得到（RLS）。
+ * 只有會計組與管理組讀寫得到（RLS，2026-12-19 起財務組收回，見 admin_roles_finance_2026_12.sql）。
  */
 import { supabase } from './supabase';
 

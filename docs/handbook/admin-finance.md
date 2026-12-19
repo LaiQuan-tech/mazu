@@ -41,7 +41,7 @@
 `AdminJournalTab.tsx`（tab key `journal`，admin／finance）、`AdminVendorsDialog.tsx`、`services/journal.ts`、`supabase/migrations/journal_entries.sql`（2026-12-16 已執行；`vendors`／`journal_entries`／`journal_lines`）。
 
 - **跟收支管理的憑證是兩套**，不互相帶入：憑證記一筆收或支，傳票記借貸兩邊。要自動拋轉得先由廟方定好每種收支對應的借貸項目。
-- **寫入只走 `save_journal_entry` RPC**（SECURITY DEFINER，先驗 `has_finance_access()`）：配號、單頭、分錄同一個交易。表沒有開放直接 INSERT／DELETE——自己塞的號碼會讓之後配號壞掉。直接 UPDATE 只給作廢用，作廢後不能復原。
+- **寫入只走 `save_journal_entry` RPC**（SECURITY DEFINER，先驗權限；2026-12-19 起限管理組與會計組，見 admin.md「後台權限六組」）：配號、單頭、分錄同一個交易。表沒有開放直接 INSERT／DELETE——自己塞的號碼會讓之後配號壞掉。直接 UPDATE 只給作廢用，作廢後不能復原。
 - 號碼 `YYYYMMDD-001`，**建立後固定**，改日期不跟著變。畫面上看到的號碼是預覽，存檔才定案。
 - **不平衡只提醒不擋**（儲存前 confirm）。清單總計以整張傳票為單位篩選，作廢不計。
 - 會計項目用 `accounting_accounts`，在 `AdminAccountsDialog.tsx` 新增編輯：數字、項目名稱、客戶名稱（廟方 2026-12-16；原本的收合設定區 `AdminAccountingAccountsTab.tsx` 已刪）。一律照數字排，收支方向不顯示、新增一律 `both`。SQL 補了 1101 現金、1102 銀行存款、2101 應付款項。

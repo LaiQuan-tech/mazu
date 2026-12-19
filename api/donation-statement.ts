@@ -20,6 +20,7 @@
  * `statement_sent_at` 蓋章。重複寄一份「今年的捐獻明細」給同一個人，
  * 比沒寄更糟——他會以為自己被重複入帳了。
  */
+import { canContact } from '../lib/backend-role.js';
 import {
   type Row, type Parcel, clean, isEmail, readEnv, svcHeaders,
   lookupContacts, deliver, stamp, siteSettings, mailSignature,
@@ -65,12 +66,12 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!token) { res.status(401).json({ ok: false, error: '未登入' }); return; }
   try {
-    const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=user_id&limit=1`, {
+    const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=role&limit=1`, {
       headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
     });
     if (!check.ok) { res.status(401).json({ ok: false, error: '登入狀態已失效，請重新登入' }); return; }
     const rows = await check.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!canContact(rows)) {
       res.status(403).json({ ok: false, error: '只有管理員可以寄送年度明細' });
       return;
     }

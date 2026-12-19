@@ -50,12 +50,14 @@ const money = (n: number) => `NT$${n.toLocaleString()}`;
 
 interface Props {
   voucher: VoucherRecord;
+  /** 會計組只能看：欄位全部鎖住，附件照樣打得開 */
+  viewOnly?: boolean;
   onClose: () => void;
   onSaved: () => void;
   onPrint: (v: VoucherRecord) => void;
 }
 
-const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) => {
+const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, onSaved, onPrint }) => {
   const [head, setHead] = useState({
     voucherNo: voucher.voucherNo,
     voucherDate: voucher.voucherDate,
@@ -91,7 +93,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
   const cert = certs.get(thanksNo);
 
   const total = voucherTotal(items);
-  const readOnly = head.status === 'void';
+  const readOnly = viewOnly || head.status === 'void';
 
   // Esc 關閉：視窗夠大，右上角的 X 在手機上要捲才按得到
   useEffect(() => {
@@ -260,7 +262,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
           <div>
             <h4 className="font-semibold text-gray-700 text-sm mb-2">{isExpense ? '支出憑證' : '感謝狀'}</h4>
             {isExpense && <p className="text-xs text-gray-400 mb-3">
-              檔案存在私有空間，只有管理組與財務組看得到，
+              檔案存在私有空間，只有管理組、財務組與會計組看得到，
               且不會壓縮——發票上的統編與金額壓過就糊了。單檔上限
               {Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)}MB。
             </p>}
@@ -277,11 +279,11 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
                   <span className="text-xs text-gray-400 shrink-0">
                     {a.sizeBytes ? `${Math.round(a.sizeBytes / 1024)}KB` : ''}
                   </span>
-                  <button onClick={() => removeAttachment(a.id, a.storagePath, a.fileName)}
+                  {!viewOnly && <button onClick={() => removeAttachment(a.id, a.storagePath, a.fileName)}
                     aria-label="刪除附件"
                     className="p-1.5 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors">
                     <Trash2 className="w-4 h-4" />
-                  </button>
+                  </button>}
                 </div>
               ))}
               {isExpense && !attachments.length && !noProof && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
@@ -339,7 +341,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
         {/* 底部操作列 */}
         <div className="sticky bottom-0 flex items-center justify-between gap-3 px-5 py-4 border-t border-gray-100 bg-white sm:rounded-b-2xl">
           {/* 作廢做小做淡、離主要動作遠一點：破壞性動作不該挨著「儲存」 */}
-          {head.status !== 'void' ? (
+          {viewOnly ? <span className="text-xs text-gray-500">只能看，要修改請找財務組</span> : head.status !== 'void' ? (
             <button onClick={doVoid} disabled={busy}
               className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-600 transition-colors">
               <Ban className="w-3.5 h-3.5" aria-hidden="true" /> 作廢這張憑證
@@ -349,12 +351,12 @@ const VoucherEditor: React.FC<Props> = ({ voucher, onClose, onSaved, onPrint }) 
           <div className="flex items-center gap-2">
             <button onClick={onClose}
               className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
-              取消
+              {viewOnly ? '關閉' : '取消'}
             </button>
-            <button onClick={save} disabled={busy || readOnly}
+            {!viewOnly && <button onClick={save} disabled={busy || readOnly}
               className="px-6 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C1A04] transition-colors disabled:opacity-50">
               {busy ? '儲存中…' : '儲存'}
-            </button>
+            </button>}
           </div>
         </div>
       </div>

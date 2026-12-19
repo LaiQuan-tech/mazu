@@ -46,7 +46,7 @@ const LineIcon = ({ className }: { className?: string }) => (
   <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/LINE_logo.svg/330px-LINE_logo.svg.png" alt="LINE" className={className} style={{ objectFit: 'contain' }} />
 );
 
-import { AboutSection, AboutFacts, HomeVideo, RelocationHome, AdminRole, SocialSettings, BlessingAddon, BlessingEventRecord, BlessingRegistrationData, BlessingRegistrationRecord, BookingData, BookingSessionRecord, BulletinCategory, BulletinRecord, ConsultationType, DeityRecord, DonationData, DonationType, isRelocationType, HallRecord, HeroSlideRecord, LampRegistrationData, LampServiceConfig, MemberContact, ProfileData, RELATION_OPTIONS, RepairProject, SharedEntryData, SharedServiceType, SharedSessionConfig, SharedSessionRecord, SiteInfo, ZodiacSign, RegularSession} from './types';
+import { AboutSection, AboutFacts, HomeVideo, RelocationHome, AdminRole, ADMIN_ROLE_LABEL, SocialSettings, BlessingAddon, BlessingEventRecord, BlessingRegistrationData, BlessingRegistrationRecord, BookingData, BookingSessionRecord, BulletinCategory, BulletinRecord, ConsultationType, DeityRecord, DonationData, DonationType, isRelocationType, HallRecord, HeroSlideRecord, LampRegistrationData, LampServiceConfig, MemberContact, ProfileData, RELATION_OPTIONS, RepairProject, SharedEntryData, SharedServiceType, SharedSessionConfig, SharedSessionRecord, SiteInfo, ZodiacSign, RegularSession} from './types';
 import { rememberMyShared, forgetMyShared, listMyShared, isMyShared, MySharedSession, SERVICE_PATH, SHARED_LABEL, confirmAndDeleteSharedSession } from './services/sharedSessionStore';
 import { heroSrc } from './services/assetUrl';
 import PatternMedallion from './components/PatternMedallion';
@@ -1764,7 +1764,7 @@ const App: React.FC = () => {
         if (session?.user) {
           const { data: profile } = await supabase
             .from('admin_profiles').select('role').eq('user_id', session.user.id).maybeSingle();
-          if (alive && profile) {
+          if (alive && profile && profile.role in ADMIN_ROLE_LABEL) {
             setAdminRole(profile.role as AdminRole);
             setShowAdmin(true);
             return;
@@ -2088,7 +2088,7 @@ const App: React.FC = () => {
           .select('role')
           .eq('user_id', user?.id)
           .maybeSingle();
-        if (!profile) {
+        if (!profile || !(profile.role in ADMIN_ROLE_LABEL)) {
           await supabase.auth.signOut();
           setLoginError('此帳號無後台管理權限。');
         } else {

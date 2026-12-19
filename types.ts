@@ -1,13 +1,29 @@
 import React from 'react';
 
 // ─── Admin Role（後台權限分級）────────────────────────────
-export type AdminRole = 'admin' | 'staff' | 'finance';
+export type AdminRole = 'admin' | 'staff' | 'finance' | 'accounting' | 'event' | 'editor';
 
 export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = {
   admin:   '管理組',
   staff:   '行政組',
   finance: '財務組',
+  accounting: '會計組',
+  event:   '活動組',
+  editor:  '小編組',
 };
+
+/** 設定權限時給人看的一句話：這一組做什麼、看不到什麼 */
+export const ADMIN_ROLE_HINT: Record<AdminRole, string> = {
+  admin:   '全部頁面，也可以設定別人的權限',
+  staff:   '報名、問事、點燈、信眾資訊與網站內容；看不到收支與帳務',
+  finance: '收入、支出、收支管理、捐獻、信眾資訊與募款進度；看不到會計傳票與報表',
+  accounting: '會計傳票、會計報表，收支管理與募款進度只能看；看不到信眾的電話地址',
+  event:   '環島打卡、志工報名、沐浴車；看不到其他報名與金額',
+  editor:  '公告、照片、神明資訊、常見問題；看不到任何個資與金額',
+};
+
+/** 登入後先看到哪一頁（沒寫的是總覽） */
+export const ROLE_HOME_TAB: Partial<Record<AdminRole, string>> = { finance: 'receivables', accounting: 'journal', event: 'tour', editor: 'bulletins' };
 
 export const ROLE_ALLOWED_TABS: Record<AdminRole, string[]> = {
   admin:   ['reports', 'journal', 'expenses', 'vouchers', 'traffic', 'analytics', 'social', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'members', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'receivables', 'photos', 'scripture', 'feasts', 'shower', 'tour'],
@@ -17,10 +33,16 @@ export const ROLE_ALLOWED_TABS: Record<AdminRole, string[]> = {
   staff:   ['traffic', 'siteinfo', 'about', 'memories', 'relocation', 'faq', 'overview', 'fahui', 'volunteer', 'roster', 'bulletins', 'deities', 'bookings', 'lamps', 'blessings', 'repairs', 'donations', 'urgent', 'feasts', 'shower', 'tour'],
   // 環島打卡（tour）給 admin 與 staff：活動中隨行同工在手機上按
   // 信眾資訊給 finance（廟方 2026-10-30：「財務是最容易幫忙代報名的，他要看到信眾那頁」）。
-  // **代價要知道**：那一頁同時有「合併／拆分」的名冊校正工具，而 `is_admin()` 只看
-  // admin_profiles 有沒有這個 user_id、不分角色，所以財務按得動那些按鈕。
+  // **代價要知道**：那一頁同時有「合併／拆分」的名冊校正工具，而 `is_admin()` 對
+  // 管理、行政、財務三組一視同仁，所以財務按得動那些按鈕。
   // 校正是可逆的（規則存在 devotee_overrides，刪掉就還原），所以沒有擋。
-  finance: ['reports', 'journal', 'expenses', 'vouchers', 'overview', 'fahui', 'donations', 'receivables', 'roster'],
+  // 會計傳票與報表 2026-12-19 起歸會計組（廟方：財務和會計是不同人，收錢的人不記帳）
+  // relocation：財務填「遷址募款明細公告」、會計核對（只能看），兩組都只看得到那一塊
+  finance: ['expenses', 'vouchers', 'overview', 'fahui', 'donations', 'receivables', 'roster', 'relocation'],
+  // 下面三組在資料庫也鎖住了（admin_roles_2026_12.sql）：**加分頁給他們，要連資料庫規則一起開**，不然頁面是空的
+  accounting: ['journal', 'reports', 'vouchers', 'relocation'],
+  event:   ['tour', 'volunteer', 'shower'],
+  editor:  ['bulletins', 'photos', 'memories', 'deities', 'faq'],
 };
 
 // ─── 法會報名 ──────────────────────────────────────────────

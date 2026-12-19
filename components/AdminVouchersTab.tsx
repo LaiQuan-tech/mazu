@@ -46,7 +46,8 @@ const inRange = (date: string, from: string, to: string): boolean => {
   return true;
 };
 
-const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => {
+/** readOnly：會計組只能看，不能開立或修改（資料庫也擋） */
+const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }> = ({ income, readOnly = false }) => {
   const [vouchers, setVouchers] = useState<VoucherRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
       setVouchers(await getVouchers()); setError('');
     } catch (e) {
       console.error(e);
-      setError('讀取失敗。若尚未執行 finance_vouchers.sql，請先到 Supabase 的 SQL Editor 執行該檔；若已執行，請確認這個帳號的角色是管理組或財務組。');
+      setError('讀取失敗。若尚未執行 finance_vouchers.sql，請先到 Supabase 的 SQL Editor 執行該檔；若已執行，請確認這個帳號的角色是管理組、財務組或會計組。');
     } finally { setLoading(false); }
   }, []);
 
@@ -167,7 +168,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
         <h2 className="text-xl font-bold text-gray-800 mb-1">收支管理</h2>
         <p className="text-sm text-gray-500 leading-relaxed">
           所有收入與支出。報名與捐獻<strong className="text-gray-700">標記已收款就自動出現在表格</strong>，不用重打；
-          需要印傳票時再按「開憑證」。支出的發票檔案只有管理組與財務組看得到。
+          {readOnly ? '這裡只能看，要修改請找財務組。' : '需要印傳票時再按「開憑證」。'}支出的發票檔案只有管理組、財務組與會計組看得到。
         </p>
       </div>
 
@@ -215,7 +216,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
+        {!readOnly && <div className="ml-auto flex items-center gap-2">
           <button onClick={() => addVoucher('expense')} disabled={busy}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-temple-red/40 text-temple-red text-sm font-medium hover:bg-temple-red/5 transition-colors disabled:opacity-50">
             <Plus className="w-4 h-4" /> 支出
@@ -224,7 +225,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-temple-red text-white text-sm font-medium hover:bg-[#5C4310] transition-colors disabled:opacity-50">
             <Plus className="w-4 h-4" /> 收入
           </button>
-        </div>
+        </div>}
       </div>
 
       {loading ? (
@@ -232,7 +233,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
       ) : !rows.length ? (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-6 py-16 text-center">
           <p className="text-gray-500 mb-2">{vouchers.length ? '沒有符合條件的收支' : '還沒有任何收支'}</p>
-          {!vouchers.length && (
+          {!vouchers.length && !readOnly && (
             <p className="text-sm text-gray-400">
               按右上角的「支出」或「收入」開一張。單號會自動建議（如 E{todayLocal().replace(/-/g, '')}-01），可以改成廟方自己的編號。
             </p>
@@ -291,7 +292,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
                             <button onClick={e => { e.stopPropagation(); setPrinting(v); }} aria-label="列印這張傳票"
                               className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><Printer className="w-4 h-4" /></button>
                           </span>
-                        ) : (
+                        ) : readOnly ? EMPTY : (
                           <button onClick={() => openGroup(g!)} disabled={!!opening}
                             className="px-3 py-1.5 rounded-lg text-xs font-medium border border-temple-red/40 text-temple-red hover:bg-temple-red/5 disabled:opacity-50">
                             {opening === key ? '開立中…' : '開憑證'}
@@ -314,6 +315,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[] }> = ({ income }) => 
       {editing && (
         <VoucherEditor
           voucher={editing}
+          viewOnly={readOnly}
           onClose={() => setEditing(null)}
           onSaved={load}
           onPrint={v => { setEditing(null); setPrinting(v); }}

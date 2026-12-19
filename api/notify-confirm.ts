@@ -64,6 +64,7 @@
 // 寄件者用 NOTIFY_FROM。**伺服器端的那幾個絕對不要加 VITE_ 前綴**，
 // 加了會被 Vite 內嵌進前端 JS 等於公開金鑰（同 VERCEL_DEPLOY_HOOK_URL 的理由）。
 
+import { canContact } from '../lib/backend-role.js';
 import {
   type Row, type Parcel, clean, isEmail, readEnv, svcHeaders, uuids,
   lookupContacts, deliver, pushLine, stamp, siteSettings, bankLines, mailSignature,
@@ -506,7 +507,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     try {
-      const check = await fetch(`${supabaseUrl}/rest/v1/admin_profiles?select=user_id&limit=1`, {
+      const check = await fetch(`${supabaseUrl}/rest/v1/admin_profiles?select=role&limit=1`, {
         headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
       });
       if (!check.ok) {
@@ -514,7 +515,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         return;
       }
       const rows = await check.json();
-      if (!Array.isArray(rows) || rows.length === 0) {
+      if (!canContact(rows)) {
         res.status(403).json({ ok: false, error: '只有管理員可以寄確認信' });
         return;
       }

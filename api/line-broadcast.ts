@@ -19,6 +19,7 @@
  * 這支省下的只是「同一件事貼兩次」，不是「做不到」。所以是一顆**要人按**的鈕，
  * 不是上架就自動發——自動發等於每改一次錯字就打擾所有好友一次。
  */
+import { canContact } from '../lib/backend-role.js';
 import { type Row, clean, readEnv, svcHeaders, stamp } from '../lib/notify-deliver.js';
 
 interface ResLike { status: (c: number) => ResLike; json: (b: unknown) => void }
@@ -67,12 +68,12 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!token) { res.status(401).json({ ok: false, error: '未登入' }); return; }
   try {
-    const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=user_id&limit=1`, {
+    const check = await fetch(`${env.supabaseUrl}/rest/v1/admin_profiles?select=role&limit=1`, {
       headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` },
     });
     if (!check.ok) { res.status(401).json({ ok: false, error: '登入狀態已失效，請重新登入' }); return; }
     const rows = await check.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!canContact(rows)) {
       res.status(403).json({ ok: false, error: '只有管理員可以群發' });
       return;
     }

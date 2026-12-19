@@ -18,6 +18,8 @@ import AdminJournalTab from './AdminJournalTab';
 import AdminReportsTab from './AdminReportsTab';
 import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
 import { getVouchers, updateVoucher } from '../services/vouchers';
+import { getAccountingIncome } from '../services/adminRoles';
+import { RolePanel, RolePicker, useAdminRoles } from './AdminRoles';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import AdminVolunteerTab from './AdminVolunteerTab';
 import { Companion, VolunteerSession, VolunteerSignup, addVolunteerSignup, cleanupDay, getVolunteerSessions, getVolunteerSignups } from '../services/volunteer';
@@ -41,7 +43,7 @@ import { buildFahuiSheets } from '../services/fahuiWorkbook';
 import AdminHelpChat from './AdminHelpChat';
 import { buildDevoteeRoster, toNameKey, toBirthKey, DevoteeOverride, DevoteeRecord, DevoteeRow, RosterSources } from '../services/devoteeRoster';
 import { readChoiceTag, parseChoiceLines, formatChoiceLines, lampSeasonStart, choiceFor, withChoiceTag, remainingFor, type LampChoices } from '../services/lampChoice';
-import { VoucherRecord, RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
+import { VoucherRecord, RELATION_OPTIONS, ConsultationType, AdminRole, DeityFeast, ADMIN_ROLE_LABEL, ROLE_ALLOWED_TABS, ROLE_HOME_TAB, AnalyticsSettings, SocialSettings, SOCIAL_KEYS, BlessingAddon, BlessingEventData, BlessingEventPackage, BlessingEventRecord, BlessingRegistrationRecord, BlessingStatus, BookingRecord, BookingSessionData, BookingSessionRecord, BookingStatus, BulletinCategory, BulletinData, BulletinRecord, DeityData, DeityRecord, DonationRecord, DonationStatus, FahuiRegistrationRecord, FahuiPaymentMethod, FahuiReconcilePatch, FAHUI_PAYMENT_METHODS, VolunteerRegistrationRecord, HallData, HallRecord, HeroSlideRecord, LampRegistrationRecord, LampRegistrationStatus, LampServiceConfig, LampServiceConfigData, MemberContact, MemberProfileRecord, RegistrationRecord, UrgentPrayerRecord, UrgentPrayerStatus, RepairProject, RepairProjectData, ScriptureVerseRecord, SiteImageRecord, SiteImageSection, ZodiacSign } from '../types';
 import {
   ArrowLeft, RefreshCw, Calendar, Clock, User, Phone,
   FileText, CheckCircle, XCircle, Clock3, LayoutDashboard,
@@ -4379,6 +4381,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
   usersLastLogin: Record<string, string>;
   memberEmails: Record<string, string>;
 }) => {
+  const roles = useAdminRoles();
   // 已註冊會員詳情
   const [selectedProfile, setSelectedProfile] = useState<MemberProfileRecord | null>(null);
   const memberRows = useOpenRows();
@@ -4647,6 +4650,8 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
               </p>
             </div>
           )}
+          <RolePicker s={roles} name={selectedProfile.name || '（未填姓名）'}
+            accounts={(selectedAccounts.length ? selectedAccounts : [selectedProfile]).map(a => ({ userId: a.userId, label: memberEmails[a.userId] || 'LINE 帳號' }))} />
         </div>
 
         {/* ── 報名與捐款紀錄（PersonHistory，與信眾資訊共用；2026-11-29 取代原本的四個分頁） ── */}
@@ -4728,6 +4733,8 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
           </span>
         </h2>
       </div>
+
+      <RolePanel s={roles} nameOf={id => memberProfiles.find(m => m.userId === id)?.name || memberEmails[id] || '（未填姓名的帳號）'} />
 
       {/* 搜尋獨佔一行，同其他名單（原本塞在表格的標題列裡，那一列又把人數講了第二次） */}
       {memberProfiles.length > 0 && (
@@ -5052,7 +5059,7 @@ const categoryOfService = (svc: BulletinData['linkedService']): BulletinCategory
   lamp: BulletinCategory.LAMP, blessing: BulletinCategory.BLESSING, booking: BulletinCategory.BOOKING,
 } as Record<string, BulletinCategory>)[svc ?? ''] ?? BulletinCategory.GENERAL;
 
-const BulletinsTab = ({ bulletins, onRefresh }: { bulletins: BulletinRecord[]; onRefresh: () => void }) => {
+const BulletinsTab = ({ bulletins, onRefresh, canBroadcast }: { /** 群發會送給所有好友、收不回來，小編組不給（後端也擋） */ canBroadcast: boolean; bulletins: BulletinRecord[]; onRefresh: () => void }) => {
   const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
   const bulletinRows = useOpenRows();
   const emptyForm: BulletinData = {
@@ -5277,7 +5284,7 @@ const BulletinsTab = ({ bulletins, onRefresh }: { bulletins: BulletinRecord[]; o
                     {b.broadcastAt ? (
                       <span title={`已於 ${fmtDate(b.broadcastAt)} 群發`}
                         className="p-1.5 text-xs text-gray-400 whitespace-nowrap">已群發</span>
-                    ) : (
+                    ) : canBroadcast && (
                       <button onClick={() => handleBroadcast(b)} disabled={broadcastingId === b.id}
                         title="群發到 LINE 官方帳號（送給所有好友，無法收回）"
                         className="p-1.5 text-[#06C755] hover:bg-[#06C755]/10 rounded-lg transition-colors disabled:opacity-50">
@@ -9201,7 +9208,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
    * 讀回來的值要確認這個角色看得到，否則財務組會被帶到一頁空白。
    */
   const [tab, setTabState] = useState<Tab>(() => {
-    const fallback: Tab = role === 'finance' ? 'receivables' : 'overview';
+    const fallback = (ROLE_HOME_TAB[role] ?? 'overview') as Tab;
     try {
       const saved = sessionStorage.getItem('admin_tab') as Tab | null;
       // 法會併進祈福管理了：上次停在法會報名的，改停在祈福管理（財務組仍有法會報名）
@@ -9259,7 +9266,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
     void reloadLineNames();   // 報名完用 LINE 確認過的人（AdminLineName.tsx）
     setError(null);
     try {
-      const [b, d, bl, si, dt, hl, hs, sv, lc, lr, mp, ac, ll, ar, be, br, ls, fh, vol, up] = await Promise.all([getBookings(), getDonations(), getBulletins(true), getSiteImages(), getDeities(), getDeityHalls().catch(() => [] as HallRecord[]), getHeroSlides(), getScriptureVerses(), getLampServiceConfigs().catch(() => [] as LampServiceConfig[]), getLampRegistrations().catch(() => [] as LampRegistrationRecord[]), getAllMemberProfiles().catch(() => [] as MemberProfileRecord[]), getAllMemberContactsAdmin().catch(() => [] as MemberContact[]), getUsersLastLogin().catch(() => ({ lastLogin: {}, emails: {} })), getRegistrations().catch(() => [] as RegistrationRecord[]), getBlessingEvents().catch(() => [] as BlessingEventRecord[]), getBlessingRegistrations().catch(() => [] as BlessingRegistrationRecord[]), getLineClickStats().catch(() => ({ today: 0, total: 0 })), getFahuiRegistrations().catch(e => { console.error('讀取法會報名失敗:', e); return null; }), getVolunteerRegistrations().catch(() => [] as VolunteerRegistrationRecord[]), getUrgentPrayers().catch(() => [] as UrgentPrayerRecord[])]);
+      // 會計組讀不到報名表，改拿沒有電話地址的那一份；形狀一樣，下面照常算
+      const acct = role === 'accounting' ? await getAccountingIncome() : null;
+      const [b, d, bl, si, dt, hl, hs, sv, lc, lr, mp, ac, ll, ar, be, br, ls, fh, vol, up] = await Promise.all([getBookings(), acct ? acct.donations : getDonations(), getBulletins(true), getSiteImages(), getDeities(), getDeityHalls().catch(() => [] as HallRecord[]), getHeroSlides(), getScriptureVerses(), getLampServiceConfigs().catch(() => [] as LampServiceConfig[]), acct ? acct.lamps : getLampRegistrations().catch(() => [] as LampRegistrationRecord[]), getAllMemberProfiles().catch(() => [] as MemberProfileRecord[]), getAllMemberContactsAdmin().catch(() => [] as MemberContact[]), getUsersLastLogin().catch(() => ({ lastLogin: {}, emails: {} })), getRegistrations().catch(() => [] as RegistrationRecord[]), getBlessingEvents().catch(() => [] as BlessingEventRecord[]), acct ? acct.blessings : getBlessingRegistrations().catch(() => [] as BlessingRegistrationRecord[]), getLineClickStats().catch(() => ({ today: 0, total: 0 })), acct ? acct.fahui : getFahuiRegistrations().catch(e => { console.error('讀取法會報名失敗:', e); return null; }), getVolunteerRegistrations().catch(() => [] as VolunteerRegistrationRecord[]), getUrgentPrayers().catch(() => [] as UrgentPrayerRecord[])]);
       setBookings(b);
       setDonations(d);
       setBulletins(bl);
@@ -9475,7 +9484,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
             <span className={`inline-block mt-2 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
               role === 'admin'   ? 'bg-temple-red/80 text-white' :
               role === 'staff'   ? 'bg-blue-500/70 text-white'   :
-                                   'bg-yellow-500/70 text-white'
+              role === 'finance' ? 'bg-yellow-500/70 text-white' :
+                                   'bg-white/20 text-white'
             }`}>
               {ADMIN_ROLE_LABEL[role]}
             </span>
@@ -9594,23 +9604,23 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 serviceBadges={{ bookings: badgeFor('bookings'), lamps: badgeFor('lamps'), blessings: badgeFor('blessings'), donations: badgeFor('donations') }} />}
               {tab === 'fahui'     && <FahuiTab registrations={fahuiRegistrations} onRefresh={fetchAll} />}
               {tab === 'volunteer' && <AdminVolunteerTab signups={volunteerSignups} reload={loadSignups} exportExcel={exportExcel} legacyPending={legacyVolunteerPending}
-                legacy={<VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
+                legacy={role === 'event' ? null : <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
               {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
               {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
-              {tab === 'bulletins' && <BulletinsTab bulletins={bulletins} onRefresh={fetchAll} />}
+              {tab === 'bulletins' && <BulletinsTab canBroadcast={role !== 'editor'} bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
               {tab === 'photos'   && <PhotosTab siteImages={siteImages} heroSlides={heroSlidesList} onRefresh={fetchAll} />}
               {tab === 'scripture' && <ScriptureTab verses={scriptureVerses} onRefresh={fetchAll} />}
               {tab === 'about' && <AdminAboutTab />}
-              {tab === 'relocation' && <AdminRelocationTab />}
+              {tab === 'relocation' && <AdminRelocationTab role={role} />}
               {tab === 'faq' && <AdminFaqTab />}
               {tab === 'memories' && <AdminMemoriesTab />}
               {tab === 'feasts' && <AdminFeastsTab />}
               {tab === 'urgent' && <AdminUrgentTab onPendingChange={setUrgentPending} />}
               {tab === 'shower' && <AdminShowerTab />}
-              {tab === 'tour' && <AdminTourTab />}
+              {tab === 'tour' && <AdminTourTab canManage={role !== 'event'} />}
               {tab === 'siteinfo' && <AdminSiteInfoTab />}
               {tab === 'analytics' && <AnalyticsTab />}
               {tab === 'social' && <SocialTab />}
@@ -9621,7 +9631,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
               {tab === 'journal'     && <AdminJournalTab />}
               {tab === 'reports'     && <AdminReportsTab />}
               {tab === 'expenses'    && <AdminExpensesTab refreshKey={incomeAll} />}
-              {tab === 'vouchers'    && <AdminVouchersTab income={incomeAll} />}
+              {tab === 'vouchers'    && <AdminVouchersTab readOnly={role === 'accounting'} income={incomeAll} />}
               {tab === 'traffic'     && <TrafficTab volunteerSignups={volunteerSignups} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} volunteerRegistrations={volunteerRegistrations} />}
               {tab === 'receivables' && <ReceivablesTab lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} fahuiRegistrations={fahuiRegistrations} donations={donations} memberProfiles={memberProfiles} onRefresh={() => fetchAll()} />}
             </>

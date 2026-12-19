@@ -103,3 +103,16 @@
 - **後台按鈕顏色只有四種角色**（2026-11-23 廟方：「後台按鈕顏色要一致」）：主要動作（新增、儲存、確認、標記已收款／已完成／已祈福、選中的分頁與篩選）`bg-temple-red text-white hover:bg-[#5C4310]`；次要動作（名單、匯出、編輯、重新發布）`bg-white border border-temple-red/40 text-temple-red hover:bg-temple-red/5`（鉛筆圖示只取字色）；改回／還原／取消用灰；刪除圖示 `text-gray-400 hover:text-red-600 hover:bg-red-50`。**不要再用綠／藍／金當按鈕底色**。刻意沒動的（是狀態不是動作）：狀態徽章、啟用開關與行事曆「前台顯示中」、參與管道徽章、未掛法會的琥珀警示、備註／神明的話圖示、LINE 綠、可見性眼睛、寫著「刪除」的紅框鈕。
 
 - **後台 Excel 的生日一律「農曆在前、西元在括號」**（2026-11-29 廟方：「所有的後台輸出 excel 表單欄位中，生日都要以農曆生日優先顯示，在括號西元生日」）：`services/birthFormat.ts` 的 `birthLunarFirst()`，例「民國72年農曆五月初十子時（西元1983年6月20日）」。資料庫存的格式與畫面顯示都不動，只在匯出時轉。舊的純農曆、純國曆、ISO 日期會換算補上另一邊；缺年份或日子的原樣輸出。法會與志工原本國曆、農曆分兩欄，併成一欄「生日」（法會完整表由 35 欄變 32 欄）。新增匯出時生日欄一律包這支。
+
+## 後台權限六組（2026-12-19）
+
+廟方：「我在後台可以設置會員的權限嗎？我要幾種，管理組、會計、財務、行政」，另加活動組、小編組；財務與會計是不同人。
+
+- 在「會員資訊」設定（`components/AdminRoles.tsx`、`services/adminRoles.ts`）。組別與頁面在 `types.ts`（`ADMIN_ROLE_LABEL`／`ADMIN_ROLE_HINT`／`ROLE_ALLOWED_TABS`／`ROLE_HOME_TAB`），**改了要同步 `lib/admin-manual.ts`**。
+- 資料庫：`admin_roles_2026_12.sql`。`is_admin()` 收緊成 admin／staff／finance，所以 accounting／event／editor **預設什麼都看不到**，逐表開 `event_*`／`editor_*`／`accounting_*` 規則（`has_backend_role('{…}')`）。給這三組加分頁時，沒開資料庫規則頁面會是空的，不會報錯。
+- `admin_roles_finance_2026_12.sql`：收回財務組的傳票、分錄、廠商。**有會計組的人之後才能跑**，SQL 自己會擋。
+- 改權限只走 `set_admin_role()`：限管理組、不能改自己（所以永遠有一位管理員）、觸發器寫 `admin_role_log`。
+- 會計組讀不到報名表，收支管理的收入走 `accounting_income()`：沒有電話、地址、生日、備註；`phone` 是每次查詢重編的流水號，只給親友合併用，**不是電話**。
+- API 用 `lib/backend-role.ts`：寄信、群發、提醒限前三組；重新發布另給小編。**只查「在不在 admin_profiles」已經不夠**。
+- 行政與財務之間仍只有選單之分（兩組都是 `is_admin()`），財務表例外。
+- 還原檔在新三組還有人時會拒絕執行：還原後 `is_admin()` 不分角色，他們會變成看得到全部報名。

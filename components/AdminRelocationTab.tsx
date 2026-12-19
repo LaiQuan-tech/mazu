@@ -6,7 +6,7 @@ import {
   getRelocationHome, saveRelocationHome,
   getRelocationReport, saveRelocationReport, EMPTY_RELOCATION_REPORT, type RelocationReport,
 } from '../services/supabase';
-import { RelocationPlan, RelocationPlanRow, RelocationHome } from '../types';
+import { AdminRole, RelocationPlan, RelocationPlanRow, RelocationHome } from '../types';
 
 /**
  * 後台「遷址募款」
@@ -307,9 +307,13 @@ const HomeSummaryEditor = () => {
 
 /**
  * 遷址募款明細公告（2026-11-29 廟方）：每月手填八個數字，顯示在 /relocation 的方案表上方。
+ * 2026-12-19 廟方：「由財務新增，會計核對」——財務組與管理組填，其他組只能看。
  * 離開欄位就存（同首頁摘要）。本月合計兩格一律自動加總（單次＋月供養），不給填。
  */
-const ReportEditor = () => {
+const ReportEditor = ({ role }: { role: AdminRole }) => {
+  const readOnly = role !== 'finance' && role !== 'admin';
+  /** 財務、會計的這一頁只有這一塊，不必再跟上面的段落隔開 */
+  const alone = role === 'finance' || role === 'accounting';
   const [v, setV] = useState<RelocationReport>(EMPTY_RELOCATION_REPORT);
   const [saved, setSaved] = useState<RelocationReport>(EMPTY_RELOCATION_REPORT);
   const [loading, setLoading] = useState(true);
@@ -355,13 +359,19 @@ const ReportEditor = () => {
     </label>
   );
   return (
-    <div className="mt-10 pt-6 border-t border-gray-200">
+    <div className={alone ? '' : 'mt-10 pt-6 border-t border-gray-200'}>
       <h3 className="text-lg font-bold text-gray-800 mb-1">遷址募款明細公告</h3>
-      <p className="text-sm text-gray-500 mb-4">
-        顯示在「遷址募款」頁、方案表的上面。每月更新一次，<strong>離開欄位就自動儲存</strong>。本月合計兩格由單次＋月供養自動加總，不用填。
-        六格全部留空，前台就不顯示這一塊。數字可以打逗號。
-      </p>
-      <div className="max-w-3xl space-y-5">
+      {readOnly ? (
+        <p className="text-sm text-gray-600 mb-4">
+          這些數字由財務組填寫，這裡只能看。{role === 'accounting' && '請跟帳上的募款金額核對，不一樣就請財務組修改。'}
+        </p>
+      ) : (
+        <p className="text-sm text-gray-500 mb-4">
+          顯示在「遷址募款」頁、方案表的上面。每月更新一次，<strong>離開欄位就自動儲存</strong>。本月合計兩格由單次＋月供養自動加總，不用填。
+          六格全部留空，前台就不顯示這一塊。數字可以打逗號。
+        </p>
+      )}
+      <fieldset disabled={readOnly} className="max-w-3xl space-y-5 [&_input:disabled]:bg-gray-50 [&_input:disabled]:text-gray-800">
         <label className="block text-xs text-gray-500 max-w-[12rem]">公告月份
           <input type="month" value={v.month} onChange={e => setV({ ...v, month: e.target.value })} onBlur={save}
             className={`${inputClass} w-full mt-1`} />
@@ -378,18 +388,18 @@ const ReportEditor = () => {
           {field('cumulativeAmount', '累計募款總金額', '元')}
         </div>
         {status && <p className="text-xs text-green-700">{status}</p>}
-      </div>
+      </fieldset>
     </div>
   );
 };
 
-const AdminRelocationTab = () => (
+const AdminRelocationTab = ({ role }: { role: AdminRole }) => role === 'finance' || role === 'accounting' ? <ReportEditor role={role} /> : (
   <AdminAboutTab
     page="relocation"
     title="遷址募款"
     description={<>這裡的段落會顯示在「遷址募款」頁；方案表格排在段落之後。</>}
   >
-    <ReportEditor />
+    <ReportEditor role={role} />
     <HomeSummaryEditor />
     <PlansEditor />
   </AdminAboutTab>
