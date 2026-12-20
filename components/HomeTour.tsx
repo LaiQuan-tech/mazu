@@ -155,6 +155,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
         <p className="mt-3 font-serif font-bold text-xl sm:text-2xl tracking-wider">單車環島，彎腰淨灘</p>
+        {/* 把環島、回憶、搬家三區串起來（2026-12-21 廟方：「環島就是為了遷址」） */}
+        <p className="mt-1.5 font-serif font-bold text-base sm:text-lg tracking-wider">為媽祖的新家，走一圈台灣</p>
 
         {going ? (
           <>

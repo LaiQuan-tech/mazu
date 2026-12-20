@@ -193,10 +193,12 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
-    <section aria-labelledby="memories-h" className={`${afterSea ? 'pt-3 sm:pt-5' : 'pt-10 sm:pt-20 overflow-hidden'} pb-10 sm:pb-20 relative`}
+    <section aria-labelledby="memories-h" className={`${afterSea ? 'pt-3 sm:pt-5 pb-3 sm:pb-6' : 'py-10 sm:py-20 overflow-hidden'} relative`}
       style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
       {/* 往上蓋到海的下緣，所以這時不能 overflow-hidden；照片的左右捲動有自己的容器，不會把頁面撐寬 */}
       {afterSea && <div aria-hidden="true" className="absolute inset-x-0 -top-[80px] h-[208px] sm:-top-[110px] sm:h-[286px] pointer-events-none" style={{ background: SHORE }} />}
+      {/* 下緣淡進影片區的米色（bg-temple-bg），在照片後面 */}
+      {afterSea && <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 pointer-events-none" style={{ background: 'linear-gradient(rgb(245 240 232 / 0), rgb(245 240 232 / .5) 50%, rgb(245 240 232))' }} />}
 
       {/* 標題跟首頁其他區塊同一套（2026-12-06 廟方：「首頁的標題風格要一致」）：紅色小標夾兩條金槓 → 大標 → 金線菱形，
           抄的是 App.tsx「祀奉神尊」那段，改那邊要一起改 */}

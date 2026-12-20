@@ -3271,7 +3271,7 @@ const App: React.FC = () => {
   /* 環島專區（12/21～1/24）緊接 Hero，底色與 Hero 收邊同一個米色。占位高度避免載入後往下推 */
   const tourDay = page === 'home' ? homeTourDay() : null;
   const storyVideoSection = (
-      <section id="story-video" className={`py-10 sm:py-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
+      <section id="story-video" className={`${tourDay ? 'pt-3 sm:pt-4' : 'pt-10 sm:pt-20'} pb-10 sm:pb-20 ${mourningOrder ? 'bg-white' : 'bg-temple-bg'} relative overflow-hidden`}>
         {/* 團紋：每一段都要有（2026-10-30 廟方：「不是一頁只有一個，要一段就要有」）。
             左右交錯，相鄰兩段不會落在同一邊。父層的 relative overflow-hidden
             與內容的 relative z-10 都是必要的，見 PatternMedallion 的檔頭 */}
@@ -4058,10 +4058,11 @@ const App: React.FC = () => {
           </Suspense>
         </section>
       )}
-      {/* 環島期間「媽祖身邊的日子」緊接環島（2026-12-21 廟方），1/25 起環島專區消失就回到「關於我們」之後。
+      {/* 環島 → 媽祖身邊的日子 → 幫媽祖搬家（影片）是一個系列，間距都收窄（2026-12-21 廟方：「環島就是為了遷址，當中包含很多日子回憶」）。
+          環島期間「媽祖身邊的日子」緊接環島（2026-12-21 廟方），1/25 起環島專區消失就回到「關於我們」之後。
           占位高度避免載入後往下推；海淡進它的底色（tourSeason.ts 的 SHORE） */}
       {tourDay && (
-        <Suspense fallback={<div className="h-[672px] sm:h-[748px] bg-[#F2ECE1]" aria-hidden="true" />}><PhotoClothesline afterSea /></Suspense>
+        <Suspense fallback={<div className="h-[644px] sm:h-[692px] bg-[#F2ECE1]" aria-hidden="true" />}><PhotoClothesline afterSea /></Suspense>
       )}
       {page === 'home' && !mourningOrder && storyVideoSection}
 
