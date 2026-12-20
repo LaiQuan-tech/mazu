@@ -13,6 +13,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import Clothespin from './Clothespin';
+import { SHORE } from '../services/tourSeason';
 import { getPhotoMemories, memoryImageUrl } from '../services/supabase';
 
 interface Memory { src: string; caption: string }
@@ -88,7 +89,8 @@ export const stripCaptionPunct = (t: string): string => t.split('\n').map(line =
   line.replace(/[「」『』（）()]/g, '').replace(/\s*[，、；：！？。,;:!?]+\s*/g, '　').replace(/　+/g, '　').replace(/^[　 ]+|[　 ]+$/g, ''),
 ).join('\n');
 
-const PhotoClothesline: React.FC = () => {
+/** afterSea：接在首頁環島的海下面時，最上面一段由海色淡進來，標題也往上靠 */
+const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
   useCaptionFont();
   const [zoom, setZoom] = useState<Memory | null>(null);
   // 後台的照片（photo_memories）；讀不到（表還沒建、斷線）就用內建的 PHOTOS
@@ -191,11 +193,14 @@ const PhotoClothesline: React.FC = () => {
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
-    <section aria-labelledby="memories-h" className="py-10 sm:py-20 relative overflow-hidden"
+    <section aria-labelledby="memories-h" className={`${afterSea ? 'pt-3 sm:pt-5' : 'pt-10 sm:pt-20 overflow-hidden'} pb-10 sm:pb-20 relative`}
       style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
+      {/* 往上蓋到海的下緣，所以這時不能 overflow-hidden；照片的左右捲動有自己的容器，不會把頁面撐寬 */}
+      {afterSea && <div aria-hidden="true" className="absolute inset-x-0 -top-[80px] h-[208px] sm:-top-[110px] sm:h-[286px] pointer-events-none" style={{ background: SHORE }} />}
+
       {/* 標題跟首頁其他區塊同一套（2026-12-06 廟方：「首頁的標題風格要一致」）：紅色小標夾兩條金槓 → 大標 → 金線菱形，
           抄的是 App.tsx「祀奉神尊」那段，改那邊要一起改 */}
-      <div className="sr sr-up max-w-6xl mx-auto px-4 sm:px-6 text-center">
+      <div className="sr sr-up relative max-w-6xl mx-auto px-4 sm:px-6 text-center">
         <h2 className="text-temple-red font-serif text-lg font-bold tracking-widest mb-2 flex items-center justify-center gap-3">
           <span className="w-8 h-1 bg-temple-gold" />
           承願而行

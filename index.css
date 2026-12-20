@@ -639,7 +639,6 @@ html.mourning .mourning-bg { background: #f1f1f1 !important; border-color: #dddd
 html.mourning .mourning-dark-bg { background-color: #2a2a2a !important; }
 /* 首頁環島專區的海（components/HomeTour.tsx）：地圖照片被濾成灰，海的底色也要同亮度的灰，否則半綠半灰；上下漸層的米色換成灰階的底色 */
 html.mourning .tour-sea { background-color: #bfbfbf !important; }
-html.mourning .tour-fade { --tour-shore: 241 241 241; }
 html.mourning .tour-hero-fade { --hero-fade-rgb: 191 191 191 !important; }
 
 /* 照片回顧的曬衣繩（components/PhotoMemories.tsx）：滑過或點按時擺正、微微放大。
@@ -662,5 +661,3 @@ html.mourning .tour-hero-fade { --hero-fade-rgb: 191 191 191 !important; }
   html.mourning .tour-sea { background-image: none; }
 }
 
-/* 首頁環島專區下緣漸層的顏色＝下一區「媽祖身邊的日子」的亞麻底 #F2ECE1（HomeTour.tsx 的 Fade） */
-.tour-fade { --tour-shore: 242 236 225; }

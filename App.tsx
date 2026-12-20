@@ -4059,9 +4059,9 @@ const App: React.FC = () => {
         </section>
       )}
       {/* 環島期間「媽祖身邊的日子」緊接環島（2026-12-21 廟方），1/25 起環島專區消失就回到「關於我們」之後。
-          占位高度避免載入後往下推；海的下緣淡進它的底色（index.css 的 --tour-shore） */}
+          占位高度避免載入後往下推；海淡進它的底色（tourSeason.ts 的 SHORE） */}
       {tourDay && (
-        <Suspense fallback={<div className="h-[607px] sm:h-[724px] bg-[#F2ECE1]" aria-hidden="true" />}><PhotoClothesline /></Suspense>
+        <Suspense fallback={<div className="h-[672px] sm:h-[748px] bg-[#F2ECE1]" aria-hidden="true" />}><PhotoClothesline afterSea /></Suspense>
       )}
       {page === 'home' && !mourningOrder && storyVideoSection}
 
