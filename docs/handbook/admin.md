@@ -110,7 +110,7 @@
 
 - 在「會員資訊」設定（`components/AdminRoles.tsx`、`services/adminRoles.ts`）。組別與頁面在 `types.ts`（`ADMIN_ROLE_LABEL`／`ADMIN_ROLE_HINT`／`ROLE_ALLOWED_TABS`／`ROLE_HOME_TAB`），**改了要同步 `lib/admin-manual.ts`**。
 - 資料庫：`admin_roles_2026_12.sql`。`is_admin()` 收緊成 admin／staff／finance，所以 accounting／event／editor **預設什麼都看不到**，逐表開 `event_*`／`editor_*`／`accounting_*` 規則（`has_backend_role('{…}')`）。給這三組加分頁時，沒開資料庫規則頁面會是空的，不會報錯。
-- `admin_roles_finance_2026_12.sql`：收回財務組的傳票、分錄、廠商。**有會計組的人之後才能跑**，SQL 自己會擋。
+- `admin_roles_finance_2026_12.sql`（2026-12-20 已執行，結果 4、0）：收回財務組的傳票、分錄、廠商。**有會計組的人之後才能跑**，SQL 自己會擋。
 - 改權限只走 `set_admin_role()`：限管理組、不能改自己（所以永遠有一位管理員）、觸發器寫 `admin_role_log`。
 - 會計組讀不到報名表，收支管理的收入走 `accounting_income()`：沒有電話、地址、生日、備註；`phone` 是每次查詢重編的流水號，只給親友合併用，**不是電話**。
 - API 用 `lib/backend-role.ts`：寄信、群發、提醒限前三組；重新發布另給小編。**只查「在不在 admin_profiles」已經不夠**。

@@ -20,6 +20,8 @@ import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './Admin
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { getAccountingIncome } from '../services/adminRoles';
 import { RolePanel, RolePicker, useAdminRoles } from './AdminRoles';
+import { DuplicateHints } from './DuplicateHints';
+import { accountGrouper, findDuplicates, isAccountRule, isDiffRule, notSameRule, sameAccountRule, DupHint } from '../services/duplicateHints';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import AdminVolunteerTab from './AdminVolunteerTab';
 import { Companion, VolunteerSession, VolunteerSignup, addVolunteerSignup, cleanupDay, getVolunteerSessions, getVolunteerSignups } from '../services/volunteer';
@@ -1486,7 +1488,10 @@ const ProxyRegisterModal = ({ row, sources, onClose, onDone }: {
   );
 };
 
-const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: { sources: RosterSources; income: IncomeRow[]; onDone: () => void; initialSearch?: string;
+const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer, overrides, reloadRules }: {
+  /** 人工校正規則，會員資訊與總覽也用同一份，所以由父層讀 */
+  overrides: DevoteeOverride[]; reloadRules: () => Promise<void>;
+  sources: RosterSources; income: IncomeRow[]; onDone: () => void; initialSearch?: string;
   /** 看得到志工報名的角色才點得開「志工」徽章（財務組不行，與志工報名頁同一個權限） */
   canSeeVolunteer: boolean }) => {
   // initialSearch：從操作小幫手「找 某某」跳過來時，搜尋框直接帶好（2026-11-18）
@@ -1514,10 +1519,18 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
   const [showIntro, setShowIntro] = useState(false);
 
   // ── 人工校正 ──
-  const [overrides, setOverrides] = useState<DevoteeOverride[]>([]);
   const [busy, setBusy] = useState(false);
   /** 合併模式：先選來源列，再點另一列作為併入目標 */
   const [mergeFrom, setMergeFrom] = useState<string | null>(null);
+  const rosterSearchRef = React.useRef<HTMLInputElement>(null);
+  /**
+   * 開始合併要把搜尋與篩選清掉（2026-12-21 廟方：「合併找不到人」）：通常是先搜尋到來源才按合併，
+   * 條件留著的話名單只剩來源自己，沒有人可以併。游標移到搜尋框，順便把畫面帶回提示那裡。
+   */
+  const startMerge = (name: string) => {
+    setMergeFrom(name); setSearch(''); setView(''); setSourceFilter(''); setRosterPage(0);
+    requestAnimationFrame(() => rosterSearchRef.current?.focus());
+  };
   const [showRules, setShowRules] = useState(false);
   /** 檢視／拆分視窗：把該姓名底下的紀錄依生日並列 */
   const [inspect, setInspect] = useState<DevoteeRow | null>(null);
@@ -1529,16 +1542,26 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
   /** 合併確認視窗：兩人的紀錄並列比對 */
   const [compare, setCompare] = useState<{ from: DevoteeRow; to: DevoteeRow } | null>(null);
 
-  const reloadOverrides = () => { getDevoteeOverrides().then(setOverrides).catch(() => {}); };
-  useEffect(reloadOverrides, []);
-
   const rows = useMemo(() => buildDevoteeRoster(sources, overrides), [sources, overrides]);
 
   const apply = async (fn: () => Promise<unknown>) => {
     setBusy(true);
-    try { await fn(); reloadOverrides(); }
+    try { await fn(); await reloadRules(); }
     catch { alert('操作失敗。若是第一次使用，請先在 Supabase 執行 devotee_overrides.sql'); }
     finally { setBusy(false); }
+  };
+
+  /** 電話、信箱、生日高度重複的兩個姓名（2026-12-21 廟方）。拆分過的列不參與 */
+  const dupHints = useMemo(() => findDuplicates(rows.filter(r => !r.splitFrom && r.name).map(r => ({
+    id: toNameKey(r.name), name: r.name, phones: r.phones, emails: r.emails, births: r.birthDates, lineIds: r.lineIds })), overrides), [rows, overrides]);
+  const rowOf = (id: string) => rows.find(r => !r.splitFrom && toNameKey(r.name) === id);
+  const nameOfRow = (id: string) => rowOf(id)?.name ?? id;
+  /** 預設保留有會員帳號、或紀錄比較多的那個姓名；比對視窗裡可以對調 */
+  const compareHint = (h: DupHint) => {
+    const a = rowOf(h.a), b = rowOf(h.b);
+    if (!a || !b) return;
+    const keepA = a.memberAccounts !== b.memberAccounts ? a.memberAccounts > b.memberAccounts : a.records.length > b.records.length;
+    setCompare(keepA ? { from: b, to: a } : { from: a, to: b });
   };
 
   /** 確認這個姓名底下確實是同一個人，不再顯示警示 */
@@ -1706,6 +1729,9 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
           <span>
             正在合併：<strong>{mergeFrom}</strong> → 請在<strong>要保留的那個姓名</strong>那一列按「比對併入」
             <span className="text-blue-600">（會先讓你比對，確認後才真的合併）</span>
+            <span className="block mt-1 text-xs">
+              對方不在這一頁，就在下面搜尋他的姓名或電話。同一個姓名的多個登入帳號在這裡已經算同一個人，要看帳號請到「會員資訊」。
+            </span>
           </span>
           <button onClick={() => setMergeFrom(null)} className="ml-auto text-xs underline hover:text-blue-900">取消</button>
         </div>
@@ -1729,7 +1755,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                     : o.kind === 'split' ? 'bg-amber-50 text-amber-700'
                     : 'bg-green-50 text-green-600'
                   }`}>
-                    {o.kind === 'alias' ? '合併' : o.kind === 'split' ? '拆分' : '確認同一人'}
+                    {isDiffRule(o) ? '不是同一人' : isAccountRule(o) ? '帳號合併' : o.kind === 'alias' ? '合併' : o.kind === 'split' ? '拆分' : '確認同一人'}
                   </span>
                   <span className="text-gray-700 truncate">{o.note || o.nameKey}</span>
                   <button onClick={() => removeRule(o)} disabled={busy}
@@ -1741,10 +1767,14 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
         </div>
       )}
 
+      {!mergeFrom && <DuplicateHints hints={dupHints} labelOf={nameOfRow} busy={busy} action="比對" onAction={compareHint}
+        onDismiss={h => void apply(() => saveDevoteeOverride(notSameRule(h, `${nameOfRow(h.a)} 與 ${nameOfRow(h.b)}`)))} />}
+
       {/* 搜尋一整行；底下是「哪一群人」與「哪個管道」兩排按鈕 */}
       <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋姓名 / 電話 / 關係 / 信箱 / LINE / 地址"
+        <input ref={rosterSearchRef} value={search} onChange={e => setSearch(e.target.value)}
+          placeholder={mergeFrom ? '搜尋要保留的那個人：姓名 / 電話' : '搜尋姓名 / 電話 / 關係 / 信箱 / LINE / 地址'}
           className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red outline-none" />
       </div>
       <div className="space-y-2 mb-5">
@@ -1893,6 +1923,8 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                       {mergeFrom ? (
                         mergeFrom === r.name
                           ? <span className="text-xs text-blue-500">來源</span>
+                          /* 拆分出來的列沒有自己的姓名（後面帶生日），併過去規則會存但對不到人 */
+                          : r.splitFrom ? <span className="text-xs text-gray-500">已拆分，不能併入</span>
                           : <button
                               onClick={() => {
                                 const from = rows.find(x => x.name === mergeFrom);
@@ -1917,7 +1949,7 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                           </button>
                           {/* 拆分產生的列不能當合併來源：它沒有獨立的姓名，併了會把兩半又黏回去 */}
                           {!r.splitFrom && (
-                            <button onClick={() => setMergeFrom(r.name)} disabled={busy} title="把這個人併入另一個姓名"
+                            <button onClick={() => startMerge(r.name)} disabled={busy} title="把這個人併入另一個姓名"
                               className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40">
                               合併
                             </button>
@@ -2096,11 +2128,17 @@ const RosterTab = ({ sources, income, onDone, initialSearch, canSeeVolunteer }: 
                 ))}
               </div>
 
-              <div className="px-6 py-4 border-t border-gray-100 flex items-center gap-2">
+              <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
                 <button onClick={() => doMerge(compare.from, compare.to)} disabled={busy}
                   className="px-5 py-2 rounded-lg text-sm bg-temple-red text-white hover:bg-[#5C4310] disabled:opacity-40">
                   {busy ? '處理中…' : `確認合併為「${compare.to.name}」`}
                 </button>
+                {!compare.from.splitFrom && (
+                  <button onClick={() => setCompare({ from: compare.to, to: compare.from })} disabled={busy}
+                    className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40">
+                    改成保留「{compare.from.name}」
+                  </button>
+                )}
                 <button onClick={() => setCompare(null)} className="px-4 py-2 rounded-lg text-sm bg-gray-100 text-gray-600 hover:bg-gray-200">
                   取消
                 </button>
@@ -2821,7 +2859,7 @@ const OverviewTab = ({
   todos, onNavigate, canOpen, showMoney,
   blessingEvents, blessingRegistrations,
   lampRegistrations, lampConfigs, fahuiRegistrations, donations,
-  bookings, volunteerRegistrations, memberProfiles, serviceBadges, lineStats,
+  bookings, volunteerRegistrations, memberProfiles, rules, serviceBadges, lineStats,
 }: {
   /** 父層由 navItems ＋ badgeFor 組好、只含 count > 0 且這個角色看得到的 */
   todos:                 OverviewTodo[];
@@ -2841,6 +2879,8 @@ const OverviewTab = ({
   /** 只用在「本月新信眾」的首次出現判斷；志工不算報名，不進本月報名筆數 */
   volunteerRegistrations: VolunteerRegistrationRecord[];
   memberProfiles:        MemberProfileRecord[];
+  /** 人工校正規則：後台按過「是同一人」的帳號只算一位會員 */
+  rules:                 DevoteeOverride[];
   /** 最新報名四個分頁的紅點，父層用 badgeFor 算好的（與側邊欄同一份規則） */
   serviceBadges:         { bookings: number; lamps: number; blessings: number; donations: number };
   lineStats:             { today: number; total: number };
@@ -3055,8 +3095,9 @@ const OverviewTab = ({
     // 4. 會員人數：一個人有好幾個帳號只算一次（toPersonKey，同會員資訊）；
     //    「加入」取那個人最早的帳號（同會員資訊的加入欄）。
     const earliest = new Map<string, string>();
+    const groupOf = memberGrouper(memberProfiles, rules);
     memberProfiles.forEach(p => {
-      const k = toPersonKey(p);
+      const k = groupOf(p.userId);
       const c = String(p.createdAt ?? '');
       const prev = earliest.get(k);
       if (prev === undefined || (c && c < prev)) earliest.set(k, c);
@@ -3068,7 +3109,7 @@ const OverviewTab = ({
       regThis, regPrev, newThis, newPrev,
       members: earliest.size, membersNew,
     };
-  }, [donations, bookings, lampRegistrations, blessingRegistrations, fahuiRegistrations, volunteerRegistrations, memberProfiles]);
+  }, [donations, bookings, lampRegistrations, blessingRegistrations, fahuiRegistrations, volunteerRegistrations, memberProfiles, rules]);
 
   // ── 最新報名：各服務最新 5 筆（原樣搬回，紅點改用父層的 badgeFor） ──
   const lampConfigMap    = Object.fromEntries(lampConfigs.map(c => [c.id, c.name]));
@@ -4330,6 +4371,13 @@ function toPersonKey(p: MemberProfileRecord): string {
   return phone && name ? `${phone}|${name}` : `uid:${p.userId}`;
 }
 
+/** 每個帳號屬於哪一個人：姓名＋電話都一樣，或後台按過「是同一人」。會員資訊與總覽共用 */
+const memberGrouper = (profiles: MemberProfileRecord[], rules: DevoteeOverride[]) =>
+  accountGrouper(rules, profiles.map(p => ({ userId: p.userId, base: toPersonKey(p) })));
+/** 一個人的幾個帳號可能留了不同電話，報名紀錄要全部對 */
+const phonesOf = (accounts: { phone?: string }[]): string[] => [...new Set(accounts.map(a => (a.phone ?? '').trim()).filter(Boolean))];
+const anyPhone = (phone: string | null | undefined, phones: string[]): boolean => phones.some(p => samePhone(phone, p));
+
 /**
  * **`activities` 改名成 `blessings`**（2026-10-30）。這個鍵對應的欄位標籤一直是
  * 「祈福」，但它數的是 `bulletin_registrations`——一張前台**沒有任何程式會寫入**的
@@ -4364,7 +4412,9 @@ const laterOf = (a?: string | null, b?: string | null): string | null =>
   !a ? (b ?? null) : !b ? a : (new Date(a) > new Date(b) ? a : b);
 type MemberSortDir = 'asc' | 'desc';
 
-const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch }: {
+const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch, rules, reloadRules }: {
+  /** 後台按過「是同一人」「不是同一人」的帳號（services/duplicateHints.ts） */
+  rules: DevoteeOverride[]; reloadRules: () => Promise<void>;
   /** 全部會員的通訊錄（父層 fetchAll 抓好的），只用來數每位會員的親友人數 */
   contacts: MemberContact[];
   /** 四種收款服務攤平的列（buildIncomeRows），「報名與捐款紀錄」用 */
@@ -4427,20 +4477,20 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
 
   // ── 統計 helpers ──
 
-  const getStatsByPhone = (phone: string) => {
-    const lamps = lampRegistrations.filter(l => samePhone(l.phone, phone)).length;
-    const bkCount = bookings.filter(b => samePhone(b.phone, phone)).length;
+  const getStatsByPhone = (phones: string[]) => {
+    const lamps = lampRegistrations.filter(l => anyPhone(l.phone, phones)).length;
+    const bkCount = bookings.filter(b => anyPhone(b.phone, phones)).length;
     // **祈福數的是 blessing_registrations，不是 bulletin_registrations**（見 MemberSortKey 的註解）
-    const bless = blessingRegistrations.filter(br => samePhone(br.phone, phone)).length;
-    const dn = donations.filter(d => samePhone(d.phone, phone));
+    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, phones)).length;
+    const dn = donations.filter(d => anyPhone(d.phone, phones));
     return { lamps, bookingCount: bkCount, blessings: bless, donation: dn.reduce((s, d) => s + Number(d.amount), 0) };
   };
 
-  const getContactStats = (memberPhone: string, contactName: string) => {
-    const lamps = lampRegistrations.filter(l => samePhone(l.phone, memberPhone) && l.name === contactName).length;
-    const bkCount = bookings.filter(b => samePhone(b.phone, memberPhone) && b.name === contactName).length;
-    const bless = blessingRegistrations.filter(br => samePhone(br.phone, memberPhone) && br.name === contactName).length;
-    const dn = donations.filter(d => samePhone(d.phone, memberPhone) && d.name === contactName);
+  const getContactStats = (memberPhones: string[], contactName: string) => {
+    const lamps = lampRegistrations.filter(l => anyPhone(l.phone, memberPhones) && l.name === contactName).length;
+    const bkCount = bookings.filter(b => anyPhone(b.phone, memberPhones) && b.name === contactName).length;
+    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, memberPhones) && br.name === contactName).length;
+    const dn = donations.filter(d => anyPhone(d.phone, memberPhones) && d.name === contactName);
     return { lamps, bookingCount: bkCount, blessings: bless, donation: dn.reduce((s, d) => s + Number(d.amount), 0) };
   };
   // samePhone()／toPersonKey() 在模組層級（MembersTab 上方），總覽的會員人數也用同一套
@@ -4450,13 +4500,10 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
     const contactCount = new Map<string, number>();
     contacts.forEach(c => contactCount.set(c.userId, (contactCount.get(c.userId) ?? 0) + 1));
     const all = memberProfiles.map(p => {
-      const lamps = lampRegistrations.filter(l => samePhone(l.phone, p.phone)).length;
-      const bookingCount = bookings.filter(b => samePhone(b.phone, p.phone)).length;
-      const blessings = blessingRegistrations.filter(br => samePhone(br.phone, p.phone)).length;
-      const donation = donations.filter(d => samePhone(d.phone, p.phone)).reduce((s, d) => s + Number(d.amount), 0);
       const lastLogin = usersLastLogin[p.userId] ?? null;
-      return { ...p, stats: { lamps, bookingCount, blessings, donation }, lastLogin, lastSeen: laterOf(p.lastSeenAt, lastLogin) };
+      return { ...p, lastLogin, lastSeen: laterOf(p.lastSeenAt, lastLogin) };
     });
+    const groupOf = memberGrouper(memberProfiles, rules);
 
     /**
      * 同一個人的帳號折成一列。
@@ -4466,7 +4513,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
      */
     const groups = new Map<string, typeof all>();
     all.forEach(r => {
-      const k = toPersonKey(r);
+      const k = groupOf(r.userId);
       groups.set(k, [...(groups.get(k) ?? []), r]);
     });
     const at = (r: typeof all[number]) => new Date(r.lastLogin ?? r.createdAt).getTime();
@@ -4475,6 +4522,10 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
       const main = sortedByUse[0];
       return {
         ...main,
+        // 代表帳號沒填的（LINE 帳號常沒留電話）用其他帳號的補上
+        name: main.name || list.find(r => r.name)?.name || '',
+        phone: main.phone || list.find(r => r.phone)?.phone || '',
+        stats: getStatsByPhone(phonesOf(list)),
         // 整個人的最後登入＝所有帳號裡最晚的那一次
         lastLogin: sortedByUse.map(r => r.lastLogin).filter(Boolean)[0] ?? null,
         // 整個人最後一次來官網＝所有帳號裡最晚的那一次
@@ -4501,7 +4552,36 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return rows;
-  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir]);
+  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir, rules]);
+
+  /** 沒折在一起、但電話／信箱／生日高度重複的帳號（2026-12-21 廟方）。只提醒，按了才合併 */
+  const [linking, setLinking] = useState(false);
+  // 代表帳號會隨最近登入而變，id 取固定的那一個，「不是同一人」才記得住
+  const rowId = (p: { accounts: MemberProfileRecord[] }) => p.accounts.map(a => a.userId).sort()[0];
+  const dupHints = useMemo(() => findDuplicates(sortedProfiles.map(p => ({
+    id: rowId(p), name: p.name ?? '', phones: p.accounts.map(a => a.phone ?? ''), births: p.accounts.map(a => a.birthDate ?? ''),
+    emails: p.accounts.map(a => memberEmails[a.userId] ?? ''), lineIds: [] })), rules), [sortedProfiles, memberEmails, rules]);
+  const accountName = (id: string) => sortedProfiles.find(p => rowId(p) === id)?.name || '（未填姓名）';
+  const accountLabel = (id: string) => {
+    const p = sortedProfiles.find(x => rowId(x) === id);
+    return <>{accountName(id)}<span className="ml-1 text-xs font-normal text-gray-600 break-all">
+      （{[p?.accounts.map(a => memberEmails[a.userId] || 'LINE 帳號').join('、'), p?.phone || '沒留電話'].filter(Boolean).join('・')}）</span></>;
+  };
+  const changeRules = async (fn: () => Promise<unknown>): Promise<boolean> => {
+    setLinking(true);
+    try { await fn(); await reloadRules(); return true; }
+    catch { alert('沒有存成功，請再試一次'); return false; }
+    finally { setLinking(false); }
+  };
+  const linkAccounts = (h: DupHint) => {
+    const a = accountName(h.a), b = accountName(h.b);
+    if (!confirm(`把「${a}」和「${b}」顯示成同一個人？\n\n${h.reason}。\n只合併後台的顯示：兩個帳號都還能登入，後台權限也各自分開。之後可以拆開。`)) return;
+    // 一個帳號只存得下一條規則：已經併過別人的要換同一個人的另一個帳號來接，不然會蓋掉舊的
+    const free = (id: string) => sortedProfiles.find(p => rowId(p) === id)?.accounts.map(x => x.userId)
+      .find(u => !rules.some(o => isAccountRule(o) && o.nameKey === `uid:${u}`));
+    const fa = free(h.a), [from, to] = fa ? [fa, h.b] : [free(h.b) ?? h.b, h.a];
+    void changeRules(() => saveDevoteeOverride(sameAccountRule(from, to, `${a}、${b} 的登入帳號`)));
+  };
 
   /**
    * 搜尋：姓名／電話／信箱／會員編號／地址。
@@ -4552,7 +4632,11 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
 
   // ── 已註冊會員詳情頁 ──
   if (selectedProfile) {
-    const stats = selectedProfile.phone ? getStatsByPhone(selectedProfile.phone) : { lamps: 0, bookingCount: 0, blessings: 0, donation: 0 };
+    const accounts = selectedAccounts.length ? selectedAccounts : [selectedProfile];
+    const selectedPhones = phonesOf(accounts);
+    const stats = getStatsByPhone(selectedPhones);
+    const ids = new Set(accounts.map(a => `uid:${a.userId}`));
+    const linkRules = rules.filter(o => isAccountRule(o) && ids.has(o.nameKey) && !!o.targetKey && ids.has(o.targetKey));
     const lastLogin = usersLastLogin[selectedProfile.userId];
     return (
       <div>
@@ -4606,7 +4690,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
                 {selectedProfile.gender && <span className="text-xs bg-temple-red/10 text-temple-red px-2 py-0.5 rounded-full font-normal">{selectedProfile.gender}</span>}
               </h2>
               <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-sm text-gray-500">
-                {selectedProfile.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{selectedProfile.phone}</span>}
+                {selectedPhones.length > 0 && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{selectedPhones.join('、')}</span>}
                 {selectedProfile.birthDate && <span>{selectedProfile.birthDate}</span>}
                 {selectedProfile.zodiac && <span>{selectedProfile.zodiac}年</span>}
                 {selectedProfile.address && <span>{selectedProfile.address}</span>}
@@ -4646,8 +4730,15 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
                 上面的點燈／祈福／捐獻／問事是用電話對報名紀錄算出來的，整個人只算一次，沒有重複計算。
                 <strong className="text-gray-500">但一家人共用一支電話時，家人的報名也會算進來</strong>——
                 報名不需要登入，資料庫沒有欄位記著「這筆是誰送的」，只能靠電話對。
-                要讓他以後只剩一個帳號，請本人用原本的信箱密碼登入後，到會員中心按「綁定 LINE 帳號」。
               </p>
+              {linkRules.length > 0 && (
+                <button type="button" disabled={linking}
+                  onClick={async () => {
+                    if (!confirm('把這幾個帳號拆開，各自顯示一列？')) return;
+                    if (await changeRules(() => Promise.all(linkRules.map(o => deleteDevoteeOverride(o.id!))))) { setSelectedProfile(null); setSelectedAccounts([]); setProfileContacts([]); }
+                  }}
+                  className="mt-2 px-3 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40">不是同一人，拆開</button>
+              )}
             </div>
           )}
           <RolePicker s={roles} name={selectedProfile.name || '（未填姓名）'}
@@ -4662,12 +4753,9 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
             <span className="text-xs text-gray-400">同一支電話的報名都算進來（含家人）</span>
           </div>
           <div className="p-4 sm:p-5">
-            {(() => {
-              // 空電話一律不對（見 samePhone）：沒留電話的會員不該看到一堆別人的紀錄
-              const phone = selectedProfile.phone ?? '';
-              return <PersonHistory income={income.filter(r => samePhone(r.phone, phone))}
-                bookings={bookings.filter(b => samePhone(b.phone, phone))} />;
-            })()}
+            {/* 空電話一律不對（見 samePhone）：沒留電話的會員不該看到一堆別人的紀錄 */}
+            <PersonHistory income={income.filter(r => anyPhone(r.phone, selectedPhones))}
+              bookings={bookings.filter(b => anyPhone(b.phone, selectedPhones))} />
           </div>
         </div>
 
@@ -4686,7 +4774,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
           ) : (
             <div className="divide-y divide-gray-50">
               {profileContacts.map(c => {
-                const cStats = selectedProfile.phone ? getContactStats(selectedProfile.phone, c.name) : { lamps: 0, bookingCount: 0, blessings: 0, donation: 0 };
+                const cStats = getContactStats(selectedPhones, c.name);
                 return (
                   <button key={c.id} type="button" onClick={() => setSelectedContact(c)}
                     className="w-full px-5 py-3 flex items-center gap-3 hover:bg-temple-bg/60 transition-all text-left">
@@ -4735,6 +4823,9 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
       </div>
 
       <RolePanel s={roles} nameOf={id => memberProfiles.find(m => m.userId === id)?.name || memberEmails[id] || '（未填姓名的帳號）'} />
+
+      <DuplicateHints hints={dupHints} labelOf={accountLabel} busy={linking} action="合併顯示" onAction={linkAccounts}
+        onDismiss={h => void changeRules(() => saveDevoteeOverride(notSameRule(h, `會員帳號 ${accountName(h.a)} 與 ${accountName(h.b)}`)))} />
 
       {/* 搜尋獨佔一行，同其他名單（原本塞在表格的標題列裡，那一列又把人數講了第二次） */}
       {memberProfiles.length > 0 && (
@@ -9234,6 +9325,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
   const [lampRegistrations, setLampRegistrations] = useState<LampRegistrationRecord[]>([]);
   const [allRegistrations, setAllRegistrations] = useState<RegistrationRecord[]>([]);
   const [memberProfiles, setMemberProfiles] = useState<MemberProfileRecord[]>([]);
+  /** 信眾名冊的人工校正規則（含「這兩個帳號是同一人」） */
+  const [rosterRules, setRosterRules] = useState<DevoteeOverride[]>([]);
+  const reloadRules = () => getDevoteeOverrides().then(setRosterRules);
   const [allContacts, setAllContacts]       = useState<MemberContact[]>([]);
   const [usersLastLogin, setUsersLastLogin] = useState<Record<string, string>>({});
   /** 會員帳號的信箱（來自 auth.users，走 get_users_last_login 這支 RPC）。
@@ -9263,6 +9357,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
   const fetchAll = async (initial = false) => {
     if (initial) setLoading(true); else setRefreshing(true);
     void loadSignups();
+    void reloadRules();
     void reloadLineNames();   // 報名完用 LINE 確認過的人（AdminLineName.tsx）
     setError(null);
     try {
@@ -9600,15 +9695,15 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 showMoney={allowed.includes('receivables')}
                 blessingEvents={blessingEvents} blessingRegistrations={blessingRegistrations}
                 lampRegistrations={lampRegistrations} lampConfigs={lampConfigs} fahuiRegistrations={fahuiRegistrations} donations={donations}
-                bookings={bookings} volunteerRegistrations={volunteerRegistrations} memberProfiles={memberProfiles} lineStats={lineStats}
+                bookings={bookings} volunteerRegistrations={volunteerRegistrations} memberProfiles={memberProfiles} rules={rosterRules} lineStats={lineStats}
                 serviceBadges={{ bookings: badgeFor('bookings'), lamps: badgeFor('lamps'), blessings: badgeFor('blessings'), donations: badgeFor('donations') }} />}
               {tab === 'fahui'     && <FahuiTab registrations={fahuiRegistrations} onRefresh={fetchAll} />}
               {tab === 'volunteer' && <AdminVolunteerTab signups={volunteerSignups} reload={loadSignups} exportExcel={exportExcel} legacyPending={legacyVolunteerPending}
                 legacy={role === 'event' ? null : <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
-              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
-              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
+              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} rules={rosterRules} reloadRules={reloadRules} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
+              {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} overrides={rosterRules} reloadRules={reloadRules} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
               {tab === 'bulletins' && <BulletinsTab canBroadcast={role !== 'editor'} bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
               {tab === 'photos'   && <PhotosTab siteImages={siteImages} heroSlides={heroSlidesList} onRefresh={fetchAll} />}
