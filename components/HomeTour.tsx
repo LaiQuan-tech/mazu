@@ -151,7 +151,6 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
       <Ripple className="w-10 left-[10%] top-[45%] md:hidden" />
       <div className="max-w-5xl mx-auto md:grid md:grid-cols-[1.15fr_1fr] md:items-center">
       <div className={`relative z-10 px-6 pt-10 sm:pt-14 md:pt-20 md:pl-8 md:pr-4 ${going ? 'md:pb-28' : 'md:pb-16'}`}>
-        <p className="font-serif font-bold tracking-[.2em] text-base sm:text-lg">和聖壇 2027</p>
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
         <p className="mt-3 font-serif font-bold text-xl sm:text-2xl tracking-wider">單車環島，彎腰淨灘</p>

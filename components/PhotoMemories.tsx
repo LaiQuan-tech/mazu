@@ -193,9 +193,9 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
   return (
     // 文青感（2026-12-06 廟方：「繩子用麻繩，都用文青的感覺」）：亞麻底色＋淡淡紙紋、英文小標、細的中文標題、
     // 偏米白的相紙、主題做成牛皮紙小標籤
-    <section aria-labelledby="memories-h" className={`${afterSea ? 'pt-3 sm:pt-5 pb-3 sm:pb-6' : 'py-10 sm:py-20 overflow-hidden'} relative`}
+    <section aria-labelledby="memories-h" className={`${afterSea ? 'pt-3 sm:pt-5 pb-3 sm:pb-6 overflow-x-clip' : 'py-10 sm:py-20 overflow-hidden'} relative`}
       style={{ backgroundColor: '#F2ECE1', backgroundImage: LINEN }}>
-      {/* 往上蓋到海的下緣，所以這時不能 overflow-hidden；照片的左右捲動有自己的容器，不會把頁面撐寬 */}
+      {/* 往上蓋到海的下緣，所以這時不能 overflow-hidden，只切左右（overflow-x-clip） */}
       {afterSea && <div aria-hidden="true" className="absolute inset-x-0 -top-[80px] h-[208px] sm:-top-[110px] sm:h-[286px] pointer-events-none" style={{ background: SHORE }} />}
       {/* 下緣淡進影片區的米色（bg-temple-bg），在照片後面 */}
       {afterSea && <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 pointer-events-none" style={{ background: 'linear-gradient(rgb(245 240 232 / 0), rgb(245 240 232 / .5) 50%, rgb(245 240 232))' }} />}
@@ -219,9 +219,14 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
 
       {/* pt-10 留給夾子的上半截（2026-12-06 廟方：「木頭小夾子上半部要完整顯示」）：橫向捲動的容器會把上緣以外的東西切掉，
           夾子是往上凸出相紙的，不留空間就被切頭。繩子跟著下移 40px（19 → 59） */}
-      <div className="relative mt-2">
+      {/* 環島期間：區塊高度照橫式照片算，直式照片的下半截疊到下一區的標題上（2026-12-21 廟方：「影片再高一點，
+          照片重疊沒關係，會不斷移動」）。z-20 要高過影片區的內容（z-10）。最多蓋到影片上緣約 30px，中間的播放鈕一直按得到 */}
+      {/* 繩子右高左低一點點（2026-12-21 廟方：「故意讓右上高一點點，會更自然」）：整條連照片一起轉，照片走到哪都還掛在繩子上；
+          每張照片再轉回同樣的角度，才像被重力往下拉、不是跟著歪。手機窄，同樣角度看不出來，所以大一點 */}
+      <div style={{ transform: 'rotate(var(--slope))', transformOrigin: '50% 60px' }}
+        className={`[--slope:-1.8deg] sm:[--slope:-1.2deg] relative mt-2 ${afterSea ? 'z-20 -mb-28 sm:-mb-44' : ''}`}>
         {/* 細麻繩（廟方：「繩子細細的就好」）：自然黃麻色、斜向撚股＋細雜毛。固定在畫面上、不跟著捲 */}
-        <div aria-hidden="true" className="absolute left-0 right-0 top-[59px] h-[3px] rounded-full z-0 mourning-keep"
+        <div aria-hidden="true" className="absolute -left-2 -right-2 top-[59px] h-[3px] rounded-full z-0 mourning-keep"
           style={{ backgroundImage: `${JUTE_FUZZ}, repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
             boxShadow: '0 2px 2px rgba(70,50,20,.2)' }} />
         <div ref={trackRef}
@@ -237,7 +242,7 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
             return (
               <figure key={i} aria-hidden={side || undefined}
                 className={`hang-photo relative shrink-0 w-max ${portrait.has(m.src) ? PORTRAIT_W : WIDTHS[k % WIDTHS.length]}`}
-                style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(${SWINGS[k % SWINGS.length]}deg)`, transformOrigin: '50% 0' }}>
+                style={{ marginTop: 22 + DROPS[k % DROPS.length], transform: `rotate(calc(${SWINGS[k % SWINGS.length]}deg - var(--slope)))`, transformOrigin: '50% 0' }}>
                 {/* 夾子只夾住相紙上方的白邊（2026-12-06 廟方：「木頭夾子小一點，不要遮到照片中的人物」）：
                     寬 14／16px（高約 51／58px），往上推到下緣只吃進白邊 8px 左右 */}
                 <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto mourning-keep"
