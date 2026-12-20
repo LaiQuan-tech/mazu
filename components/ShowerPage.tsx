@@ -96,7 +96,11 @@ const BRAND = {
 };
 
 /** 品牌故事。排在即時位置**之後**——理由見檔頭「一屏之內要看到答案」 */
-const SECTIONS: { no: string; title: string; sub?: string; paras: string[] }[] = [
+const SECTIONS: {
+  no: string; title: string; sub?: string; paras: string[];
+  /** 條列。**收起時也一直顯示**；off＝目前沒有提供的，用灰字跟有提供的分開 */
+  items?: { label: string; text: string; off?: boolean }[];
+}[] = [
   {
     no: '01', title: '團隊介紹', sub: '一份善心，十七份力量',
     paras: [
@@ -116,8 +120,16 @@ const SECTIONS: { no: string; title: string; sub?: string; paras: string[] }[] =
     ],
   },
   {
-    no: '03', title: '服務對象',
-    paras: ['主要服務參與媽祖進香活動的香燈腳、進香信眾、隨香人員與進香志工，依各項進香活動的服務安排，提供公益沐浴服務。'],
+    // 2026-12-20 由「服務對象」改成「服務範圍」（協會提供的三項）。第三項是給宮廟看的：
+    // 沒有提供也要寫出來，所以不跟著「展開閱讀」收起來。改這裡要連 shower-faq.json、
+    // llms-bath.txt 與 prerender.js 的 /shower body 一起改。
+    no: '03', title: '服務範圍',
+    paras: ['為參與媽祖進香的香燈腳、隨香人員與進香志工，提供免費沐浴服務。'],
+    items: [
+      { label: '媽祖遶境進香', text: '每年約 4 月，跟著三大媽祖廟的遶境隊伍提供服務。' },
+      { label: '救災公益關懷', text: '遇到災害或有實際需要時，配合投入公益服務。' },
+      { label: '各縣市宮廟贊境活動', text: '目前尚未安排沐浴車服務。', off: true },
+    ],
   },
   {
     no: '04', title: '我們的初心',
@@ -156,7 +168,7 @@ const SECTIONS: { no: string; title: string; sub?: string; paras: string[] }[] =
  * 一直都在，要跳到影片隨時一下。
  *
  * 只給四項。做成完整的目錄就得橫向捲，而橫向捲的選單等於把後面幾項藏起來。
- * 2026-10-17 把「服務對象」換成「志工報名」：前者就在「關於我們」底下兩段、
+ * 2026-10-17 把「服務對象」換成「志工報名」：前者（現名「服務範圍」）就在「關於我們」底下兩段、
  * 捲一下就看得到，後者在整頁最後面、沒有任何地方指得到它。兩個標籤都是四個字，
  * 換了寬度不變（量過：四項共 306px、藥丸可用 343px，第五項放不下）。
  *
@@ -572,6 +584,16 @@ const ShowerPage: React.FC = () => {
                     storyOpen ? '' : i === 0 ? 'line-clamp-2' : 'hidden'
                   }`}>{t}</p>
                 ))}
+                {sec.items && (
+                  <ul className="pl-4 space-y-3">
+                    {sec.items.map(it => (
+                      <li key={it.label} className="leading-relaxed">
+                        <span className={`block font-bold ${it.off ? 'text-gray-600' : 'text-[#B01350]'}`}>{it.label}</span>
+                        <span className={it.off ? 'text-gray-600' : 'text-gray-700'}>{it.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </section>
           ))}

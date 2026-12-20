@@ -16,6 +16,7 @@
   **程式能做的到這裡為止，剩下要廟方在 Search Console 做**：新增 17bath.org 資源、提交 `sitemap-bath.xml`、對 17bath.org/shower 要求建立索引；heshengtan.tw 資源用「移除」工具暫時隱藏 heshengtan.tw/shower。Google 重新處理要幾天到幾週。
 
 <!-- 原 L825-825 -->
+- **17bath.org/shower 的 03 由「服務對象」改成「服務範圍」（2026-12-20，協會提供）**：媽祖遶境進香／救災公益關懷／各縣市宮廟贊境活動（目前尚未安排）。三項**收起時也一直顯示**（`SECTIONS` 的 `items`），宮廟要看得到「沒有提供」。同一件事寫在四處，要一起改：`ShowerPage.tsx`、`content/shower-faq.json`、`public/llms-bath.txt`、`prerender.js` 的 `/shower` body。「三大媽祖廟」是哪三間還沒確認，**不要自己補名字**。
 - **17bath.org/shower 的「關於我們」四段（01–04）預設收起（2026-11-21 廟方：「把關於我們做成收折，讓影片與常見問題更容易被滑到」）**：`storyOpen`，收起時每段只留標題與第一段兩行（`line-clamp-2`，其餘段落 `hidden`），四段共用一顆「展開閱讀」。手機 375 寬：影片從 2709 → 1819px、常見問題 4331 → 3441px。按「收起」時把畫面帶回 01 開頭（instant），不然人會被留在影片附近。**這是沐浴車頁，不是和聖壇首頁**——同日我先誤改了首頁「關於和聖壇」，廟方要求改回，已 revert。
 
 <!-- 原 L826-828 -->
