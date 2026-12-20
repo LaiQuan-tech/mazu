@@ -72,8 +72,8 @@ const AdminLogin: React.FC<{ onEnter: (role: AdminRole) => void }> = ({ onEnter 
   return (
     <main className="min-h-screen bg-temple-bg flex flex-col items-center justify-center px-5 py-10">
       <div className="w-full max-w-sm">
-        <p className="text-center font-serif text-xl text-temple-dark">和聖壇</p>
-        <h1 className="mt-1 mb-7 text-center font-serif font-bold text-3xl text-temple-dark">管理員登入</h1>
+        <img src="/logo.png" alt="和聖壇" width={96} height={96} className="mx-auto mb-3 w-24 h-24 object-contain" />
+        <h1 className="mb-7 text-center font-serif font-bold text-3xl text-temple-dark">管理員登入</h1>
         {checking ? <p role="status" className="text-center text-gray-600">確認登入狀態…</p> : (
           <>
             {error && (
