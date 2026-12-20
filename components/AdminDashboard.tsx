@@ -20,7 +20,7 @@ import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './Admin
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { getAccountingIncome } from '../services/adminRoles';
 import { RolePanel, RolePicker, useAdminRoles } from './AdminRoles';
-import { DuplicateHints } from './DuplicateHints';
+import { AccountMerge, DuplicateHints } from './DuplicateHints';
 import { accountGrouper, findDuplicates, isAccountRule, isDiffRule, notSameRule, sameAccountRule, DupHint } from '../services/duplicateHints';
 import { useOpenRows, RowMoreCell } from './AdminRowMore';
 import AdminVolunteerTab from './AdminVolunteerTab';
@@ -4573,14 +4573,14 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
     catch { alert('沒有存成功，請再試一次'); return false; }
     finally { setLinking(false); }
   };
-  const linkAccounts = (h: DupHint) => {
+  const linkAccounts = async (h: DupHint): Promise<boolean> => {
     const a = accountName(h.a), b = accountName(h.b);
-    if (!confirm(`把「${a}」和「${b}」顯示成同一個人？\n\n${h.reason}。\n只合併後台的顯示：兩個帳號都還能登入，後台權限也各自分開。之後可以拆開。`)) return;
+    if (!confirm(`把「${a}」和「${b}」顯示成同一個人？\n\n${h.reason}。\n只合併後台的顯示：兩個帳號都還能登入，後台權限也各自分開。之後可以拆開。`)) return false;
     // 一個帳號只存得下一條規則：已經併過別人的要換同一個人的另一個帳號來接，不然會蓋掉舊的
     const free = (id: string) => sortedProfiles.find(p => rowId(p) === id)?.accounts.map(x => x.userId)
       .find(u => !rules.some(o => isAccountRule(o) && o.nameKey === `uid:${u}`));
     const fa = free(h.a), [from, to] = fa ? [fa, h.b] : [free(h.b) ?? h.b, h.a];
-    void changeRules(() => saveDevoteeOverride(sameAccountRule(from, to, `${a}、${b} 的登入帳號`)));
+    return changeRules(() => saveDevoteeOverride(sameAccountRule(from, to, `${a}、${b} 的登入帳號`)));
   };
 
   /**
@@ -4741,6 +4741,20 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
               )}
             </div>
           )}
+          {(() => {
+            const meId = rowId({ accounts });
+            return <AccountMerge key={meId} busy={linking} labelOf={accountLabel}
+              people={sortedProfiles.filter(p => rowId(p) !== meId).map(p => ({ id: rowId(p),
+                search: [p.name, ...p.accounts.flatMap(a => [a.name, a.phone, memberEmails[a.userId]])].filter(Boolean).join(' ') }))}
+              suggested={dupHints.flatMap(h => h.a === meId ? [h.b] : h.b === meId ? [h.a] : [])}
+              onMerge={async id => {
+                const reason = accountName(id) === accountName(meId) ? '兩個帳號的姓名相同' : '注意：兩個帳號的姓名不同，請確認是同一個人。合併後顯示最近登入的那個姓名';
+                if (await linkAccounts({ a: meId, b: id, reason })) {
+                  setSearch(selectedProfile.phone || selectedProfile.name); setAwayOnly(false);
+                  setSelectedProfile(null); setSelectedAccounts([]); setProfileContacts([]);
+                }
+              }} />;
+          })()}
           <RolePicker s={roles} name={selectedProfile.name || '（未填姓名）'}
             accounts={(selectedAccounts.length ? selectedAccounts : [selectedProfile]).map(a => ({ userId: a.userId, label: memberEmails[a.userId] || 'LINE 帳號' }))} />
         </div>
@@ -4824,7 +4838,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
 
       <RolePanel s={roles} nameOf={id => memberProfiles.find(m => m.userId === id)?.name || memberEmails[id] || '（未填姓名的帳號）'} />
 
-      <DuplicateHints hints={dupHints} labelOf={accountLabel} busy={linking} action="合併顯示" onAction={linkAccounts}
+      <DuplicateHints hints={dupHints} labelOf={accountLabel} busy={linking} action="合併顯示" onAction={h => void linkAccounts(h)}
         onDismiss={h => void changeRules(() => saveDevoteeOverride(notSameRule(h, `會員帳號 ${accountName(h.a)} 與 ${accountName(h.b)}`)))} />
 
       {/* 搜尋獨佔一行，同其他名單（原本塞在表格的標題列裡，那一列又把人數講了第二次） */}
