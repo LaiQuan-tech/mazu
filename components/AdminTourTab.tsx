@@ -170,7 +170,8 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
               <summary className="text-sm font-bold text-temple-red cursor-pointer py-1">設定車上的手機</summary>
               <ol className="list-decimal pl-5 mt-2 space-y-1.5 text-sm text-gray-700">
                 <li>用那支手機安裝免費的 OwnTracks，打開一次，位置權限選「永遠允許」。</li>
-                <li>在那支手機登入後台、回到這一頁，按下面的按鈕，OwnTracks 會問要不要匯入設定，選同意。</li>
+                <li>先打開匯入開關（新版預設關閉）：OwnTracks 左上角 <b>i</b> → Settings → 最下面 Remote Control → 打開第一個「Allow external configuration」，跳出警告選同意，再退回地圖。沒開會出現「URI or file configuration not allowed」。</li>
+                <li>在那支手機登入後台、回到這一頁，按下面的按鈕，OwnTracks 會問要不要匯入設定，選同意。完成後把剛才的開關關回去。</li>
                 <li>手機插著車充，不要把 OwnTracks 滑掉關閉，也不要開省電模式。</li>
               </ol>
               {gps.key && <a href={ownTracksLink(gps.key)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-temple-red text-white font-bold px-4 py-2.5"><Smartphone className="w-4 h-4" />把設定帶進 OwnTracks</a>}
