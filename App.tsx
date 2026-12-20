@@ -4058,6 +4058,11 @@ const App: React.FC = () => {
           </Suspense>
         </section>
       )}
+      {/* 環島期間「媽祖身邊的日子」緊接環島（2026-12-21 廟方），1/25 起環島專區消失就回到「關於我們」之後。
+          占位高度避免載入後往下推；海的下緣淡進它的底色（index.css 的 --tour-shore） */}
+      {tourDay && (
+        <Suspense fallback={<div className="h-[607px] sm:h-[724px] bg-[#F2ECE1]" aria-hidden="true" />}><PhotoClothesline /></Suspense>
+      )}
       {page === 'home' && !mourningOrder && storyVideoSection}
 
       {/* Bulletin Section (公佈欄)。ENABLE_BULLETIN 關閉時整區不渲染 */}
@@ -4306,8 +4311,8 @@ const App: React.FC = () => {
         </div>
       </section>
 
-      {/* 和聖壇的足跡：照片夾在曬衣繩上（2026-12-06 試作，見 components/PhotoMemories.tsx） */}
-      <Suspense fallback={null}><PhotoClothesline /></Suspense>
+      {/* 和聖壇的足跡：照片夾在曬衣繩上（2026-12-06 試作，見 components/PhotoMemories.tsx）。環島期間移到環島專區下面 */}
+      {!tourDay && <Suspense fallback={null}><PhotoClothesline /></Suspense>}
 
 {/* Deities Section */}
       <section id="deities" className="py-10 sm:py-20 bg-white relative overflow-hidden">

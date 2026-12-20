@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
 import tour from '../content/island-tour.json';
-import { getTourGps, getTourLive, TourGps, TourLive } from '../services/tourLive';
+import { getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
+import PhotoBox from './TourPhotoBox';
+import Clothespin from './Clothespin';
 import { ymdTaipei } from '../services/tourSeason';
 import { cleanupRecruiting } from '../services/volunteer';
 
@@ -11,6 +13,10 @@ import { cleanupRecruiting } from '../services/volunteer';
  *
  * - 站名、日期、圖釘座標都讀 content/island-tour.json，改行程不必動這裡。
  * - 進度來源與環島頁相同：保母車位置（延遲 15 分鐘）優先，沒有就看打卡，都沒有只列今天的行程。
+ *   媽祖慢慢移過去；訊號斷掉時停在最後看到的地方，不跳回起點；今天還沒有任何消息時站在昨晚那一站（2026-12-21）。
+ * - 左邊**只放最新一張**打卡合照，用木夾子夾住、不畫繩子，呼應下面的「媽祖身邊的日子」
+ *   （2026-12-21 廟方：「只要放最新的一張，這樣大家才會常常來看進度」）。點了看大圖，其他照片在環島頁。測試照信眾看不到。
+ * - 試車或彩排：後台登入後開 `/?preview=1`，把手機位置所在的那天當今天，只有管理員看得到（規則同環島頁）。
  * - 地圖只是圖，不能拖曳；互動都在 /island-tour；淨灘還在收件時多一個連到 /beach-cleanup 的入口（2026-12-19），兩場都截止就自己消失。
  * - **一整片海洋，不做成卡片**（2026-12-18 廟方三輪）：
  *   ①「整個網站都是一塊一塊的卡片」→ 改滿版綠底，上下用直線漸層接米色；
@@ -52,36 +58,72 @@ const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8))}`
 const hm = (at: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
-const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => void }> = ({ day, onOpen, onCleanup }) => {
+const PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+/** 試車位置在行程的哪一天（上一天最後一站到這一天也算） */
+const dayOfGps = (g: TourGps) => days.findIndex((d, k) => d.stops.some(x => x.name === ('near' in g ? g.near : g.to))
+  && ('near' in g || [...(days[k - 1]?.stops ?? []), ...d.stops].some(x => x.name === g.from)));
+
+const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => void }> = ({ day: realDay, onOpen, onCleanup }) => {
+  /** 管理員預覽時的「今天」；null＝照真的日期 */
+  const [trial, setTrial] = useState<string | null>(null);
+  const day = trial ?? realDay;
   const i = days.findIndex(d => d.date === day);
   const going = i >= 0;
+  const active = PREVIEW || going;
   const [live, setLive] = useState<TourLive | null>(null);
   const [gps, setGps] = useState<TourGps | null>(null);
+  const [photos, setPhotos] = useState<TourPhoto[]>([]);
+  const [big, setBig] = useState(false);
+  /** 直式照片的相紙窄一點，才不會把整區撐太高（記路徑） */
+  const [tall, setTall] = useState('');
   useEffect(() => {
-    if (!going) return;
+    if (!active) return;
     let alive = true;
+    const pullTrial = () => Promise.all([getTourCheckins(), getTourGpsStatus().catch(() => null)]).then(([{ recent }, st]) => {
+      if (!alive) return;
+      const k = st?.live ? dayOfGps(st.live) : -1;
+      if (k >= 0) { setGps(st!.live); setLive(null); setTrial(days[k].date); return; }
+      const c = recent.find(x => x.stop_name !== TOUR_END);
+      const d = c && days.find(x => x.stops.some(y => y.name === c.stop_name));
+      if (!c || !d) return;
+      setGps(null);
+      setLive({ checkin: recent[0].stop_name === TOUR_END ? { end: true, at: recent[0].checked_at } : { stop: c.stop_name, at: c.checked_at } });
+      setTrial(d.date);
+    });
     const pull = () => {
       if (document.hidden) return;
-      getTourLive().then(x => { if (alive) setLive(x); }).catch(() => {});
-      getTourGps().then(x => { if (alive) setGps(x); }).catch(() => {});
+      // 讀不到（斷線、太久沒更新）就留著上一次的，媽祖不會跳回去；隔天由下面的日期判斷擋掉
+      if (PREVIEW) pullTrial().catch(() => {});
+      else {
+        getTourLive().then(x => { if (alive && x) setLive(x); }).catch(() => {});
+        getTourGps().then(x => { if (alive && x) setGps(x); }).catch(() => {});
+      }
+      getTourPhotos().then(p => { if (alive && p) setPhotos(p.filter(x => PREVIEW || !x.test)); }).catch(() => {});
     };
     pull();
-    const t = window.setInterval(pull, 60000);
+    const t = window.setInterval(pull, PREVIEW ? 10000 : 60000);
     document.addEventListener('visibilitychange', pull);
     return () => { alive = false; window.clearInterval(t); document.removeEventListener('visibilitychange', pull); };
-  }, [going]);
+  }, [active]);
 
   const stops = going ? days[i].stops.map(s => s.name) : [];
+  const isToday = (at: string) => trial !== null || ymdTaipei(at) === day;
   // 打卡 14 小時內都讀得到，昨晚的不能算今天的
-  const c = live?.checkin && ymdTaipei(live.checkin.at) === day ? live.checkin : null;
+  const c = live?.checkin && isToday(live.checkin.at) ? live.checkin : null;
   // 打卡已經在同一站或更後面時以打卡為準（打卡是人按的、沒有延遲；規則同環島頁的 gpsNow）
   const done = c?.stop ? stops.indexOf(c.stop) : -1;
   const aim = gps ? stops.indexOf('near' in gps ? gps.near : gps.to) : -1;
-  const g = gps && !c?.end && aim > done && ymdTaipei(gps.at) === day ? gps : null;
+  const g = gps && !c?.end && aim > done && isToday(gps.at) ? gps : null;
+
+  /** 最新的一張合照（資料庫照日期、上傳時間排好）；今天還沒有就是前一天的 */
+  const latest = going ? photos.filter(p => p.day <= day).pop() : undefined;
+  /** 有合照＝到過了：沒有 GPS 也沒打卡時用得上 */
+  const shot = photos.reduce((m, p) => (p.day === day ? Math.max(m, stops.indexOf(p.stop)) : m), -1);
 
   /** 一句話的現況，與媽祖站的位置 */
   let status = '';
-  let at = pinOf(going ? stops[0] : HOME);
+  // 今天還沒有消息：站在昨晚停的那一站
+  let at = pinOf(i > 0 ? days[i - 1].stops[days[i - 1].stops.length - 1].name : HOME);
   if (c?.end) {
     status = '今日行程圓滿結束';
     at = pinOf(stops[stops.length - 1]) ?? at;
@@ -95,6 +137,11 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   } else if (c?.stop && done >= 0) {
     status = `${hm(c.at)} 抵達 ${c.stop}`;
     at = pinOf(c.stop) ?? at;
+  } else if (going && day === ymdTaipei() && Number(hm(new Date().toISOString()).slice(0, 2)) >= 20) {
+    // 晚上八點後位置不對外，也沒人按「今日行程結束」：照行程已經走完
+    at = pinOf(stops[stops.length - 1]) ?? at;
+  } else if (shot >= 0) {
+    at = pinOf(stops[shot]) ?? at;
   }
 
   const left = daysBetween(day, tour.start);
@@ -110,7 +157,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
       <Ripple className="w-12 right-[8%] top-[14%] md:hidden" />
       <Ripple className="w-10 left-[10%] top-[45%] md:hidden" />
       <div className="max-w-5xl mx-auto md:grid md:grid-cols-[1.15fr_1fr] md:items-center">
-      <div className="relative z-10 px-6 pt-10 sm:pt-14 md:py-20 md:pl-8 md:pr-4">
+      <div className={`relative z-10 px-6 pt-10 sm:pt-14 md:pt-20 md:pl-8 md:pr-4 ${going ? 'md:pb-40' : 'md:pb-20'}`}>
         <p className="font-serif font-bold tracking-[.2em] text-base sm:text-lg">和聖壇 2027</p>
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
@@ -129,11 +176,28 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                 <MapPin className="w-5 h-5 shrink-0 text-[#A32A1B]" aria-hidden="true" />{status}
               </p>
             )}
+            {trial && <p className="mt-2 text-base font-bold text-[#8A2416]">試車預覽，只有登入的管理員看得到</p>}
             <p className="mt-4 text-base font-bold">今天行程</p>
             <p className="mt-1 text-base sm:text-lg leading-relaxed">
               {/* 頓號黏在前一個站名後面，換行時「、」不會跑到行首 */}
               {stops.map((s, k) => <span key={k} className="inline-block">{s}{k < stops.length - 1 && '、'}</span>)}
             </p>
+            {latest && (
+              <figure className={`hang-photo relative mt-16 mb-2 ml-1 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
+                <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
+                <button type="button" onClick={() => setBig(true)} aria-label={`放大看：${latest.stop}合照`}
+                  className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
+                  {/* 照片不裁切，直的橫的都看得到每個人 */}
+                  <img key={latest.path} src={tourPhotoUrl(latest.path)} alt={`和聖壇與${latest.stop}的合照`} loading="lazy" draggable={false}
+                    onLoad={e => { if (e.currentTarget.naturalHeight > e.currentTarget.naturalWidth) setTall(latest.path); }}
+                    className="block w-full h-auto min-h-[8rem] bg-[#EDE6D8]" />
+                  <span className="mt-2 mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className="font-serif font-bold text-base">{latest.stop}</span>
+                    <span className="text-sm text-[#6B5D4A]">{latest.day === day ? '今天' : md(latest.day)}</span>
+                  </span>
+                </button>
+              </figure>
+            )}
           </>
         ) : (
           <>
@@ -184,12 +248,13 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
         {at && (
           <img
             src={`/island-tour/deities/${encodeURI(HOME)}.webp`} alt="" loading="lazy" draggable={false}
-            className="absolute w-[27%] h-auto -translate-x-1/2 -translate-y-[92%]"
+            className="absolute w-[27%] h-auto -translate-x-1/2 -translate-y-[92%] motion-safe:transition-[left,top] motion-safe:duration-[2500ms] ease-in-out"
             style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
           />
         )}
       </div>
       </div>
+      {big && latest && <PhotoBox photos={[latest]} at={0} onGo={() => {}} onClose={() => setBig(false)} />}
     </div>
   );
 };

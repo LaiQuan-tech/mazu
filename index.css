@@ -662,5 +662,5 @@ html.mourning .tour-hero-fade { --hero-fade-rgb: 191 191 191 !important; }
   html.mourning .tour-sea { background-image: none; }
 }
 
-/* 首頁環島專區上下漸層的顏色＝頁面米色 #F5F0E8（HomeTour.tsx 的 Fade） */
-.tour-fade { --tour-shore: 245 240 232; }
+/* 首頁環島專區下緣漸層的顏色＝下一區「媽祖身邊的日子」的亞麻底 #F2ECE1（HomeTour.tsx 的 Fade） */
+.tour-fade { --tour-shore: 242 236 225; }
