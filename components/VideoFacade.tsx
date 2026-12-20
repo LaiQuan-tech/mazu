@@ -102,7 +102,7 @@ const VideoFacade: React.FC<{
             />
           </picture>
           {playCorner ? (
-            <span className={`absolute bottom-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 sm:bottom-5 inline-flex items-center gap-2 pl-2 pr-4 py-2 rounded-full ${accent.btn} shadow-lg transition-transform duration-300 group-hover:scale-105`}>
+            <span className={`absolute right-3 bottom-3 sm:right-5 sm:bottom-5 inline-flex items-center gap-2 pl-2 pr-4 py-2 rounded-full ${accent.btn} shadow-lg transition-transform duration-300 group-hover:scale-105`}>
               <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/5 flex items-center justify-center">
                 <Play className={`w-4 h-4 sm:w-5 sm:h-5 ${accent.icon} translate-x-px`} fill="currentColor" aria-hidden="true" />
               </span>

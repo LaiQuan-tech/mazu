@@ -219,12 +219,12 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
 
       {/* pt-10 留給夾子的上半截（2026-12-06 廟方：「木頭小夾子上半部要完整顯示」）：橫向捲動的容器會把上緣以外的東西切掉，
           夾子是往上凸出相紙的，不留空間就被切頭。繩子跟著下移 40px（19 → 59） */}
-      {/* 環島期間：區塊高度照橫式照片算，直式照片的下半截疊到下一區的標題上（2026-12-21 廟方：「影片再高一點，
+      {/* 環島期間：區塊高度照橫式照片**寫死**（不能用負的 margin：照片是捲到才載入，載入前整列比較矮，影片會被拉過頭、連橫式都蓋住標題），直式照片的下半截疊到下一區的標題上（2026-12-21 廟方：「影片再高一點，
           照片重疊沒關係，會不斷移動」）。z-20 要高過影片區的內容（z-10）。最多蓋到影片上緣約 30px，中間的播放鈕一直按得到 */}
       {/* 繩子右高左低一點點（2026-12-21 廟方：「故意讓右上高一點點，會更自然」）：整條連照片一起轉，照片走到哪都還掛在繩子上；
           每張照片再轉回同樣的角度，才像被重力往下拉、不是跟著歪。手機窄，同樣角度看不出來，所以大一點 */}
       <div style={{ transform: 'rotate(var(--slope))', transformOrigin: '50% 60px' }}
-        className={`[--slope:-1.8deg] sm:[--slope:-1.2deg] relative mt-2 ${afterSea ? 'z-20 -mb-28 sm:-mb-44' : ''}`}>
+        className={`[--slope:-1.8deg] sm:[--slope:-1.2deg] relative mt-2 ${afterSea ? 'z-20 h-[447px] sm:h-[414px]' : ''}`}>
         {/* 細麻繩（廟方：「繩子細細的就好」）：自然黃麻色、斜向撚股＋細雜毛。固定在畫面上、不跟著捲 */}
         <div aria-hidden="true" className="absolute -left-2 -right-2 top-[59px] h-[3px] rounded-full z-0 mourning-keep"
           style={{ backgroundImage: `${JUTE_FUZZ}, repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
