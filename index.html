@@ -980,7 +980,8 @@
         box-shadow:
           inset 0 0 0 3px #7E1D14,
           inset 0 0 0 4px rgba(240, 210, 140, 0.55),
-          0 12px 30px rgba(60, 12, 6, 0.45);
+          /* 往下不可超過 20px：按鈕離 Hero 下緣只有 20px，超過會被 overflow-hidden 切成一條橫線（2026-12-21 廟方：陰影不自然） */
+          0 3px 10px rgba(92, 52, 8, 0.38);
         text-align: center;
       }
       .hero-reloc:hover { background: linear-gradient(180deg, #B03322 0%, #8E2318 55%, #6E1810 100%); }

@@ -19,6 +19,7 @@ import { cleanupRecruiting } from '../services/volunteer';
  *   ④ 現況：海從螢幕左邊撐到右邊，上緣不另做漸層——Hero 的收邊直接淡進海色（廟方：「hero 跟環島直接漸層，
  *      中間不用再卡一段白色」）；下緣是長的多段漸層（手機 96px、桌機 144px）淡進米色，
  *      左邊的海上有幾道浪紋，跟地圖本身的海連成一片。地圖的海色＝SEA，所以地圖溢出也看不出邊。
+ *   ⑤ 手機（2026-12-21 廟方：「手機上看很怪」）：海的最上面 380px 由金箔色慢慢轉成海色（index.css 的 .tour-sea），桌機照 ④。
  *   哀悼灰階期間（到 2026-12-20）海一起變灰（index.css 的 .tour-sea），不會半綠半灰。
  */
 type Stop = { name: string; home?: boolean; kind?: string };

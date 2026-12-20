@@ -464,6 +464,8 @@ interface NavItem {
   kind: 'section' | 'page';
   /** 選單項目後面的小紅標（例如環島「1月出發」「進行中」）；沒有就不顯示 */
   tag?: string | null;
+  /** 桌機寬度不到 1280px 時頂層放不下，改在「更多」裡出現（手機選單不受影響） */
+  spill?: boolean;
 }
 
 /**
@@ -572,6 +574,15 @@ const isLampSeason = (): boolean => LAMP_SEASON_MONTHS.includes(currentLunarMont
  */
 const VOLUNTARY_PRESETS = [300, 600, 1200] as const;
 
+/**
+ * 承心環島、承心淨灘：活動期間排在遷址募款與最新活動中間（2026-12-21 廟方指定），辦完環島自動回「更多」、淨灘消失。
+ * 兩項要多 168px，1024px 那一列放不下，所以這段期間祈福活動與祀奉神尊標成 spill：
+ * 1280px 以上照樣列出，1024～1279px 收進「更多」（正好也是 168px）。
+ */
+const TOUR_NAV: NavItem = { id: 'islandTour', label: '承心環島', kind: 'page', tag: islandTourTag() };
+const TOUR_SEASON = !!islandTourTag();
+const CLEANUP_NAV: NavItem[] = cleanupOver() ? [] : [{ id: 'cleanup', label: '承心淨灘', kind: 'page', tag: cleanupRecruiting() ? '招募中' : null }];
+
 const NAV_PRIMARY: NavItem[] = [
   { id: 'home', label: '首頁', kind: 'section' },
   /**
@@ -586,13 +597,14 @@ const NAV_PRIMARY: NavItem[] = [
    */
   { id: 'urgent', label: '緊急祈願', kind: 'page' },
   { id: 'relocation', label: '遷址募款', kind: 'page' },
+  ...(TOUR_SEASON ? [TOUR_NAV, ...CLEANUP_NAV] : []),
   // 最新活動由 ENABLE_BULLETIN 控制；關閉時不出現在導覽列（桌機與手機選單共用這份資料）
   ...(ENABLE_BULLETIN ? [{ id: 'bulletin', label: '最新活動', kind: 'section' } as NavItem] : []),
   { id: 'booking', label: '預約問事', kind: 'page' },
   // 點燈旺季多一項，「關於我們」讓位到「更多」（見 isLampSeason）
   ...(isLampSeason() ? [LAMP_NAV] : []),
-  BLESSING_NAV,
-  { id: 'deities', label: '祀奉神尊', kind: 'section' },
+  { ...BLESSING_NAV, spill: TOUR_SEASON },
+  { id: 'deities', label: '祀奉神尊', kind: 'section', spill: TOUR_SEASON },
   ...(isLampSeason() ? [] : [ABOUT_NAV]),
 ];
 
@@ -1528,8 +1540,7 @@ const NAV_MORE: NavItem[] = [
   // 由 ENABLE_CALENDAR 控制；關閉時整個項目不出現（桌機下拉與手機選單共用這份資料）
   ...(ENABLE_CALENDAR ? [{ id: 'calendar', label: '歲時節慶', kind: 'page' } as NavItem] : []),
   { id: 'mazu', label: '認識媽祖', kind: 'page' },
-  { id: 'islandTour', label: '承心環島', kind: 'page', tag: islandTourTag() },
-  ...(cleanupOver() ? [] : [{ id: 'cleanup', label: '承心淨灘', kind: 'page', tag: cleanupRecruiting() ? '招募中' : null } as NavItem]),
+  ...(TOUR_SEASON ? [] : [TOUR_NAV]),
   // 上面那一列放不下的那一個落在這裡：旺季是關於我們、淡季是新春點燈（見 isLampSeason）
   isLampSeason() ? ABOUT_NAV : LAMP_NAV,
   // 神尊修復由 ENABLE_REPAIR 控制；關閉時整個項目不出現在導覽列（桌機下拉與手機選單共用這份資料）
@@ -3386,12 +3397,13 @@ const App: React.FC = () => {
                 <button
                   key={item.id}
                   onClick={() => navTo(item)}
-                  className={`relative px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 font-serif whitespace-nowrap
+                  className={`relative px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 font-serif whitespace-nowrap ${item.spill ? 'hidden xl:block' : ''}
                     ${activeSection === item.id
                       ? (navSolid ? navActive : 'bg-white/15 text-white font-semibold')
                       : (navSolid ? navIdle : 'text-white/90 hover:bg-white/10 hover:text-white')}`}
                 >
                   {item.label}
+                  {item.tag && <span className="mourning-keep absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-red-500" aria-hidden="true" />}
                   {activeSection === item.id && (
                     <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-temple-gold rounded-full" />
                   )}
@@ -3439,11 +3451,11 @@ const App: React.FC = () => {
                       天上聖母經
                     </button>
                     <div className="h-px bg-[#C49820]/30 my-1.5 mx-3" />
-                    {NAV_MORE.map((item) => (
+                    {[...NAV_PRIMARY.filter(x => x.spill), ...NAV_MORE].map((item) => (
                       <button
                         key={item.id}
                         onClick={() => navTo(item)}
-                        className={`block w-full text-left px-4 py-2.5 text-sm font-serif transition-colors
+                        className={`block ${item.spill ? 'xl:hidden' : ''} w-full text-left px-4 py-2.5 text-sm font-serif transition-colors
                           ${activeSection === item.id
                             ? 'bg-temple-gold/15 text-temple-red font-semibold'
                             : 'text-[#3D2800] hover:bg-[#C49820]/15 hover:text-temple-red'}`}
@@ -3609,6 +3621,7 @@ const App: React.FC = () => {
                     : 'text-[#3D2800] hover:bg-[#C49820]/10 hover:text-temple-red'}`}
               >
                 {item.label}
+                {item.tag && <span className="mourning-keep ml-2 inline-block align-middle px-2 py-px rounded-full bg-temple-red text-white text-xs font-bold leading-5">{item.tag}</span>}
               </button>
             ))}
             {/* 手機選單本來就是直的、有空間，次要項目用分隔線區隔即可，
@@ -4013,7 +4026,7 @@ const App: React.FC = () => {
         {/* 底部的倒三角切角已移除，改成平的收邊：
             用一道極短的漸層讓織錦自然過渡到下一段的米白，不做幾何造型。 */}
         <div
-          /* 環島專區期間（12/21～1/24）Hero 下面接的是海：直接淡進海色，中間不夾一段米色（2026-12-18 廟方） */
+          /* 環島專區期間（12/21～1/24）Hero 下面接的是海：直接淡進海色，中間不夾一段米色（2026-12-18 廟方）。手機改淡進金色，見 index.css 的 .tour-hero-fade */
           className={`hero-bottom-fade absolute bottom-0 inset-x-0 pointer-events-none${tourDay ? ' tour-hero-fade' : ''}`}
           /* **深色底要更長的淡出。** 128px 從靛藍直接收到純白，在交界處是一道
              很明顯的亮帶（廟方對青花版反映過「hero 與下一區塊間隔有點突兀」）；
@@ -4040,7 +4053,7 @@ const App: React.FC = () => {
         <section id="home-tour" aria-label="2027 承心環島"
           /* -mt-px：Hero 高度有小數時交界會透出一條 1px 的亮線，往上蓋住一像素 */
           className="relative -mt-px">
-          <Suspense fallback={<div className="h-[900px] md:h-[700px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
+          <Suspense fallback={<div className="tour-sea h-[900px] md:h-[700px]" style={{ backgroundColor: '#90ccb8' }} aria-hidden="true" />}>
             <HomeTour day={tourDay} onOpen={() => goToPage('islandTour')} onCleanup={() => goToPage('cleanup')} />
           </Suspense>
         </section>

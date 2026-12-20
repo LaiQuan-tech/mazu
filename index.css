@@ -648,5 +648,19 @@ html.mourning .tour-hero-fade { --hero-fade-rgb: 191 191 191 !important; }
 .hang-photo:hover, .hang-photo:focus-within { transform: rotate(0deg) scale(1.04) !important; z-index: 20; }
 @media (prefers-reduced-motion: reduce) { .hang-photo { transition: none; } }
 
+/* 手機上 Hero 接環島的海（2026-12-21 廟方：「桌機還可以，手機上看很怪」）：手機原本只有 88px 就從金箔轉成海色，
+   又蓋在神尊腳上，黃混綠變成一條濁綠。改成 Hero 先淡進金箔自己的金色，金轉綠放到下面的海上慢慢轉，像夕陽照海；
+   中間經過淺金，不直接混（直接混會髒）。桌機兩側有空間，維持原樣 */
+@media (max-width: 767px) {
+  .tour-hero-fade { --hero-fade-rgb: 208 172 40 !important; }
+  .tour-sea {
+    background-repeat: no-repeat;
+    background-size: 100% 380px;
+    background-image: linear-gradient(rgb(208 172 40) 0%, rgb(211 177 52) 8%, rgb(219 189 82) 20%, rgb(226 204 118) 34%,
+      rgb(226 212 146) 47%, rgb(212 214 163) 61%, rgb(186 211 174) 75%, rgb(159 206 182) 89%, rgb(144 204 184) 100%);
+  }
+  html.mourning .tour-sea { background-image: none; }
+}
+
 /* 首頁環島專區上下漸層的顏色＝頁面米色 #F5F0E8（HomeTour.tsx 的 Fade） */
 .tour-fade { --tour-shore: 245 240 232; }
