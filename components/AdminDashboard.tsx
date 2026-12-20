@@ -4561,11 +4561,13 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
   const dupHints = useMemo(() => findDuplicates(sortedProfiles.map(p => ({
     id: rowId(p), name: p.name ?? '', phones: p.accounts.map(a => a.phone ?? ''), births: p.accounts.map(a => a.birthDate ?? ''),
     emails: p.accounts.map(a => memberEmails[a.userId] ?? ''), lineIds: [] })), rules), [sortedProfiles, memberEmails, rules]);
+  /** 用什麼登入：有信箱就寫信箱。整份信箱都讀不到時不能斷定是 LINE */
+  const loginLabel = (userId: string): string => memberEmails[userId] || (Object.keys(memberEmails).length ? 'LINE 帳號' : '登入帳號');
   const accountName = (id: string) => sortedProfiles.find(p => rowId(p) === id)?.name || '（未填姓名）';
   const accountLabel = (id: string) => {
     const p = sortedProfiles.find(x => rowId(x) === id);
     return <>{accountName(id)}<span className="ml-1 text-xs font-normal text-gray-600 break-all">
-      （{[p?.accounts.map(a => memberEmails[a.userId] || 'LINE 帳號').join('、'), p?.phone || '沒留電話'].filter(Boolean).join('・')}）</span></>;
+      （{[p?.accounts.map(a => loginLabel(a.userId)).join('、'), p?.phone || '沒留電話'].filter(Boolean).join('・')}）</span></>;
   };
   const changeRules = async (fn: () => Promise<unknown>): Promise<boolean> => {
     setLinking(true);
@@ -4720,7 +4722,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
                 {selectedAccounts.map(a => (
                   <span key={a.userId} className="text-xs bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 text-gray-600">
                     {/* 不用編號（廟方不要）：用登入方式認帳號，再附最近一次使用的日期看得出哪一個還在用 */}
-                    <span className="text-gray-500 mr-1.5">{memberEmails[a.userId] || 'LINE 帳號'}</span>
+                    <span className="text-gray-500 mr-1.5">{loginLabel(a.userId)}</span>
                     {(() => { const t = laterOf(a.lastSeenAt, usersLastLogin[a.userId]);
                       return t ? `最近使用 ${new Date(t).toLocaleDateString('zh-TW')}` : '未使用過'; })()}
                   </span>
@@ -4756,7 +4758,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
               }} />;
           })()}
           <RolePicker s={roles} name={selectedProfile.name || '（未填姓名）'}
-            accounts={(selectedAccounts.length ? selectedAccounts : [selectedProfile]).map(a => ({ userId: a.userId, label: memberEmails[a.userId] || 'LINE 帳號' }))} />
+            accounts={(selectedAccounts.length ? selectedAccounts : [selectedProfile]).map(a => ({ userId: a.userId, label: loginLabel(a.userId) }))} />
         </div>
 
         {/* ── 報名與捐款紀錄（PersonHistory，與信眾資訊共用；2026-11-29 取代原本的四個分頁） ── */}
@@ -4836,7 +4838,9 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
         </h2>
       </div>
 
-      <RolePanel s={roles} nameOf={id => memberProfiles.find(m => m.userId === id)?.name || memberEmails[id] || '（未填姓名的帳號）'} />
+      <RolePanel s={roles} nameOf={id => memberProfiles.find(m => m.userId === id)?.name || memberEmails[id] || '（未填姓名的帳號）'}
+        accountsOf={id => (sortedProfiles.find(p => p.accounts.some(a => a.userId === id))?.accounts ?? [{ userId: id }])
+          .map(a => ({ userId: a.userId, label: loginLabel(a.userId) }))} />
 
       <DuplicateHints hints={dupHints} labelOf={accountLabel} busy={linking} action="合併顯示" onAction={h => void linkAccounts(h)}
         onDismiss={h => void changeRules(() => saveDevoteeOverride(notSameRule(h, `會員帳號 ${accountName(h.a)} 與 ${accountName(h.b)}`)))} />
