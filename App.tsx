@@ -18,10 +18,6 @@ import {
   ChevronRight,
   CheckCircle2,
   AlertCircle,
-  Settings,
-  Lock,
-  Eye,
-  EyeOff,
   Megaphone,
   Pin,
   ChevronDown,
@@ -87,6 +83,7 @@ import LineLoginHint from './components/LineLoginHint';
 
 // 大型功能按需要才下載：後台含 Excel 套件，若跟首頁一起打包會讓每位訪客先載入用不到的程式。
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const AdminLogin = lazy(() => import('./components/AdminLogin'));
 const ScripturePage = lazy(() => import('./components/ScripturePage'));
 const ScriptureFullText = lazy(() => import('./components/ScriptureFullText'));
 const MemberPortal = lazy(() => import('./components/MemberPortal'));
@@ -1514,6 +1511,11 @@ const applyFavicons = (bath: boolean): void => {
  */
 const VOLUNTEER_OPEN = false;
 
+/** 管理員登入頁與後台。網站上沒有連結到這裡；`?admin=1` 是舊網址，進站時換成這個 */
+const ADMIN_PATH = '/admin';
+const isAdminUrl = (): boolean => typeof window !== 'undefined'
+  && (stripSlash(window.location.pathname) === ADMIN_PATH || new URLSearchParams(window.location.search).has('admin'));
+
 const VOLUNTEER_PATH = '/volunteer';
 const isVolunteerUrl = (): boolean =>
   typeof window !== 'undefined'
@@ -1587,8 +1589,8 @@ interface BlessingPersonEntry {
 }
 
 const App: React.FC = () => {
-  // ?admin=1 → 顯示正常首頁並自動跳出管理員登入（上線前報名表蓋住首頁時的後台入口）
-  const adminEntry = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('admin');
+  // /admin（或舊的 ?admin=1）→ 管理員登入頁。離開後台是整頁換過去，所以這一次載入期間不會變
+  const [adminEntry] = useState(isAdminUrl);
   // /volunteer 或 ?volunteer=1 → 直接開志工報名（可單獨分享的網址）
   const volunteerEntry = typeof window !== 'undefined'
     && (window.location.pathname.replace(/\/+$/, '') === '/volunteer'
@@ -1624,16 +1626,6 @@ const App: React.FC = () => {
     const d = document.documentElement;
     if (d.getAttribute('data-mourning') === '1') d.classList.toggle('mourning', !showAdmin);
   }, [showAdmin]);
-  /**
-   * 後台按重新整理不再被踢回首頁（2026-11-17 廟方：「後台網頁按重新整理後，就會直接導去前端首頁，這其實蠻困擾的」）。
-   *
-   * 原因：後台只是記憶體裡的一個開關（showAdmin），重新整理就歸零——**但 Supabase 的登入其實還在**。
-   * 現在兩件事：(1) 進後台時把網址補成 `?admin=1`、離開時拿掉；(2) 帶著 `?admin=1` 進站時，
-   * 先問 Supabase「現在是不是已經登入的管理員」，是就直接進後台、不跳登入框。
-   * 檢查的那一瞬間顯示載入中（adminBooting），不然會先閃一下前台首頁或登入框。
-   * 權限仍然每次都回 admin_profiles 查，**不是記在瀏覽器裡**——登出或被拿掉權限，重新整理就進不來。
-   */
-  const [adminBooting, setAdminBooting] = useState(adminEntry);
   // 法會收件期間顯示報名表的兩個入口：
   //   (1) /fahui —— 官網自己的報名網址，對外宣傳一律用這個（見 FAHUI_PATH）
   //   (2) 非官方網域的根路徑 —— 舊的分享連結還在流傳，維持原樣不要動
@@ -1678,7 +1670,9 @@ const App: React.FC = () => {
     };
     // 聖母經與志工報名各有網址但不是 PAGE_PATHS 的一員，要各自給標題——
     // 不給的話分享 /scripture 出去，分頁上顯示的會是法會報名的標題。
-    document.title = showShowerCheckin
+    document.title = adminEntry
+      ? (showAdmin ? '後台管理｜和聖壇' : '管理員登入｜和聖壇')
+      : showShowerCheckin
       ? '17 沐浴車打卡｜志工專用'
       : showShower
       ? '17 沐浴車｜媽祖進香免費沐浴服務位置查詢'
@@ -1695,7 +1689,7 @@ const App: React.FC = () => {
       : showFahui
       ? '和聖壇法會線上報名｜太上慈悲普渡禮懺法會'
       : titles[page];
-  }, [showScripture, scriptureFull, showVolunteer, showFahui, showShower, showShowerCheckin, page]);
+  }, [showAdmin, showScripture, scriptureFull, showVolunteer, showFahui, showShower, showShowerCheckin, page]);
 
   // 沐浴車那兩頁換成沐浴車自己的網站圖示，其餘一律是和聖壇的（理由見 FAVICONS）
   useEffect(() => {
@@ -1754,43 +1748,12 @@ const App: React.FC = () => {
 
   const [volunteerPrefill, setVolunteerPrefill] = useState<{ name: string; phone: string; address: string; birthDate: string; zodiac: string; lineId: string } | undefined>(undefined);
   const [adminRole, setAdminRole] = useState<AdminRole>('admin');
-  const [showLoginModal, setShowLoginModal] = useState(false);
+  // 舊網址換成 /admin。hash 要原樣帶回去（LINE 登入的 token 在 hash 裡，見 CLAUDE.md）
   useEffect(() => {
-    if (!adminEntry) return;
-    let alive = true;
-    (async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          const { data: profile } = await supabase
-            .from('admin_profiles').select('role').eq('user_id', session.user.id).maybeSingle();
-          if (alive && profile && profile.role in ADMIN_ROLE_LABEL) {
-            setAdminRole(profile.role as AdminRole);
-            setShowAdmin(true);
-            return;
-          }
-        }
-        if (alive) setShowLoginModal(true);
-      } catch {
-        if (alive) setShowLoginModal(true);
-      } finally {
-        if (alive) setAdminBooting(false);
-      }
-    })();
-    return () => { alive = false; };
+    if (adminEntry && stripSlash(window.location.pathname) !== ADMIN_PATH) {
+      window.history.replaceState(window.history.state, '', ADMIN_PATH + window.location.hash);
+    }
   }, []);
-
-  // 網址跟著後台走：在後台＝有 ?admin=1（重新整理才回得來），離開後台就拿掉（否則按「回前台」再重新整理又被拉回後台）
-  useEffect(() => {
-    if (adminBooting) return;
-    const u = new URL(window.location.href);
-    const has = u.searchParams.has('admin');
-    if (showAdmin && !has) u.searchParams.set('admin', '1');
-    else if (!showAdmin && has && !showLoginModal) u.searchParams.delete('admin');
-    else return;
-    // hash 要原樣帶回去（LINE 登入的 token 在 hash 裡，見 CLAUDE.md）
-    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
-  }, [showAdmin, showLoginModal, adminBooting]);
 
   const openVolunteer =(prefill?: { name: string; phone: string; address: string; birthDate: string; zodiac: string; lineId: string }) => {
     setVolunteerPrefill(prefill);
@@ -1866,11 +1829,6 @@ const App: React.FC = () => {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [adminEntry]);
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [bulletins, setBulletins] = useState<BulletinRecord[]>([]);
   const [bulletinFilter, setBulletinFilter] = useState<string>('all');
   const [expandedBulletin, setExpandedBulletin] = useState<string | null>(null);
@@ -2068,51 +2026,6 @@ const App: React.FC = () => {
   const [creatingShare,      setCreatingShare]       = useState(false);
   const [sharedSubmitStatus, setSharedSubmitStatus]  = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [urlCopied,          setUrlCopied]           = useState(false);
-
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginLoading(true);
-    setLoginError('');
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
-        password: loginPassword,
-      });
-      if (error) {
-        setLoginError('帳號或密碼錯誤，請再試一次。');
-      } else {
-        // 僅 admin_profiles 內有設定的帳號才能進後台；查無權限即登出拒絕
-        const { data: { user } } = await supabase.auth.getUser();
-        const { data: profile } = await supabase
-          .from('admin_profiles')
-          .select('role')
-          .eq('user_id', user?.id)
-          .maybeSingle();
-        if (!profile || !(profile.role in ADMIN_ROLE_LABEL)) {
-          await supabase.auth.signOut();
-          setLoginError('此帳號無後台管理權限。');
-        } else {
-          setAdminRole(profile.role as AdminRole);
-          setShowAdmin(true);
-          setShowLoginModal(false);
-          setLoginEmail('');
-          setLoginPassword('');
-        }
-      }
-    } catch {
-      setLoginError('登入失敗，請稍後再試。');
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  const handleCloseLoginModal = () => {
-    setShowLoginModal(false);
-    setLoginEmail('');
-    setLoginPassword('');
-    setLoginError('');
-    setShowPassword(false);
-  };
 
   // ── 問事多人 ──
   const [bookingPersons, setBookingPersons] = useState<BookingPersonEntry[]>([{ id: newId(), name: '', birthDate: '', zodiac: undefined, address: '', type: ConsultationType.CAREER, contactLabel: '本人' }]);
@@ -2934,7 +2847,7 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     const path = target === 'home' ? '/' : PAGE_PATHS[target];
     if (stripSlash(window.location.pathname) !== stripSlash(path)) {
-      // withKeptParams 會保留 ?share= / ?preview=1 / ?admin=1，只洗掉 utm_*。
+      // withKeptParams 會保留 ?share= / ?preview=1，只洗掉 utm_*。
       // 原本推的是純路徑，所以揪團連結進站後點一下導覽，?share= 就消失了。
       window.history.pushState({ page: target }, '', withKeptParams(path));
     }
@@ -3192,9 +3105,14 @@ const App: React.FC = () => {
     : '';
 
   // 後台不計入流量分析（那是內部作業，不是訪客行為）
-  if (adminBooting) return <PageLoading />;
-  if (showAdmin) {
-    return <Suspense fallback={<PageLoading />}><AdminDashboard onBack={() => setShowAdmin(false)} role={adminRole} /></Suspense>;
+  if (adminEntry) {
+    return (
+      <Suspense fallback={<PageLoading />}>
+        {showAdmin
+          ? <AdminDashboard onBack={() => window.location.assign('/')} role={adminRole} />
+          : <AdminLogin onEnter={role => { setAdminRole(role); setShowAdmin(true); }} />}
+      </Suspense>
+    );
   }
 
   // 導覽列是否浮在深色 Hero 之上：只有首頁最頂端才是。
@@ -6839,13 +6757,6 @@ const App: React.FC = () => {
               >
                 隱私權政策
               </button>
-              <span className="text-gray-600" aria-hidden="true">·</span>
-              <button
-                onClick={() => setShowLoginModal(true)}
-                className="flex items-center py-2 text-gray-300 hover:text-temple-gold transition-colors"
-              >
-                <Settings className="w-4 h-4 mr-1" aria-hidden="true" /> 管理員登入
-              </button>
             </div>
           </div>
         </div>
@@ -7058,106 +6969,6 @@ const App: React.FC = () => {
 
       {/* ── 隱私權政策 Modal ── */}
 
-      {showLoginModal && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={handleCloseLoginModal}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-login-title"
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="bg-temple-red px-6 py-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="bg-white/20 p-2 rounded-full">
-                  <Lock className="w-5 h-5 text-white" />
-                </div>
-                <h2 id="admin-login-title" className="text-white text-lg font-bold font-serif tracking-wide">管理員登入</h2>
-              </div>
-              <button
-                onClick={handleCloseLoginModal} aria-label="關閉管理員登入"
-                className="text-white/70 hover:text-white transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <form onSubmit={handleAdminLogin} className="px-6 py-6">
-              <p className="text-gray-500 text-sm mb-5">請輸入管理員帳號與密碼以進入後台管理系統。</p>
-
-              <div className="mb-3">
-                <label htmlFor="admin-email" className="sr-only">管理員電子郵件</label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  value={loginEmail}
-                  onChange={(e) => { setLoginEmail(e.target.value); setLoginError(''); }}
-                  placeholder="管理員電子郵件"
-                  autoComplete="username"
-                  autoFocus
-                  required
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-temple-red focus:border-transparent"
-                />
-              </div>
-
-              <div className="relative mb-2">
-                <label htmlFor="admin-password" className="sr-only">密碼</label>
-                <input
-                  id="admin-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={loginPassword}
-                  onChange={(e) => { setLoginPassword(e.target.value); setLoginError(''); }}
-                  placeholder="密碼"
-                  autoComplete="current-password"
-                  required
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 pr-12 text-gray-800 focus:outline-none focus:ring-2 focus:ring-temple-red focus:border-transparent"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
-              </div>
-
-              {loginError && (
-                <p className="text-red-500 text-sm mb-4 flex items-center gap-1">
-                  <AlertCircle className="w-4 h-4" /> {loginError}
-                </p>
-              )}
-
-              <div className="flex gap-3 mt-5">
-                <button
-                  type="button"
-                  onClick={handleCloseLoginModal}
-                  disabled={loginLoading}
-                  className="flex-1 px-4 py-3 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-50"
-                >
-                  取消
-                </button>
-                <button
-                  type="submit"
-                  disabled={loginLoading}
-                  className="flex-1 px-4 py-3 bg-temple-red text-white rounded-lg hover:bg-[#5C1A04] transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {loginLoading ? (
-                    <span className="flex items-center gap-2"><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>登入中...</span>
-                  ) : (
-                    <><Lock className="w-4 h-4" /> 登入後台</>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

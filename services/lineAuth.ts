@@ -83,15 +83,16 @@ const redirectTarget = (): string => {
 /**
  * 導向 LINE 登入。成功時這支不會回傳——瀏覽器已經離開這一頁了。
  * 回傳的字串是給畫面顯示的錯誤訊息，沒有錯誤就是空字串。
+ * `to: 'admin'`（管理員登入頁）：回到 `/admin`，由 AdminLogin 查權限後直接進後台；工作人員不必再問要不要加好友。
  */
-export const signInWithLine = async (): Promise<string> => {
+export const signInWithLine = async (to: 'member' | 'admin' = 'member'): Promise<string> => {
   try {
     const { error } = await supabase.auth.signInWithOAuth({
       // 自訂供應商不在 supabase-js 的 Provider 列舉裡，型別要繞過
       provider: LINE_PROVIDER as never,
       options: {
-        redirectTo: redirectTarget(),
-        ...(ASK_ADD_FRIEND ? { queryParams: { bot_prompt: 'normal' } } : {}),
+        redirectTo: to === 'admin' ? `${window.location.origin}/admin` : redirectTarget(),
+        ...(ASK_ADD_FRIEND && to === 'member' ? { queryParams: { bot_prompt: 'normal' } } : {}),
       },
     });
     if (!error) return '';

@@ -257,7 +257,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       `報名時間：${when}`,
       '',
       '— 完整資料請到後台查看 —',
-      'https://heshengtan.tw/?admin=1',
+      'https://heshengtan.tw/admin',
     ].join('\n');
 
     const send = await fetch('https://api.resend.com/emails', {

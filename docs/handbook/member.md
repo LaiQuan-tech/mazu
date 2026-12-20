@@ -58,6 +58,7 @@
   **換 Provider 等於所有人的 LINE ID 全部改變**：LINE 的使用者 ID 是**綁 Provider 不是綁 channel**，同一個人在不同 Provider 下拿到不同的 ID。所以重建時已經用 LINE 登入過的帳號會全部對不上——**要換就趁還沒有信眾用的時候換**。附帶好處：同 Provider 之下，登入拿到的 ID 與官方帳號看到的 ID 一致，日後才可能用官方帳號對特定會員推訊息。
   其餘設定：Supabase 自訂供應商 Provider Identifier 填 `line`，**SDK 要呼叫 `custom:line`**（`custom:` 是 Supabase 自己加的前綴）；Configuration Method 選 **Manual configuration**；Issuer `https://access.line.me`、Authorization `https://access.line.me/oauth2/v2.1/authorize`、Token `https://api.line.me/oauth2/v2.1/token`、Userinfo `https://api.line.me/oauth2/v2.1/userinfo`、**JWKS URI 留空**、Scopes `openid, profile`、**Allow users without email 打開**。
   **Userinfo 不可以用 `/v2/profile`**：那支回 LINE 自己的 `userId`／`displayName`，Supabase 要的是標準的 `sub`／`name`／`picture`——這也是 scopes 必須帶 `openid` 的原因。
+  **管理員登入頁也有「用 LINE 登入」**（2026-12-21 廟方）：`signInWithLine('admin')` 回到 `/admin`，`AdminLogin` 開頁時查 `admin_profiles` 決定進不進得去；沒權限會寫明原因，不登出他的會員身分。
   **`redirect_to` 帶 query string 時，Supabase 的 Redirect URLs 要有萬用字元**（`https://heshengtan.tw/**`，兩個星號），否則 `?member=1` 那個網址會被擋掉。
   **最難查的一個坑：自己的程式把網址的 hash 砍掉**（2026-10-13，花了三輪才找到）。supabase-js 預設 implicit flow，登入成功的 token 放在 `#access_token=…` 裡；而 App.tsx 處理 `?member=1` 的那支 effect 重組網址時只接了 pathname 與 query，**等於在 supabase-js 讀到之前把整個 hash 砍掉**。症狀是「繞一圈回來沒登入、沒有任何錯誤訊息、網址乾乾淨淨」，看起來像迴圈——**因為不是錯誤，所以哪裡都查不到**。任何會 `history.replaceState` 的程式都要把 `window.location.hash` 原樣帶回去。
   **`ENABLE_LINE_LOGIN` 是唯一的防線不是保險**（實測）：供應商還沒建好時 `signInWithOAuth` **不回傳錯誤**，而是直接把瀏覽器轉去 Supabase、落在一頁英文 JSON（`Unsupported provider`），`signInWithLine` 裡的錯誤處理完全不會執行。Supabase 那邊確認可登入之前一定要維持 false。

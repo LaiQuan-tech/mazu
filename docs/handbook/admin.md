@@ -3,10 +3,10 @@
 > 2026-11-26 自 CLAUDE.md 原文搬來，未改寫。「上一條／下面」等字眼依原順序；`原 L` 是搬移前行號。
 
 <!-- 原 L114-114 -->
-- 後台入口：`https://heshengtan.tw/?admin=1`（會自動跳管理員登入；`?admin=1` 會讓 `FAHUI_LANDING` 失效，所以這也是收件期間預覽官網首頁的方法）。管理員由 admin_profiles 表控管（信箱不寫進公開 repo）。
+- 後台入口：`https://heshengtan.tw/admin`（`components/AdminLogin.tsx`，2026-12-21 廟方：頁底的「管理員登入」移除，另做登入頁）。**網站上不要再放連結**；舊的 `?admin=1` 進站時換成 `/admin`。`/admin` 在 vercel.json 加 `X-Robots-Tag: noindex`，robots.txt 不列它（列了等於公告網址，爬蟲也讀不到 noindex）。按「返回前台」是整頁換到 `/`。管理員由 admin_profiles 表控管（信箱不寫進公開 repo）。
 
 <!-- 原 L115-115 -->
-- **後台按重新整理會留在後台**（2026-11-17 廟方：「後台網頁按重新整理後，就會直接導去前端首頁，這其實蠻困擾的」）。原本後台只是 App 記憶體裡的 `showAdmin`，重新整理就歸零（Supabase 的登入其實還在）。現在進後台時網址補 `?admin=1`、離開後台或登出就拿掉；帶著 `?admin=1` 進站先 `getSession()` 再查 `admin_profiles`，是管理員就直接進後台，不是才跳登入框（檢查那一瞬間 `adminBooting` 顯示載入中，免得先閃一下首頁）。**權限每次都回資料庫查，沒有記在瀏覽器**。後台停在哪一頁記在 `sessionStorage.admin_tab`（只屬於這個分頁），讀回來會先確認這個角色看得到。
+- **後台按重新整理會留在後台**（2026-11-17 廟方：「後台網頁按重新整理後，就會直接導去前端首頁，這其實蠻困擾的」）。原本後台只是 App 記憶體裡的 `showAdmin`，重新整理就歸零（Supabase 的登入其實還在）。【2026-12-21 起改由 /admin 頁負責，下面的 adminBooting 已移除】現在進後台時網址補 `?admin=1`、離開後台或登出就拿掉；帶著 `?admin=1` 進站先 `getSession()` 再查 `admin_profiles`，是管理員就直接進後台，不是才跳登入框（檢查那一瞬間 `adminBooting` 顯示載入中，免得先閃一下首頁）。**權限每次都回資料庫查，沒有記在瀏覽器**。後台停在哪一頁記在 `sessionStorage.admin_tab`（只屬於這個分頁），讀回來會先確認這個角色看得到。
 
 <!-- 原 L121-122 -->
 - **Deploy Hook 與 `/api/republish`**：後台「重新發布」按鈕會打 `api/republish.ts`，那支再去打 Vercel 的 Deploy Hook。**Hook 網址存在 Vercel 的 `VERCEL_DEPLOY_HOOK_URL`（Production，加密），刻意不加 `VITE_` 前綴**——加了會被 Vite 內嵌進前端 JS，等於把「觸發正式站部署」的權限公開給所有人。授權是把登入者的 Supabase token 丟去讀 `admin_profiles`，該表 RLS 只讓人讀自己那一列，非管理員必然拿到空陣列 → 403。實測：沒帶 token 401、假 token 401、GET 405、前端 bundle 與 git 都找不到那串網址。
