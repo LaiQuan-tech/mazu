@@ -915,14 +915,24 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
         {days.map((d, di) => {
           const f = fmt(d.date);
           const sel = di === listDay;
+          // 淨灘報名放在那一天的日期後面，不放標題區（2026-12-21 廟方：「這樣比較清爽」）；那一場截止就不出現
+          const cleanup = cleanupSessions.some(c => cleanupRecruiting(c.key) && c.date === d.date);
           return (
             <li key={d.date} id={`tour-day-${di}`} className={`relative pl-10 pr-2 py-2.5 rounded-xl ${sel ? 'ring-1 ring-temple-gold/50' : ''}`} style={sel ? { background: '#FFF6E2' } : undefined}>
               {di < days.length - 1 && <span className="absolute left-[13px] top-10 -bottom-3 border-l-2 border-dashed border-temple-red/30" aria-hidden="true" />}
               <span className="mourning-keep absolute left-0 top-2.5 w-7 h-7 rounded-full bg-temple-red text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">{di + 1}</span>
-              <button type="button" onClick={() => showDay(di)} className="flex items-center gap-2 mb-1.5 text-left">
+              <div className="flex flex-wrap items-center gap-x-3 mb-1.5">
+              <button type="button" onClick={() => showDay(di)} className="flex items-center gap-2 text-left">
                 <span className="font-bold text-temple-dark font-serif">{f.m}/{f.d}（{f.w}）</span>
                 {di === today && <span className="mourning-keep px-2 py-0.5 rounded-full bg-temple-red text-white text-xs">今天</span>}
               </button>
+              {cleanup && (
+                <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }}
+                  className="inline-flex items-center gap-0.5 min-h-[44px] -my-2.5 text-sm font-bold text-sky-800 underline underline-offset-4">
+                  淨灘志工報名<ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </a>
+              )}
+              </div>
               {d.note && <p className="text-xs text-gray-500 mb-1.5">{d.note}</p>}
               <ul className="flex flex-wrap gap-1.5">
                 {d.stops.map((st, si) => (
@@ -1029,9 +1039,10 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
   /** 標題與說明放在面板裡（一般網頁的寫法），地圖上不放標題 */
   const summary = (
     <div>
-      <div className="flex flex-wrap items-center gap-x-1">
-        <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
-        <ShareTour className="w-11 h-11 -my-2 text-temple-red hover:bg-temple-gold/15" />
+      <div className="flex flex-wrap items-center">
+        {/* 手機展開行程時右邊多了「回到地圖」，標題縮一級，分享圖示才不會被擠到下一行 */}
+        <h1 className={`${!wide && sheetOpen ? 'text-lg' : 'text-xl'} sm:text-2xl font-bold text-temple-dark font-serif`}>2027 承心環島路線圖</h1>
+        <ShareTour className="w-10 h-11 -my-2 text-temple-red hover:bg-temple-gold/15" />
       </div>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
@@ -1049,12 +1060,6 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           {liveNow.end ? '今日行程已圓滿' : `已抵達 ${liveNow.stop}`}
           <span className="text-gray-400">・{hmTaipei(liveNow.at)}</span>
         </p>
-      )}
-      {cleanupRecruiting() && (
-        <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }} onPointerDown={e => e.stopPropagation()}
-          className="mt-1 inline-flex items-center gap-0.5 min-h-[32px] text-sm font-bold text-sky-800 underline underline-offset-4">
-          淨灘志工報名<ChevronRight className="w-4 h-4" aria-hidden="true" />
-        </a>
       )}
     </div>
   );
@@ -1326,12 +1331,12 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
                 aria-label={sheetOpen ? '收起' : '展開全部行程'} className="w-full pt-2 pb-2 flex justify-center">
                 <span className="w-10 h-1 rounded-full bg-gray-300" aria-hidden="true" />
               </button>
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
                 {summary}
                 {/* 展開時明確的「回到地圖」（2026-12-13 廟方：看完行程要收折看地圖，在手機上不順手、找不到回去的地方） */}
                 {sheetOpen && (
                   <button type="button" onClick={() => setSheetOpen(false)}
-                    className="mourning-keep shrink-0 inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-temple-red text-white text-sm font-bold shadow">
+                    className="mourning-keep shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full bg-temple-red text-white text-sm font-bold shadow">
                     <MapIcon className="w-4 h-4" aria-hidden="true" />回到地圖
                   </button>
                 )}
