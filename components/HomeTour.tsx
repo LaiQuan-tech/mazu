@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
 import tour from '../content/island-tour.json';
-import { getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
+import { gpsResting, getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 import PhotoBox from './TourPhotoBox';
 import Clothespin from './Clothespin';
 import { ymdTaipei } from '../services/tourSeason';
@@ -122,10 +122,10 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
     status = '今日行程圓滿結束';
     at = pinOf(stops[stops.length - 1]) ?? at;
   } else if (g && 'near' in g) {
-    status = `${hm(g.at)} 在 ${g.near} 附近`;
+    status = `${gpsResting(g.at) ? '最後位置：' : ''}${hm(g.at)} 在 ${g.near} 附近`;
     at = pinOf(g.near) ?? at;
   } else if (g && 'to' in g) {
-    status = `${hm(g.at)} 前往 ${g.to} 途中`;
+    status = `${gpsResting(g.at) ? '最後位置：' : ''}${hm(g.at)} 前往 ${g.to} 途中`;
     const a = pinOf(g.from), b = pinOf(g.to);
     if (a && b) at = { x: a.x + (b.x - a.x) * g.f, y: a.y + (b.y - a.y) * g.f, stops: [] };
   } else if (c?.stop && done >= 0) {

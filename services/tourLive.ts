@@ -39,6 +39,11 @@ export async function getTourGps(): Promise<TourGps | null> {
   return error || !data ? null : data as TourGps;
 }
 
+/** 這個位置是停著不動的「最後位置」，不是現在（晚上八點到早上五點，或超過 75 分鐘沒有新的） */
+export const gpsResting = (at: string): boolean => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hour12: false }).format(new Date()));
+  return hour >= 20 || hour < 5 || Date.now() - Date.parse(at) > 75 * 60000;
+};
 export type TourGpsStatus = {
   key: string | null; total: number; live: TourGps | null;
   last: { at: string; acc: number | null; batt: number | null; near: string | null; near_since: string | null } | null;
@@ -48,7 +53,10 @@ export async function getTourGpsStatus(): Promise<TourGpsStatus> {
   if (devGps()) return { key: null, total: 1, live: await getTourGps(), last: null, closest: null };
   const { data, error } = await supabase.rpc('tour_gps_status');
   if (error) throw error;
-  return data as TourGpsStatus;
+  const st = data as TourGpsStatus;
+  // live 只有「此刻」；晚上八點後、停車休息時信眾看到的是停在最後的位置（tour_gps_hold_2026_12.sql），後台與預覽要一致
+  if (!st.live) st.live = await getTourGps().catch(() => null);
+  return st;
 }
 export async function tourGpsClear(): Promise<void> {
   const { error } = await supabase.rpc('tour_gps_clear');

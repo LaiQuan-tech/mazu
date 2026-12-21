@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin
 import { cleanupDay, cleanupRecruiting, cleanupSessions } from '../services/volunteer';
 import tour from '../content/island-tour.json';
 import PhotoBox from './TourPhotoBox';
+import ShareTour from './ShareTour';
 import { getLineUrl, trackLine } from '../services/lineLink';
-import { getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
+import { getTourCheckins, gpsResting, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 
 /**
  * 2027 承心環島路線（/island-tour）。歷程（都是 2026-12-12 廟方）：
@@ -241,13 +242,17 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           if (last !== -1 - gi) { last = -1 - gi; showDay(gi); }
           return;
         }
+        // 有收到手機位置卻不顯示時講原因（2026-12-21 廟方晚上看：「媽祖怎麼不會動了」）。規則見 tour_gps_2026_12.sql 的 tour_gps_view
+        const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hour12: false }).format(new Date()));
+        const why = !st?.last ? '' : hour >= 20 || hour < 5 ? '晚上 8 點到早上 5 點不更新車子位置，明早出發後會再動。'
+          : `現在不顯示車子位置（最後收到 ${hmTaipei(st.last.at)}）：還在出發地附近、停在宮廟以外的地方，或已走完最後一站。`;
         const at = recent.find(c => c.stop_name !== TOUR_END);
         // 和聖壇第一天和最後一天都有，打卡只記站名：看它前一站是不是在後半段
         const prev = recent.find(c => c.stop_name !== TOUR_END && c.stop_name !== HOME);
         const di = !at ? undefined : at.stop_name === HOME && (daysOf.get(prev?.stop_name ?? '')?.[0] ?? 0) > days.length / 2
           ? days.length - 1 : daysOf.get(at.stop_name)?.[0];
-        if (!at || di === undefined) { setLive(null); setToday(null); setPreviewNote('還沒有測試打卡，請先到後台按「抵達」'); return; }
-        setPreviewNote('只有登入的管理員看得到');
+        if (!at || di === undefined) { setLive(null); setToday(null); setPreviewNote(why || '還沒有測試打卡，請先到後台按「抵達」'); return; }
+        setPreviewNote(`${why}只有登入的管理員看得到`);
         setLive({ checkin: recent[0].stop_name === TOUR_END ? { end: true, at: recent[0].checked_at } : { stop: at.stop_name, at: at.checked_at } });
         setToday(di);
         // 有新的打卡才把畫面帶過去，不然看別天會一直被拉回來
@@ -1032,8 +1037,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       {gpsNow ? (
         <p className="mt-1 text-sm text-gray-700" role="status">
           <span className="mourning-keep inline-block mr-1.5 align-middle w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
-          {gpsNow.near ? `在 ${gpsNow.near} 附近` : `前往 ${gpsNow.road!.to} 途中`}
-          <span className="text-gray-500">・{hmTaipei(gpsNow.at)} 的位置</span>
+          {gpsResting(gpsNow.at) && '最後位置：'}{gpsNow.near ? `在 ${gpsNow.near} 附近` : `前往 ${gpsNow.road!.to} 途中`}
+          <span className="text-gray-500">・{hmTaipei(gpsNow.at)}{gpsResting(gpsNow.at) ? '' : ' 的位置'}</span>
         </p>
       ) : liveNow && (
         <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gray-700" role="status">
@@ -1048,6 +1053,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           淨灘志工報名<ChevronRight className="w-4 h-4" aria-hidden="true" />
         </a>
       )}
+      <ShareTour />
     </div>
   );
 

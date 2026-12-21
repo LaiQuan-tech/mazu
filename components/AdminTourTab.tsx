@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Camera, Check, ExternalLink, Flag, MapPin, RefreshCw, Smartphone, Trash2, Undo2 } from 'lucide-react';
 import tour from '../content/island-tour.json';
+import { ymdTaipei } from '../services/tourSeason';
 import { TOUR_END, getTourCheckins, tourCheckin, tourCheckinUndo, tourClearAll, TourCheckins, TourPhoto, getTourPhotos, uploadTourPhoto, deleteTourPhoto, clearTestPhotos, tourPhotoUrl, TourGpsStatus, getTourGpsStatus, ownTracksLink, tourGpsClear } from '../services/tourLive';
 
 type Day = { date: string; stops: { name: string }[] };
@@ -163,7 +164,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                 <p className={gpsMin! > 60 ? 'text-red-700 font-bold' : ''}>最後回報：{hm(gps.last.at)}（{gpsMin! < 1 ? '剛剛' : gpsMin! < 60 ? `${gpsMin} 分鐘前` : `${Math.floor(gpsMin! / 60)} 小時 ${gpsMin! % 60} 分鐘前，請檢查手機`}）</p>
                 {gps.closest && <p>離「{gps.closest.name}」約 {gps.closest.m < 1000 ? `${gps.closest.m} 公尺` : `${(gps.closest.m / 1000).toFixed(1)} 公里`}（直線）</p>}
                 {gps.last.batt !== null && <p className={gps.last.batt < 30 ? 'text-red-700 font-bold' : ''}>手機電量 {gps.last.batt}%</p>}
-                <p className="text-gray-500">信眾現在看到：{!gps.live ? '不顯示位置' : 'near' in gps.live ? `在 ${gps.live.near} 附近` : `前往 ${gps.live.to} 途中`}</p>
+                <p className="text-gray-500">信眾現在看到：{!gps.live || ymdTaipei(gps.live.at) !== ymdTaipei() ? '不顯示位置' : 'near' in gps.live ? `在 ${gps.live.near} 附近` : `前往 ${gps.live.to} 途中`}</p>
               </div>
             )}
             <details className="mt-3">
