@@ -100,6 +100,7 @@
   - **晚上八點後停在最後位置**（2026-12-21 廟方）：`get_tour_gps()` 改呼叫 `tour_gps_shown()`（`tour_gps_hold_2026_12.sql`），沒有即時位置時回「最後一次對外顯示過的內容」；規則本身仍在 `tour_gps_view()`，要改顯示條件改那支。畫面用 `gpsResting()` 加上「最後位置：」。
   - **環島頁與首頁環島區的分享圖示**（2026-12-21 廟方：只要一個 icon，不要文字按鈕）：`components/ShareTour.tsx`，手機用系統分享，其他展開 LINE／臉書／複製。網址固定是乾淨的 `/island-tour`，不可帶出 `?preview=1`。同日試車頁（`?preview=1`）在看不到車子時會寫原因。
   - **保母車 GPS**（2026-12-17）：手機放保母車全程跟（1/4 蘇澳→花蓮也留在車上走蘇花），裝 OwnTracks（HTTP 模式）→ `/api/tour-gps`（跟 `api/keepalive.ts` 共用，12 支函式已滿）→ `tour_gps_push`。規則都在 `supabase/migrations/tour_gps_2026_12.sql` 檔頭：對外延遲 15 分鐘、只回「哪兩站之間走了幾成」、**經緯度不出資料庫**、晚上與離開住宿 2 公里內不顯示、3 天自動刪。
+  - **手機 15 分鐘回報一次**（2026-12-21 廟方：每分鐘太耗電）：`ownTracksLink()` 的時間與距離要一起改（iPhone 是「任一達到就傳」）。改了之後手機要**重新匯入設定**才生效。停不到 15 分鐘的站可能漏記，靠打卡補。GPS 本身仍全程開著（OwnTracks 移動模式固定用最高精度），省下的主要是傳輸，車充還是要插。
   - **OwnTracks iOS 26.2.3 起預設不准用連結匯入設定**（2026-12-21 踩到，錯誤是「URI or file configuration not allowed」）：要先在 i → Settings → Remote Control 打開 Allow external configuration。這個開關不能用連結改，只能在手機上按。
     - 地圖是手繪的，媽祖照比例站在兩站圖釘的連線上，不是真實座標。**位置只在官網看，不連去 Google 地圖**（同日廟方：「要把流量都倒在官網」）。
     - 到站只在後台提醒「到了嗎」，不自動打卡。打卡比 GPS 新而且在同一站或更後面時，以打卡為準。

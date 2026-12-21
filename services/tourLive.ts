@@ -65,12 +65,15 @@ export async function tourGpsClear(): Promise<void> {
 
 /**
  * 手機上點一下就把 OwnTracks 設好的連結（內含密碼，只能出現在後台）。
- * monitoring 2＝持續回報（耗電，所以手機要插車充）；1＝移動較遠才回報。
+ * monitoring 2＝持續回報（GPS 一直開著，手機要插車充）；1＝移動較遠才回報。
+ * 2026-12-21 廟方改成 15 分鐘一次（原本 60 秒）。iPhone 是「滿 locatorInterval 秒**或**移動 locatorDisplacement 公尺」就回報，
+ * 兩個要一起改：距離留 100 公尺的話，開車時幾秒就傳一次。5 公里約是單車騎 15 分鐘。
+ * 代價：在宮廟停不到 15 分鐘可能沒記到（模擬：停 10 分鐘約漏兩成，停 15 分鐘以上不漏），要靠後台打卡補。
  */
 export function ownTracksLink(key: string): string {
   const cfg = {
     _type: 'configuration', mode: 3, url: 'https://heshengtan.tw/api/tour-gps', auth: true, username: 'tour', password: key,
-    deviceId: 'van', tid: 'HS', monitoring: 2, locatorInterval: 60, moveModeLocatorInterval: 60, locatorDisplacement: 100, ping: 15,
+    deviceId: 'van', tid: 'HS', monitoring: 2, locatorInterval: 900, moveModeLocatorInterval: 900, locatorDisplacement: 5000, ping: 15,
   };
   return `owntracks:///config?inline=${encodeURIComponent(btoa(JSON.stringify(cfg)))}`;
 }

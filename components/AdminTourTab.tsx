@@ -173,7 +173,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                 <li>用那支手機安裝免費的 OwnTracks，打開一次，位置權限選「永遠允許」。</li>
                 <li>先打開匯入開關（新版預設關閉）：OwnTracks 左上角 <b>i</b> → Settings → 最下面 Remote Control → 打開第一個「Allow external configuration」，跳出警告選同意，再退回地圖。沒開會出現「URI or file configuration not allowed」。</li>
                 <li>在那支手機登入後台、回到這一頁，按下面的按鈕，OwnTracks 會問要不要匯入設定，選同意。完成後把剛才的開關關回去。</li>
-                <li>手機插著車充，不要把 OwnTracks 滑掉關閉，也不要開省電模式。</li>
+                <li>手機插著車充，不要把 OwnTracks 滑掉關閉，也不要開省電模式。大約每 15 分鐘回報一次；停不到 15 分鐘的宮廟請按打卡。</li>
               </ol>
               {gps.key && <a href={ownTracksLink(gps.key)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-temple-red text-white font-bold px-4 py-2.5"><Smartphone className="w-4 h-4" />把設定帶進 OwnTracks</a>}
               <p className="text-xs text-gray-500 mt-2">按鈕裡含密碼，不要截圖或轉傳連結。晚上 8 點到早上 5 點、離開住宿地 2 公里內，信眾都看不到位置。位置紀錄 3 天後自動刪除。</p>
