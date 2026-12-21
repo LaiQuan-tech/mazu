@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
 import tour from '../content/island-tour.json';
+import ShareTour from './ShareTour';
 import { gpsResting, getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 import PhotoBox from './TourPhotoBox';
 import Clothespin from './Clothespin';
@@ -207,14 +208,17 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
           </>
         )}
 
-        <button
-          type="button"
-          onClick={onOpen}
-          className="tap mt-6 inline-flex items-center gap-2 rounded-full bg-[#7C5C1E] text-white font-bold text-lg px-7 py-3 shadow-lg hover:bg-[#5C4310] transition-colors"
-        >
-          {going ? '看媽祖走到哪裡' : '看環島路線'}
-          <ChevronRight className="w-5 h-5" aria-hidden="true" />
-        </button>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="tap inline-flex items-center gap-2 rounded-full bg-[#7C5C1E] text-white font-bold text-lg px-7 py-3 shadow-lg hover:bg-[#5C4310] transition-colors"
+          >
+            {going ? '看媽祖走到哪裡' : '看環島路線'}
+            <ChevronRight className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <ShareTour className="w-[52px] h-[52px] border-2 border-[#7C5C1E] text-[#7C5C1E] hover:bg-white/40" />
+        </div>
         {cleanupRecruiting() && (
           <a href="/beach-cleanup" onClick={e => { e.preventDefault(); onCleanup(); }}
             className="mt-4 flex w-fit items-center gap-1 min-h-[44px] text-lg font-bold underline decoration-2 underline-offset-4 hover:text-[#7C5C1E]">

@@ -1,5 +1,5 @@
 /**
- * 環島頁的「分享給親友」（2026-12-21 廟方：「加一個分享連結，讓信眾協助好分享」）。
+ * 環島頁與首頁環島區的分享圖示（2026-12-21 廟方：「加一個分享連結，讓信眾協助好分享」「改成一個 icon 即可」）。
  * 手機叫出系統的分享選單；沒有的（桌機、LINE 內建瀏覽器）就在原地展開 LINE／臉書／複製連結。
  * 網址寫死乾淨的正式網址：目前網址可能帶 ?preview=1、?day=，不能跟著轉出去。
  */
@@ -11,7 +11,8 @@ const URL_ = 'https://heshengtan.tw/island-tour';
 const TEXT = '和聖壇媽祖 2027 承心環島，1/3 從台北出發，單車環島、彎腰淨灘。一起看媽祖走到哪裡：';
 const item = 'inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-sm font-bold border';
 
-const ShareTour: React.FC = () => {
+/** 只有一個圖示；外層要是 flex flex-wrap，展開的選項才會換到下一行 */
+const ShareTour: React.FC<{ className: string }> = ({ className }) => {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -26,15 +27,16 @@ const ShareTour: React.FC = () => {
     catch { window.prompt('請複製這個網址', URL_); }
   };
 
+  // 按下去按鈕旁沒位置放三個選項：外層用 flex-wrap，選項自己佔一整行
+  const stop = (e: React.PointerEvent) => e.stopPropagation();   // 環島頁手機的面板上緣可以拖拉，按這裡不要被當成拖拉
   return (
-    // 手機的面板上緣可以拖拉，按這裡不要被當成拖拉
-    <div className="mt-2" onPointerDown={e => e.stopPropagation()}>
-      <button type="button" onClick={share} aria-expanded={open}
-        className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-temple-red text-white text-sm font-bold active:scale-95 transition-transform">
-        <Share2 className="w-4 h-4" aria-hidden="true" />分享給親友
+    <>
+      <button type="button" onClick={share} onPointerDown={stop} aria-expanded={open} aria-label="分享環島給親友" title="分享給親友"
+        className={`shrink-0 inline-flex items-center justify-center rounded-full active:scale-95 transition ${className}`}>
+        <Share2 className="w-5 h-5" aria-hidden="true" />
       </button>
       {open && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="basis-full mt-2 flex flex-wrap gap-2" onPointerDown={stop}>
           <a className={`${item} bg-[#06C755] border-[#06C755] text-white`} target="_blank" rel="noopener noreferrer"
             href={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(URL_)}&text=${encodeURIComponent(TEXT)}`}>
             <LineIcon className="w-5 h-5" />LINE
@@ -49,7 +51,7 @@ const ShareTour: React.FC = () => {
           </button>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

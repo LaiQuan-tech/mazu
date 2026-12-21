@@ -1029,7 +1029,10 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
   /** 標題與說明放在面板裡（一般網頁的寫法），地圖上不放標題 */
   const summary = (
     <div>
-      <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
+      <div className="flex flex-wrap items-center gap-x-1">
+        <h1 className="text-xl sm:text-2xl font-bold text-temple-dark font-serif">2027 承心環島路線圖</h1>
+        <ShareTour className="w-11 h-11 -my-2 text-temple-red hover:bg-temple-gold/15" />
+      </div>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
       <p className="text-sm text-temple-red font-bold mt-0.5">承願而行，參拜 {templeCount} 間宮廟、{cleanupCount} 場淨灘</p>
       {PREVIEW && previewNote && <p className="mt-1 text-sm font-bold text-amber-700" role="status">測試預覽・{previewNote}</p>}
@@ -1053,7 +1056,6 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           淨灘志工報名<ChevronRight className="w-4 h-4" aria-hidden="true" />
         </a>
       )}
-      <ShareTour />
     </div>
   );
 

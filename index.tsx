@@ -1,6 +1,9 @@
 import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { installAssetRecovery } from './services/assetRecovery';
+
+installAssetRecovery();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
