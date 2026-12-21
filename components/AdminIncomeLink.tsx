@@ -23,6 +23,8 @@ import {
   VoucherDirection, VoucherItemData, VoucherRecord, VoucherStatus,
 } from '../types';
 import IncomeItemPicker from './IncomeItemPicker';
+import { AdvanceDraftFields, draftError } from './AdvanceList';
+import { addAdvances, type AdvanceDraft } from '../services/advances';
 import { isThanksRelative, thanksOwnerOf, type ThanksSource } from './AdminThanks';
 
 const nt = (n: number) => `NT$ ${n.toLocaleString()}`;
@@ -143,10 +145,14 @@ export const localDayOf = (iso: string): string => {
 
 export const ManualEntryDialog: React.FC<{
   direction: VoucherDirection; onClose: () => void; onSaved: () => void;
-}> = ({ direction, onClose, onSaved }) => {
+  /** 支出才有：廟方先代墊、之後要跟人收（SQL 還沒跑時不顯示） */
+  canAdvance?: boolean;
+}> = ({ direction, onClose, onSaved, canAdvance = false }) => {
   const isIncome = direction === 'income';
   const title = isIncome ? '新增其他收入' : '新增支出';
   const [f, setF] = useState({ date: todayLocal(), summary: '', name: '', amount: '', paid: true });
+  const [advance, setAdvance] = useState(false);
+  const [people, setPeople] = useState<AdvanceDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async (e: React.FormEvent) => {
@@ -154,11 +160,19 @@ export const ManualEntryDialog: React.FC<{
     const amount = Number(f.amount);
     if (!f.summary.trim()) { setError('請填寫項目'); return; }
     if (!Number.isInteger(amount) || amount <= 0) { setError('金額請填大於 0 的整數'); return; }
+    if (advance) {
+      const err = draftError(people);
+      if (err) { setError(err); return; }
+      const over = people.reduce((s, p) => s + p.amount, 0) - amount;
+      if (over > 0 && !confirm(`要收回的金額比這筆支出多 ${nt(over)}，確定嗎？`)) return;
+    }
     setBusy(true); setError('');
     try {
-      await createFilledVoucher(direction, f.date, f.summary, f.paid ? 'confirmed' : 'draft', '', [{
+      const id = await createFilledVoucher(direction, f.date, f.summary, f.paid ? 'confirmed' : 'draft', '', [{
         seq: 1, accountId: null, summary: f.summary, amount, applicant: f.name, sourceTable: null, sourceId: null,
       }]);
+      // 名單沒存成就作廢這筆支出，免得留下一筆看不出要跟誰收的代墊
+      if (advance) try { await addAdvances(id, people); } catch (e) { await voidVoucher(id).catch(() => {}); throw e; }
       onSaved(); onClose();
     } catch (err) { console.error(err); setError('儲存失敗，請稍後再試。'); setBusy(false); }
   };
@@ -186,6 +200,12 @@ export const ManualEntryDialog: React.FC<{
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={f.paid} onChange={e => setF({ ...f, paid: e.target.checked })} className="rounded border-gray-300" />
           {isIncome ? '已經收到款項' : '已經付款'}</label>
+        {canAdvance && !isIncome && <>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={advance} onChange={e => setAdvance(e.target.checked)} className="rounded border-gray-300" />
+            廟方先代墊，之後要跟人收</label>
+          {advance && <AdvanceDraftFields total={Number(f.amount) || 0} rows={people} onChange={setPeople} />}
+        </>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy}
           className="w-full py-2.5 rounded-xl bg-temple-red text-white font-medium hover:bg-[#5C4310] disabled:opacity-50">

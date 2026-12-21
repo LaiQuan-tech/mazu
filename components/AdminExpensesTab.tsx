@@ -10,6 +10,8 @@ import { FileText, Plus, Search } from 'lucide-react';
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { VoucherRecord, NO_PROOF, isNoProof } from '../types';
 import { ManualEntryDialog } from './AdminIncomeLink';
+import { AdvanceDialog, UnpaidPanel, type UnpaidRow } from './AdvanceList';
+import { getAdvances, type Advance } from '../services/advances';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 
@@ -20,7 +22,10 @@ const dateCls = 'px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-7
 const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => {
   const [vouchers, setVouchers] = useState<VoucherRecord[]>([]);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
-  const [pay, setPay] = useState<'pending' | 'paid' | 'all'>('all');
+  const [pay, setPay] = useState<'pending' | 'paid' | 'all' | 'owed'>('all');
+  /** 代墊名單。null＝資料庫還沒開通，整個功能不顯示 */
+  const [advances, setAdvances] = useState<Advance[] | null>(null);
+  const [listOf, setListOf] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [search, setSearch] = useState('');
@@ -31,7 +36,8 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
 
   const load = useCallback(async () => {
     try {
-      setVouchers(await getVouchers()); setState('ok');
+      const [vs, as] = await Promise.all([getVouchers(), getAdvances()]);
+      setVouchers(vs); setAdvances(as); setState('ok');
     } catch { setState('error'); }
   }, []);
   useEffect(() => { void load(); }, [load, refreshKey]);
@@ -47,6 +53,21 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
     return rows.filter(r => (!from || r.date >= from) && (!to || r.date <= to)
       && (!q || [r.name, r.summary, r.voucher.voucherNo].some(t => t.toLowerCase().includes(q))));
   }, [rows, from, to, search]);
+  const advOf = useMemo(() => {
+    const m = new Map<string, Advance[]>();
+    for (const a of advances ?? []) m.set(a.voucherId, [...(m.get(a.voucherId) ?? []), a]);
+    return m;
+  }, [advances]);
+  /** 還沒還的人。搜尋也找得到欠款人的名字；作廢的支出不算 */
+  const owed = useMemo<UnpaidRow[]>(() => {
+    const q = search.trim().toLowerCase();
+    return vouchers.filter(v => v.direction === 'expense' && v.status !== 'void'
+      && (!from || v.voucherDate >= from) && (!to || v.voucherDate <= to))
+      .flatMap(v => (advOf.get(v.id) ?? []).filter(a => !a.paidOn)
+        .map(a => ({ ...a, item: v.summary || v.items[0]?.summary || v.voucherNo, date: v.voucherDate })))
+      .filter(a => !q || [a.name, a.item].some(t => t.toLowerCase().includes(q)));
+  }, [vouchers, advOf, from, to, search]);
+  const listVoucher = vouchers.find(v => v.id === listOf);
   const shown = scoped.filter(r => pay === 'all' || r.paid === (pay === 'paid'));
   const sum = (xs: typeof rows) => xs.reduce((s, r) => s + r.amount, 0);
   const pending = scoped.filter(r => !r.paid);
@@ -63,11 +84,12 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${advances ? 'lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
         {[
           { label: '待付款', value: nt(sum(pending)), note: `${pending.length} 筆`, cls: 'text-yellow-700' },
           { label: '已付款', value: nt(sum(scoped) - sum(pending)), note: '', cls: 'text-green-600' },
           { label: '全部支出', value: nt(sum(scoped)), note: '含待付款', cls: 'text-temple-red' },
+          ...(advances ? [{ label: '代墊未收', value: nt(owed.reduce((s, a) => s + a.amount, 0)), note: `${new Set(owed.map(a => a.name.trim())).size} 人還沒還`, cls: 'text-red-700' }] : []),
         ].map(c => (
           <div key={c.label} className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm">
             <p className="text-sm text-gray-500 mb-1">{c.label}</p>
@@ -79,8 +101,9 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
         <div className="p-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
-          <div className="flex gap-1">
-            {([['all', '全部'], ['pending', `待付款 ${pending.length}`], ['paid', '已付款']] as const).map(([k, label]) => (
+          <div className="flex flex-wrap gap-1">
+            {([['all', '全部'], ['pending', `待付款 ${pending.length}`], ['paid', '已付款'],
+              ...(advances ? [['owed', `代墊未收 ${owed.length}`] as const] : [])] as const).map(([k, label]) => (
               <button key={k} onClick={() => setPay(k)}
                 className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${pay === k ? 'bg-temple-red text-white' : 'text-gray-500 hover:bg-gray-100'}`}>{label}</button>
             ))}
@@ -93,7 +116,7 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
           </div>
           <div className="relative flex-1 min-w-[180px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋項目、申請人、單號"
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder={pay === 'owed' ? '搜尋姓名、項目' : '搜尋項目、申請人、單號'}
               className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:border-temple-red" />
           </div>
           <button onClick={() => setAdding(true)}
@@ -101,6 +124,7 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
             <Plus className="w-4 h-4" aria-hidden="true" />新增支出
           </button>
         </div>
+        {pay === 'owed' ? <UnpaidPanel rows={owed} onOpen={setListOf} onChanged={load} /> : <>
         <div className="overflow-x-auto">
           <table className="admin-table w-full text-sm">
             <thead><tr className="border-b border-gray-100 bg-gray-50 text-left">
@@ -118,7 +142,11 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
                   <td data-label="項目" className="px-5 py-3 text-gray-800 font-medium">{r.summary || <span className="admin-empty text-gray-300" aria-label="無">—</span>}</td>
                   <td data-label="申請人" className="px-5 py-3 text-gray-600 whitespace-nowrap">{r.name || <span className="admin-empty text-gray-300" aria-label="無">—</span>}</td>
                   <td data-label="金額" className="px-5 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">{nt(r.amount)}</td>
-                  <td data-label="狀態" className="px-5 py-3 whitespace-nowrap">{r.paid && <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">已付款</span>}</td>
+                  <td data-label="狀態" className="px-5 py-3 whitespace-nowrap">{r.paid && <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">已付款</span>}
+                    {(() => {
+                      const left = (advOf.get(r.voucher.id) ?? []).filter(a => !a.paidOn);
+                      return left.length > 0 && <span className="block mt-1 text-xs text-red-700">{left.length} 人未還 {nt(left.reduce((s, a) => s + a.amount, 0))}</span>;
+                    })()}</td>
                   <td data-label="操作" className="px-5 py-3 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <button onClick={() => toggle(r)} disabled={busy === r.voucher.id}
@@ -130,6 +158,12 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
                         {r.voucher.voucherNo}
                         {r.voucher.attachments.length > 0 && <><FileText className="w-3.5 h-3.5" aria-hidden="true" />{r.voucher.attachments.length}</>}
                       </button>
+                      {advances && (
+                        <button onClick={() => setListOf(r.voucher.id)} title="廟方代墊：要跟誰收、誰還了"
+                          className="px-2.5 py-1.5 rounded-lg text-xs border border-gray-200 text-gray-600 hover:bg-gray-50">
+                          {advOf.has(r.voucher.id) ? `代墊 ${advOf.get(r.voucher.id)!.filter(a => a.paidOn).length}/${advOf.get(r.voucher.id)!.length} 已還` : '加代墊名單'}
+                        </button>
+                      )}
                       {isNoProof(r.voucher.note) && <span className="text-xs text-gray-500">{NO_PROOF}</span>}
                     </div>
                   </td>
@@ -144,10 +178,12 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
             <p className="text-sm font-semibold text-gray-700">篩選合計：{nt(sum(shown))}</p>
           </div>
         )}
+        </>}
       </div>
       <p className="text-xs text-gray-400">點單號可以修改、上傳發票、列印傳票或作廢。</p>
 
-      {adding && <ManualEntryDialog direction="expense" onClose={() => setAdding(false)} onSaved={load} />}
+      {adding && <ManualEntryDialog direction="expense" canAdvance={!!advances} onClose={() => setAdding(false)} onSaved={load} />}
+      {listVoucher && <AdvanceDialog key={listVoucher.id} voucher={listVoucher} rows={advOf.get(listVoucher.id) ?? []} onClose={() => setListOf('')} onChanged={load} />}
       {editing && <VoucherEditor voucher={editing} onClose={() => setEditing(null)} onSaved={load}
         onPrint={v => { setEditing(null); setPrinting(v); }} />}
       {printing && <VoucherPrint voucher={printing} onDone={() => setPrinting(null)} />}

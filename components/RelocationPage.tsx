@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, HeartHandshake } from 'lucide-react';
 import BankInfoBox, { BANK_RELOCATION } from './BankInfoBox';
 import LineLinkCard from './LineLinkCard';
@@ -9,6 +9,7 @@ import { getAboutSections, getRelocationPlans, getRelocationReport, getSiteImage
 import { sendDonationThanks } from '../services/notifyConfirm';
 import { AboutSection, DonationType, RelocationPlan } from '../types';
 import { isValidPhone, PHONE_FORMAT_HINT } from '../services/phone';
+import { ANCESTOR_GENDERS, isAncestor } from '../lib/ancestor';
 import LineLoginHint from './LineLoginHint';
 
 /** 會員已填過的資料，由 App 往下傳（這一頁是懶載入的，不能反向 import App） */
@@ -228,7 +229,11 @@ const THANKS_LINES = [
  * 級距本來就沒有固定數字，那時才開一格讓他填。
  */
 const GENDERS = ['信士', '信女', '小兒（16歲以下）', '小女兒（16歲以下）'];
-
+/**
+ * 以先人名義護持（2026-12-22 廟方：「有師姐想用他爸的名義募款，發現填不了」「先人只需要填姓名跟性別」
+ * 「幫先人報名，必須是註冊會員，這樣就會有留一下後人自己的電話」）。
+ * 選了就收起生日、地址，電話是後人自己的（會員資料自動帶入、必填）；沒登入不能送出。
+ */
 const inputCls = 'w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-temple-red/20 focus:border-temple-red transition-all outline-none';
 const labelCls = 'block text-sm font-medium text-gray-700 mb-1';
 
@@ -246,7 +251,9 @@ const RelocationDonationForm: React.FC<{
   /** 選到哪一級（`方案索引:級距索引`）由頁面持有：上面的方案表按「選這一級」要能帶進來 */
   pick: string;
   setPick: (v: string) => void;
-}> = ({ plans, defaults, pick, setPick }) => {
+  isMember: boolean;
+  onLogin: () => void;
+}> = ({ plans, defaults, pick, setPick, isMember, onLogin }) => {
   const [name, setName]         = useState('');
   const [phone, setPhone]       = useState('');
   const [gender, setGender]     = useState('');
@@ -263,6 +270,19 @@ const RelocationDonationForm: React.FC<{
    * 所以帶入會員生日時要換 key 強迫重新掛載（同四個表單的 `_bKey`）。
    */
   const [bKey, setBKey]         = useState(0);
+  const ancestor = isAncestor(gender);
+  /** 先人要會員才能送出：沒登入就顯示登入按鈕、擋住送出 */
+  const needLogin = ancestor && !isMember;
+  const ancestorRef = useRef(false);
+  ancestorRef.current = ancestor;
+
+  /** 會員登入時姓名已帶入自己的：改選先人要清掉，不然會把自己的名字登記成先人；改回來再帶入。自己打的字不動 */
+  const pickGender = (g: string) => {
+    const next = isAncestor(g), own = defaults?.name || '';
+    if (next && !ancestor) setName(v => (v === own ? '' : v));
+    if (!next && ancestor) setName(v => v || own);
+    setGender(g);
+  };
 
   /**
    * 會員資料自動帶入：**只補空欄位**，使用者改過的一律不動（同四個表單的規則）。
@@ -271,7 +291,7 @@ const RelocationDonationForm: React.FC<{
   useEffect(() => {
     if (!defaults) return;
     let gotBirth = false;
-    setName(v => v || defaults.name || '');
+    if (!ancestorRef.current) setName(v => v || defaults.name || '');
     setGender(v => v || defaults.gender || '');
     setAddress(v => v || defaults.address || '');
     setPhone(v => v || defaults.phone || '');
@@ -296,6 +316,7 @@ const RelocationDonationForm: React.FC<{
     e.preventDefault();
     if (!plan || !tier) return;
     if (amount <= 0) { alert('請填寫護持金額。'); return; }
+    if (needLogin) { onLogin(); return; }
     if (!isValidPhone(phone)) { alert(PHONE_FORMAT_HINT); return; }
     if (floor && amount < floor) { alert(`這一級的金額要 ${floor.toLocaleString()} 元以上。`); return; }
     setStatus('loading');
@@ -304,8 +325,9 @@ const RelocationDonationForm: React.FC<{
       const id = await submitDonation({
         name: name.trim(), phone: phone.trim(),
         gender: gender || undefined,
-        birthDate: birthDate || undefined,
-        address: address.trim() || undefined,
+        // 先人不收生日、地址：會員自動帶入的是他自己的，不可以跟著送出去
+        birthDate: (!ancestor && birthDate) || undefined,
+        address: (!ancestor && address.trim()) || undefined,
         amount,
         type: DonationType.RELOCATION,
         relocationPlan: plan.title,
@@ -360,6 +382,7 @@ const RelocationDonationForm: React.FC<{
       </div>
       <p className="text-center text-gray-600 mb-8 max-w-2xl mx-auto">
         方案中的誦經祈福與遷址功德簿都要用到您的姓名與生辰，請一併填寫。
+        也可以用先人的名義護持，登入會員後只需要填先人的姓名與性別。
       </p>
 
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-temple-gold/20 p-5 sm:p-10 space-y-5">
@@ -417,35 +440,55 @@ const RelocationDonationForm: React.FC<{
 
         <div className="grid sm:grid-cols-2 gap-5">
           <label className="block">
-            <span className={labelCls}>姓名 *</span>
+            <span className={labelCls}>{ancestor ? '先人姓名 *' : '姓名 *'}</span>
             <input required value={name} onChange={e => setName(e.target.value)} className={inputCls} />
+          </label>
+          <label className="block">
+            <span className={labelCls}>性別 *</span>
+            <select required value={gender} onChange={e => pickGender(e.target.value)} className={`${inputCls} bg-white`}>
+              <option value="">請選擇</option>
+              {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
+              <optgroup label="以先人名義護持">
+                {ANCESTOR_GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
+              </optgroup>
+            </select>
           </label>
           <label className="block">
             {/* 電話是必填不是順便加的：全站的報名紀錄都以電話為鍵（見 my_phone()），
                 會員日後要在會員中心看到這一筆、廟方要回頭聯絡，都靠它 */}
-            <span className={labelCls}>聯絡電話 *</span>
+            <span className={labelCls}>{ancestor ? '您的聯絡電話 *' : '聯絡電話 *'}</span>
             <input required type="tel" value={phone} onChange={e => setPhone(e.target.value)}
               placeholder="請留下方便聯繫的電話" className={inputCls} />
           </label>
-          <label className="block">
-            <span className={labelCls}>性別 *</span>
-            <select required value={gender} onChange={e => setGender(e.target.value)} className={`${inputCls} bg-white`}>
-              <option value="">請選擇</option>
-              {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
-            </select>
-          </label>
+          {!ancestor && (
           <label className="block">
             <span className={labelCls}>現居地址 *</span>
             <input required value={address} onChange={e => setAddress(e.target.value)} className={inputCls} />
           </label>
+          )}
         </div>
+
+        {needLogin && (
+          <div role="alert" className="rounded-xl border border-temple-gold/50 bg-temple-gold/10 px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-gray-700 leading-relaxed">
+              <span className="block font-bold text-temple-dark">以先人名義護持，請先登入會員</span>
+              還不是會員可以馬上註冊，這樣我們才聯絡得到您。
+            </p>
+            <button type="button" onClick={onLogin}
+              className="shrink-0 min-h-[44px] px-5 py-2 rounded-lg bg-temple-red text-white text-sm font-bold hover:bg-[#5C1A04]">
+              登入／註冊會員
+            </button>
+          </div>
+        )}
 
         {/* 生日走全站共用的那一支：預設國曆、旁邊一行「我只知道農曆」給長者。
             兩條路徑輸出同一種合併字串，資料庫裡只有一種格式（見 CLAUDE.md） */}
+        {!ancestor && (
         <div>
           <span className={labelCls}>出生年月日 *</span>
           <BirthDatePicker key={bKey} birthDate={birthDate} onChange={setBirth} hideLabel />
         </div>
+        )}
 
         {/* 電子信箱：**不加 required、不加格式以外的任何阻擋**——這是送出路徑，
             擋下來的那一刻就是一筆護持沒了，一個打錯的信箱遠比那輕微 */}
@@ -469,7 +512,7 @@ const RelocationDonationForm: React.FC<{
           </div>
         )}
 
-        <button type="submit" disabled={status === 'loading'}
+        <button type="submit" disabled={status === 'loading' || needLogin}
           className="w-full py-4 text-lg font-bold rounded-lg shadow-lg flex items-center justify-center gap-2 transition-all bg-temple-red text-white hover:bg-[#5C1A04] hover:shadow-xl transform hover:-translate-y-1 disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none">
           <HeartHandshake className="w-5 h-5" aria-hidden="true" />
           {status === 'loading' ? '送出中...' : '送出護持登記'}
@@ -617,7 +660,10 @@ const RelocationPage: React.FC<{
   onBack: () => void;
   /** 已登入會員填過的資料，用來自動帶入登記表（只補空欄位） */
   donorDefaults?: RelocationDonorDefaults;
-}> = ({ onBack, donorDefaults }) => {
+  /** 已登入、會員資料也填好了 */
+  isMember?: boolean;
+  onLogin?: () => void;
+}> = ({ onBack, donorDefaults, isMember = false, onLogin = () => {} }) => {
   const [blocks, setBlocks] = useState<StoryBlock[]>([]);
   const [plans, setPlans] = useState<RelocationPlan[]>([]);
   const [report, setReport] = useState<RelocationReport | null>(null);
@@ -655,7 +701,7 @@ const RelocationPage: React.FC<{
       {/* 順序是：看方案 → 填登記 → 匯款。
           登記表排在匯款資訊之前，因為要先知道選哪一級才知道要匯多少；
           成功畫面會把帳號與金額再講一次，不必往回捲。 */}
-      <RelocationDonationForm plans={plans} defaults={donorDefaults} pick={pick} setPick={setPick} />
+      <RelocationDonationForm plans={plans} defaults={donorDefaults} pick={pick} setPick={setPick} isMember={isMember} onLogin={onLogin} />
       <RemittanceNotice />
     </StoryPage>
   );

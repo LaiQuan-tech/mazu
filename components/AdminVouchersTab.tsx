@@ -25,6 +25,7 @@ import {
 import {
   VoucherRecord, VoucherDirection, voucherTotal, NO_PROOF, isNoProof, thanksNoOf,
 } from '../types';
+import { getAdvanceRepayments, type AdvanceRepayment } from '../services/advances';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 import { paidIncomeGroups, voucherSourceStale, openVoucherForGroup, localDayOf, type PaidIncomeGroup, type PaidSourceRow } from './AdminIncomeLink';
@@ -53,7 +54,9 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const [dir, setDir] = useState<'all' | VoucherDirection>('all');
+  const [dir, setDir] = useState<'all' | VoucherDirection | 'repay'>('all');
+  /** 代墊款收回來的錢。不是收入也不是捐獻，自己一類（廟方 2026-12-22） */
+  const [repayments, setRepayments] = useState<AdvanceRepayment[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [search, setSearch] = useState('');
@@ -66,7 +69,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setVouchers(await getVouchers()); setError('');
+      const [vs, rs] = await Promise.all([getVouchers(), getAdvanceRepayments()]);
+      setVouchers(vs); setRepayments(rs); setError('');
     } catch (e) {
       console.error(e);
       setError('讀取失敗。若尚未執行 finance_vouchers.sql，請先到 Supabase 的 SQL Editor 執行該檔；若已執行，請確認這個帳號的角色是管理組、財務組或會計組。');
@@ -90,17 +94,31 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
 
   /** 已收款、還沒開憑證的報名。搜尋與方向篩選跟著這一頁；讀取失敗時不列，否則會像全部都沒開過 */
   const paidGroups = useMemo(() => {
-    if (loading || error || dir === 'expense') return [];
+    if (loading || error || dir === 'expense' || dir === 'repay') return [];
     const q = search.trim().toLowerCase();
     return paidIncomeGroups(income, vouchers).filter(g => inRange(localDayOf(g.head.date), from, to)).filter(g => !q || g.no.toLowerCase().includes(q)
       || g.rows.some(r => r.name.toLowerCase().includes(q) || r.thanks.item.toLowerCase().includes(q)));
   }, [income, vouchers, loading, error, dir, from, to, search]);
 
+  /** 收回代墊款照「還款日期」列。會計組的 name 是空的，資料庫就沒有給 */
+  const repaid = useMemo(() => {
+    if (dir === 'income' || dir === 'expense') return [];
+    const q = search.trim().toLowerCase();
+    const byId = new Map(vouchers.map(v => [v.id, v]));
+    return repayments.flatMap(r => {
+      const v = byId.get(r.voucherId);
+      if (!v || !inRange(r.paidOn, from, to)) return [];
+      const item = v.summary || v.items[0]?.summary || v.voucherNo;
+      return !q || [r.name, item, v.voucherNo].some(t => t.toLowerCase().includes(q)) ? [{ ...r, item, voucher: v }] : [];
+    });
+  }, [repayments, vouchers, dir, from, to, search]);
+
   /** 憑證與報名收款照日期混排，新的在上面 */
   const rows = useMemo(() => [
-    ...filtered.map(v => ({ key: v.id, date: v.voucherDate, v, g: null as PaidIncomeGroup | null })),
-    ...paidGroups.map(g => ({ key: g.key, date: localDayOf(g.head.date), v: null as VoucherRecord | null, g })),
-  ].sort((a, b) => b.date.localeCompare(a.date)), [filtered, paidGroups]);
+    ...filtered.map(v => ({ key: v.id, date: v.voucherDate, v, g: null as PaidIncomeGroup | null, r: null as (typeof repaid)[number] | null })),
+    ...paidGroups.map(g => ({ key: g.key, date: localDayOf(g.head.date), v: null as VoucherRecord | null, g, r: null })),
+    ...repaid.map(r => ({ key: `repay:${r.id}`, date: r.paidOn, v: null, g: null, r })),
+  ].sort((a, b) => b.date.localeCompare(a.date)), [filtered, paidGroups, repaid]);
   useEffect(() => { setLimit(PAGE); }, [dir, from, to, search]);
 
 
@@ -129,11 +147,12 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
       live.filter(v => v.direction === d).reduce((s, v) => s + voucherTotal(v.items), 0);
     const expense = sum('expense');
     const income = sum('income') + paidGroups.reduce((s, g) => s + g.amount, 0);
+    const repay = repaid.reduce((s, r) => s + r.amount, 0);
     return {
-      expense, income, balance: income - expense,
+      expense, income, repay, balance: income + repay - expense,
       draft: filtered.filter(v => v.status === 'draft').length,
     };
-  }, [filtered, paidGroups]);
+  }, [filtered, paidGroups, repaid]);
 
   /**
    * 新增是「先建一張草稿再打開編輯」，不是填完才送出。
@@ -158,6 +177,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
   const cards = [
     { label: '支出合計', value: money(stats.expense), cls: 'text-gray-800' },
     { label: '收入合計', value: money(stats.income), cls: 'text-temple-red' },
+    ...(repayments.length ? [{ label: '收回代墊', value: money(stats.repay), cls: 'text-gray-800' }] : []),
     { label: '結餘', value: money(stats.balance), cls: stats.balance < 0 ? 'text-red-600' : 'text-green-600' },
     { label: '草稿', value: String(stats.draft), cls: 'text-yellow-600' },
   ];
@@ -174,7 +194,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
 
       {error && <p role="alert" className="mb-4 px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className={`grid grid-cols-2 gap-4 mb-6 ${cards.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {cards.map(c => (
           <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400 mb-1">{c.label}</p>
@@ -185,7 +205,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden shrink-0">
-          {([['all', '全部'], ['expense', '支出'], ['income', '收入']] as const).map(([k, label]) => (
+          {([['all', '全部'], ['expense', '支出'], ['income', '收入'],
+            ...(repayments.length ? [['repay', '收回代墊'] as const] : [])] as const).map(([k, label]) => (
             <button key={k} onClick={() => setDir(k)}
               className={`px-4 py-2 text-sm font-medium transition-colors ${
                 dir === k ? 'bg-temple-red text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
@@ -249,7 +270,18 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
                 ))}
               </tr></thead>
               <tbody>
-                {rows.slice(0, limit).map(({ key, date, v, g }) => {
+                {rows.slice(0, limit).map(({ key, date, v, g, r }) => {
+                  if (r) return (
+                    <tr key={key} onClick={() => setEditing(r.voucher)} className="border-b border-gray-50 hover:bg-gray-50/60 cursor-pointer">
+                      <td data-label="日期" className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap" title="還款日期">{date.replace(/-/g, '/')}</td>
+                      <td data-label="收支" className="px-4 py-3 whitespace-nowrap"><span className="px-2 py-1 rounded-md text-xs font-medium bg-green-50 text-green-700">收回代墊</span></td>
+                      <td data-label="項目" className="px-4 py-3 text-gray-700 max-w-[260px]"><span className="block truncate" title={r.item}>{r.item}</span></td>
+                      <td data-label="姓名" className="px-4 py-3 text-gray-800">{r.name || EMPTY}</td>
+                      <td data-label="金額" className="px-4 py-3 text-right font-semibold whitespace-nowrap text-gray-800">{money(r.amount)}</td>
+                      <td data-label="狀態" className="px-4 py-3 whitespace-nowrap"><span className="px-2 py-0.5 rounded-md text-xs bg-green-50 text-green-700">已收回</span></td>
+                      <td data-label="單號" className="px-4 py-3 whitespace-nowrap font-mono text-xs text-gray-700" title="代墊的那張支出">{r.voucher.voucherNo}</td>
+                    </tr>
+                  );
                   const isVoid = v?.status === 'void';
                   const income_ = !v || v.direction === 'income';
                   const summary = v ? v.summary || v.items[0]?.summary

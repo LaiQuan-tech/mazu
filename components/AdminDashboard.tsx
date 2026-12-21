@@ -30,6 +30,7 @@ import { ReceiptIssueDialog, ReceiptGroup, ReceiptListPanel, ReceiptSettingsPane
 import ReceiptPrint from './ReceiptPrint';
 import { LineName, LineNameOf, reloadLineNames } from './AdminLineName';
 import { birthLunarFirst } from '../services/birthFormat';
+import { isAncestor } from '../lib/ancestor';
 import { ThanksCell, NeedThanksNoHint, FollowOwner, thanksKinOf, NEED_THANKS_NO, setThanksPool, isThanksRelative, type ThanksSource } from './AdminThanks';
 import { ReceiptRecord, getReceipts, receiptsBySource } from '../services/receipts';
 import AdminFeastsTab from './AdminFeastsTab';
@@ -4271,7 +4272,7 @@ const DonationsTab = ({ donations, memberProfiles, onRefresh }: { donations: Don
                       {isThanksRelative(d.contactLabel) ? <Dash /> : (
                         <ThanksCell bare onSaved={onRefresh} src={{ table: 'donations', id: d.id, no: d.thanksLetter,
                           name: d.name, item: d.type, amount: Number(d.amount) || 0, paid: d.status === DonationStatus.CONFIRMED,
-                          label: d.contactLabel, phone: d.phone, createdAt: d.createdAt }} />
+                          label: d.contactLabel, phone: d.phone, createdAt: d.createdAt, ancestor: isAncestor(d.gender) }} />
                       )}
                     </td>
                     {/* 收款按鈕直接放在名單上（2026-11-18）：原本只有收入管理改得了，捐獻管理的紅點寫「N 待匯款」卻沒有地方按 */}
@@ -8377,7 +8378,7 @@ function buildIncomeRows(src: {
        : r.status === DonationStatus.CONFIRMED ? 'paid' : 'pending',
     thanks: { table: 'donations', id: r.id, no: r.thanksLetter, name: r.name, item: r.type,
       amount: Number(r.amount) || 0, paid: r.status === DonationStatus.CONFIRMED,
-      label: r.contactLabel, phone: r.phone, createdAt: r.createdAt },
+      label: r.contactLabel, phone: r.phone, createdAt: r.createdAt, ancestor: isAncestor(r.gender) },
   }));
   return [...lampRows, ...blessingRows, ...fahuiRows, ...donationRows]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

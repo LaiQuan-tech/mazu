@@ -15,6 +15,7 @@
  * ── 沒有印章 ──
  * 刻意不畫假的朱印：紙本由廟方親自用印；電子版畫一個假的印反而像偽造。
  */
+import { certName } from '../lib/ancestor';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { amountToChinese, rocDateParts } from '../services/receipts';
@@ -81,7 +82,8 @@ const Sheet: React.FC<{ data: ThanksCertData; temple: ThanksCertTemple }> = ({ d
 
       <div className="thx-body">
         <p className="thx-line">茲　承</p>
-        <p className="thx-name"><span>{data.name}</span>大德</p>
+        {/* 先人是「善靈」，其餘是「大德」（2026-12-22 廟方） */}
+        <p className="thx-name"><span>{certName(data.name).name}</span>{certName(data.name).honor}</p>
         <p className="thx-line">發心護持本壇「{data.item}」</p>
         {data.amount > 0 && (
           <p className="thx-line thx-amount">

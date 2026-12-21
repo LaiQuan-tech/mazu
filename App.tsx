@@ -5987,6 +5987,8 @@ const App: React.FC = () => {
         <RelocationPage
           onBack={() => goToPage('home')}
           donorDefaults={{ ...selfWithBirth, phone: memberProfile?.phone ?? '' }}
+          isMember={!!member && !!memberProfile}
+          onLogin={() => setShowMemberPortal(true)}
         />
       )}
 

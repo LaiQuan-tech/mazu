@@ -69,6 +69,7 @@ import {
   type Row, type Parcel, clean, isEmail, readEnv, svcHeaders, uuids,
   lookupContacts, deliver, pushLine, stamp, siteSettings, bankLines, mailSignature,
 } from '../lib/notify-deliver.js';
+import { certName, isAncestor } from '../lib/ancestor.js';
 
 interface ResLike {
   status: (code: number) => ResLike;
@@ -394,11 +395,12 @@ async function sendThanks(env: ReturnType<typeof readEnv>, table: string, id: st
       return;
     }
 
+    const who = certName(clean(cert.name));
     const amount = Number(cert.amount) || 0;
     const info = await siteSettings(env, ['info_address', 'info_phone']);
     const body = [
       '您好：',
-      `感謝 ${clean(cert.name)} 大德發心護持本壇「${clean(cert.item)}」${amount > 0 ? `（新臺幣 ${amount.toLocaleString()} 元）` : ''}，功德無量。`,
+      `感謝 ${who.name} ${who.honor}發心護持本壇「${clean(cert.item)}」${amount > 0 ? `（新臺幣 ${amount.toLocaleString()} 元）` : ''}，功德無量。`,
       `本壇特頒感謝狀第 ${no} 號，以表謝忱。點下面的連結就能查看，也可以下載或列印留念：`,
       `${SITE}/thanks/${clean(cert.id)}`,
       ...(clean(cert.thanks_text) ? ['', clean(cert.thanks_text)] : []),
@@ -745,7 +747,9 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
        */
       const 本人 = rows.find(x => clean(x.contact_label) === '本人');
       const 姓名集 = new Set(rows.map(x => clean(x.name)));
-      const 稱呼 = 本人 ? clean(本人.name) : 姓名集.size === 1 ? clean(rows[0].name) : '';
+      // 遷址可以用先人的名義護持（gender 是「先人（男）／（女）」）：信是家人收的，不可以開頭寫「先人 您好」
+      const 有先人 = rows.some(x => isAncestor(clean(x.gender)));
+      const 稱呼 = 有先人 ? '' : 本人 ? clean(本人.name) : 姓名集.size === 1 ? clean(rows[0].name) : '';
       return [
         `${稱呼 ? `${稱呼} ` : ''}您好：`,
         '',

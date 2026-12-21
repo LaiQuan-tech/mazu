@@ -133,7 +133,8 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
     if (!window.confirm('確定作廢這張憑證？\n\n作廢後不會從列表消失（財務資料不刪除），但不會計入任何統計。')) return;
     setBusy(true);
     try { await voidVoucher(voucher.id); onSaved(); onClose(); }
-    catch { setError('作廢失敗'); }
+    // 有人還了代墊款時資料庫會擋，把原因講出來
+    catch (e: any) { setError(/[\u4e00-\u9fff]/.test(e?.message ?? '') ? e.message : '作廢失敗'); }
     finally { setBusy(false); }
   };
 

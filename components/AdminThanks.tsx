@@ -34,6 +34,7 @@ import {
   supabase, getThanksCertificates, saveThanksCertificate, updateThanksLetter,
   type ThanksCertificateRecord, type ThanksSourceTable,
 } from '../services/supabase';
+import { spiritName } from '../lib/ancestor';
 import { getReceiptSettings } from '../services/receipts';
 import { ThanksCertificateView, ThanksCertificatePrint, type ThanksCertData, type ThanksCertTemple } from './ThanksCertificate';
 
@@ -155,11 +156,14 @@ export const buildThanksGroup = (src: ThanksSource, all: ThanksSource[]): Thanks
   const kin = all.filter(r => { const o = thanksOwnerOf(r, all); return !!o && heads.some(h => sameRow(h, o)); });
   const found = [...heads, ...kin.filter(k => !heads.some(h => sameRow(h, k)))];
   const members = found
+    // 先人排後面：同一號有在世的人時，由在世的人領銜「闔家」
     .slice().sort((a, b) =>
-      Number(b.label === '本人') - Number(a.label === '本人')
+      Number(!!a.ancestor) - Number(!!b.ancestor)
+      || Number(b.label === '本人') - Number(a.label === '本人')
       || (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
   const primary = members[0];
-  const names = [...new Set(members.map(m => m.name))];
+  const shown = (m: ThanksSource) => (m.ancestor ? spiritName(m.name) : m.name);
+  const names = [...new Set(members.map(shown))];
   let item: string;
   if (names.length === 1) item = [...new Set(members.map(m => m.item))].join('、');
   else {
@@ -167,14 +171,16 @@ export const buildThanksGroup = (src: ThanksSource, all: ThanksSource[]): Thanks
     const byItem = new Map<string, string[]>();
     members.forEach(m => {
       const ns = byItem.get(m.item) ?? [];
-      if (!ns.includes(m.name)) ns.push(m.name);
+      if (!ns.includes(shown(m))) ns.push(shown(m));
       byItem.set(m.item, ns);
     });
     item = [...byItem].map(([it, ns]) => `${it}（${ns.join('、')}）`).join('、');
   }
   return {
     no, primary, members, item,
-    name: names.length > 1 ? `${primary.name}　闔家` : primary.name,
+    name: names.length === 1 ? names[0]
+      : primary.ancestor ? spiritName([...new Set(members.map(m => m.name))].join('、'))   // 整張都是先人
+      : `${primary.name}　闔家`,
     amount: members.reduce((t, m) => t + (m.amount || 0), 0),
     unpaid: members.filter(m => !m.paid).length,
   };
@@ -211,6 +217,8 @@ export interface ThanksSource {
   /** 電話：親友列靠它（加上建立時間）找到同一次送出的報名人 */
   phone?: string;
   createdAt?: string;
+  /** 以先人名義護持：稱謂用「善靈」 */
+  ancestor?: boolean;
 }
 
 /**
@@ -323,7 +331,7 @@ const ThanksModal: React.FC<{ group: ThanksGroup; cert?: ThanksCertificateRecord
   const doSend = async () => {
     if (!src.paid) return;
     const again = cert?.sentAt ? `\n\n這張在 ${fmtSent(cert.sentAt)} 已經發過一次，確定要再發？` : '';
-    if (!confirm(`把感謝狀第 ${src.no} 號發給 ${group.primary.name}？\n（有綁 LINE 就用 LINE，沒有就寄 email）${again}`)) return;
+    if (!confirm(`把感謝狀第 ${src.no} 號發給 ${group.primary.name}${group.primary.ancestor ? ' 的家人' : ''}？\n（有綁 LINE 就用 LINE，沒有就寄 email）${again}`)) return;
     setBusy('send');
     try {
       await snapshot();
