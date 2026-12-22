@@ -52,6 +52,9 @@ const PIN_BLUE = '#2F9BD1';
 const PIN_GOLD = '#E8A317';
 /** 貼紙感：神明圖外圍一圈白邊＋淡淡的影子 */
 const STICKER = 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))';
+/** 和聖壇自己的媽祖用紅框（外面再一圈細白邊，綠地圖上一眼認得出「這尊是我們家的」）。
+ *  2026-12-23 廟方：「讓和聖壇的神明凸顯出來，用其他顏色的邊框，讓新的使用者一看就知道」。首頁 HomeTour 同色 */
+export const HOME_STICKER = 'drop-shadow(2.5px 0 0 #D62828) drop-shadow(-2.5px 0 0 #D62828) drop-shadow(0 2.5px 0 #D62828) drop-shadow(0 -2.5px 0 #D62828) drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))';
 
 const allStops = days.flatMap(d => d.stops);
 // kind：cleanup＝淨灘、landmark＝不是宮廟的站（大安媽祖文化園區），都不算進宮廟數
@@ -135,7 +138,7 @@ const hmTaipei = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: '
 
 
 const chipCls = (st: Stop, small = false) => `inline-flex items-center gap-1 rounded-full border transition-colors ${
-  small ? 'px-2.5 py-1 text-sm' : 'px-3 py-1.5 text-[15px]'} ${
+  small ? 'px-3 py-1.5 min-h-[38px] text-sm' : 'px-3 py-1.5 text-[15px]'} ${
   st.home ? 'border-temple-red bg-temple-red/10 text-temple-red font-bold'
     : st.kind === 'cleanup' ? 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100'
     : 'border-temple-gold/50 bg-white text-gray-800 hover:border-temple-red hover:text-temple-red'}`;
@@ -922,7 +925,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
               {di < days.length - 1 && <span className="absolute left-[13px] top-10 -bottom-3 border-l-2 border-dashed border-temple-red/30" aria-hidden="true" />}
               <span className="mourning-keep absolute left-0 top-2.5 w-7 h-7 rounded-full bg-temple-red text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">{di + 1}</span>
               <div className="flex flex-wrap items-center gap-x-3 mb-1.5">
-              <button type="button" onClick={() => showDay(di)} className="flex items-center gap-2 text-left">
+              <button type="button" onClick={() => showDay(di)} className="flex items-center gap-2 text-left min-h-[44px] -my-2">
                 <span className="font-bold text-temple-dark font-serif">{f.m}/{f.d}（{f.w}）</span>
                 {di === today && <span className="mourning-keep px-2 py-0.5 rounded-full bg-temple-red text-white text-xs">今天</span>}
               </button>
@@ -1146,7 +1149,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
                 onPointerLeave={() => setHoverPin(h => (h === pi ? null : h))}
                 onFocus={() => setHoverPin(pi)}
                 onBlur={() => setHoverPin(h => (h === pi ? null : h))}
-                className={`absolute flex items-end justify-center focus:outline-none group ${isStatue ? 'pointer-events-none' : ''}`}
+                className={`absolute flex items-end justify-center focus:outline-none group before:content-[''] before:absolute before:-inset-x-2.5 before:-inset-y-2 ${isStatue ? 'pointer-events-none' : ''}`}
                 // 腳底對到座標；標記跟著地圖移動，但大小不跟著縮放：反向縮回去（再乘上 k），手指一直點得到
                 style={{
                   left: px, top: py,
@@ -1227,7 +1230,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
                 }}>
                 {ps.map((p, n) => (
                   <button key={p.path} type="button" onClick={() => { setPlaying(false); holdWas.current = hold; setHold(true); setBigPhoto(p.path); }} aria-label={`看${p.stop}的合照`}
-                    className="shrink-0 pt-1 px-[3px] focus:outline-none group">
+                    className="shrink-0 pt-1 px-[3px] focus:outline-none group min-h-[44px]">
                     <img src={tourPhotoUrl(p.path)} alt="" draggable={false}
                       className="mourning-keep tour-drop block object-cover bg-white border-[3px] border-b-[7px] border-white rounded-[2px] shadow-[0_2px_6px_rgba(0,40,30,.45)] group-focus-visible:ring-2 group-focus-visible:ring-temple-red"
                       style={{ width: PHOTO_W - 6, height: PHOTO_H - 4, maxWidth: 'none', rotate: `${[-3, 2, -2][n % 3]}deg` }} />
@@ -1251,7 +1254,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
                   transition: animate ? `${move}, transform 450ms cubic-bezier(.2,.7,.2,1)` : move,
                 }}>
                 <img src={deityUrl(deityFiles[HOME][0])} alt="" draggable={false} onLoad={noteAspect(deityFiles[HOME][0])}
-                  className={`mourning-keep relative block max-w-none ${day !== null || homeOpen ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: STICKER }} />
+                  className={`mourning-keep relative block max-w-none ${day !== null || homeOpen ? 'tour-hop' : ''}`} style={{ height: TRAVEL_H, width: 'auto', filter: HOME_STICKER }} />
               </div>
             );
           })()}
@@ -1265,13 +1268,13 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           role="group" aria-label="選日期"
         >
           <button type="button" data-day="all" onClick={() => showDay(null)} aria-pressed={day === null}
-            className={`shrink-0 rounded-full px-3.5 h-9 text-sm font-bold shadow-md ring-1 ring-black/5 ${day === null ? 'mourning-keep bg-temple-red text-white' : 'bg-white text-temple-dark'}`}>全部</button>
+            className={`shrink-0 rounded-full px-4 h-10 text-sm font-bold shadow-md ring-1 ring-black/5 ${day === null ? 'mourning-keep bg-temple-red text-white' : 'bg-white text-temple-dark'}`}>全部</button>
           {days.map((d, di) => {
             const f = fmt(d.date);
             const sel = day === di;
             return (
               <button key={d.date} type="button" data-day={di} onClick={() => showDay(di)} aria-pressed={sel} aria-label={dayLabel(di)}
-                className={`shrink-0 rounded-full px-3 h-9 text-sm font-bold shadow-md ring-1 ring-black/5 whitespace-nowrap ${sel ? 'mourning-keep bg-temple-red text-white' : 'bg-white text-temple-dark'}`}>
+                className={`shrink-0 rounded-full px-3.5 h-10 text-sm font-bold shadow-md ring-1 ring-black/5 whitespace-nowrap ${sel ? 'mourning-keep bg-temple-red text-white' : 'bg-white text-temple-dark'}`}>
                 {di === today && <span className={`mourning-keep inline-block w-2 h-2 rounded-full mr-1 align-middle ${sel ? 'bg-white' : 'bg-temple-red'}`} aria-hidden="true" />}
                 {f.m}/{f.d}
               </button>
@@ -1301,7 +1304,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
           <>
             <Fireworks />
             <div role="status" className="fw-card mourning-keep absolute left-1/2 top-[38%] z-30 pointer-events-none flex flex-col items-center rounded-2xl bg-white/95 px-6 pt-3 pb-4 shadow-2xl ring-2 ring-temple-gold/60">
-              <img src={deityUrl(deityFiles[HOME][0])} alt="" className="h-16 w-auto -mt-10 tour-hop" style={{ filter: STICKER }} />
+              <img src={deityUrl(deityFiles[HOME][0])} alt="" className="h-16 w-auto -mt-10 tour-hop" style={{ filter: HOME_STICKER }} />
               <span className="mt-1 text-2xl font-bold font-serif text-temple-red tracking-widest">環島圓滿</span>
               <span className="mt-1 text-sm text-temple-dark whitespace-nowrap">{days.length} 天・{templeCount} 間宮廟</span>
               <span className="text-sm text-temple-dark whitespace-nowrap">平安回到和聖壇</span>

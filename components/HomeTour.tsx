@@ -18,7 +18,7 @@ import { cleanupRecruiting } from '../services/volunteer';
  * - 左邊**只放最新一張**打卡合照，用木夾子夾住、不畫繩子，呼應下面的「媽祖身邊的日子」
  *   （2026-12-21 廟方：「只要放最新的一張，這樣大家才會常常來看進度」）。點了看大圖，其他照片在環島頁。測試照信眾看不到。
  * - 試車或彩排：後台登入後開 `/?preview=1`，把手機位置所在的那天當今天，只有管理員看得到（規則同環島頁）。
- * - 地圖只是圖，不能拖曳；互動都在 /island-tour；淨灘還在收件時多一個連到 /beach-cleanup 的入口（2026-12-19），兩場都截止就自己消失。
+ * - 地圖只是圖，不能拖曳（點一下＝打開 /island-tour）；互動都在 /island-tour；淨灘還在收件時多一個連到 /beach-cleanup 的入口（2026-12-19），兩場都截止就自己消失。
  * - **一整片海洋，不做成卡片**（2026-12-18 廟方三輪）：
  *   ①「整個網站都是一塊一塊的卡片」→ 改滿版綠底，上下用直線漸層接米色；
  *   ②「變很突兀」→ 試過米色底、地圖淡成橢圓，廟方：「不要，用撐開，海洋的概念」；
@@ -227,7 +227,9 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
         )}
       </div>
 
-      <div className="relative mx-auto mt-14 mb-11 md:mt-20 md:mb-14 w-[min(72%,17rem)] md:w-[min(78%,20rem)]" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
+      {/* 地圖點了也打開環島頁（2026-12-23 廟方要首頁環島區手機好用：手機上大家會直接點地圖）。
+          旁邊已有「看環島路線／看媽祖走到哪裡」按鈕，所以這裡對螢幕閱讀器維持隱藏、不進 Tab 順序 */}
+      <div onClick={onOpen} title="打開環島地圖" className="relative mx-auto mt-14 mb-11 md:mt-20 md:mb-14 w-[min(72%,17rem)] md:w-[min(78%,20rem)] cursor-pointer" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
         {/* 底圖比框大，四周的海溢出去跟外面的海連成一片（同色） */}
         <img
           src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
@@ -247,7 +249,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
           <img
             src={`/island-tour/deities/${encodeURI(HOME)}.webp`} alt="" loading="lazy" draggable={false}
             className="absolute w-[27%] h-auto -translate-x-1/2 -translate-y-[92%] motion-safe:transition-[left,top] motion-safe:duration-[2500ms] ease-in-out"
-            style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
+            style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(2px 0 0 #D62828) drop-shadow(-2px 0 0 #D62828) drop-shadow(0 2px 0 #D62828) drop-shadow(0 -2px 0 #D62828) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
           />
         )}
       </div>
