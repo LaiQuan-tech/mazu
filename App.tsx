@@ -146,7 +146,7 @@ const BackToTop: React.FC<{ show: boolean; onClick: () => void }> = ({ show, onC
     title="回到頁首"
     aria-hidden={!show}
     tabIndex={show ? 0 : -1}
-    className={`fixed z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-temple-red text-white shadow-2xl
+    className={`fab fixed z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-temple-red text-white shadow-2xl
       ring-2 ring-[#F0E9CE]/70 flex items-center justify-center hover:bg-[#5C4310] hover:scale-110
       transition-all duration-500
       bottom-24 right-4 sm:bottom-8 sm:right-8
@@ -1599,7 +1599,29 @@ interface BlessingPersonEntry {
   claimedOfferingIds?: string[];   // 認領的供品 offering.id 清單
 }
 
+/**
+ * 右下角浮動鈕（客服、LINE、回頂、聖母經的回首頁）往下捲時讓開（2026-12-23 廟方：整體設計優化）。
+ * 原本三顆 56–64px 的圓鈕一直疊在右下，手機上會蓋住內文。改成：往下捲（在讀東西）→ 滑出畫面；
+ * 往上捲、停在頁尾或回到頁首 → 回來。只在 <html> 上切一個 class，各鈕加 `fab`，位置邏輯一行都不用改。
+ */
+const useFabAway = () => {
+  useEffect(() => {
+    let last = window.scrollY;
+    const root = document.documentElement;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 80;
+      if (y < 200 || atBottom || y < last - 6) root.classList.remove('fab-away');
+      else if (y > last + 6) root.classList.add('fab-away');
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); root.classList.remove('fab-away'); };
+  }, []);
+};
+
 const App: React.FC = () => {
+  useFabAway();
   // /admin（或舊的 ?admin=1）→ 管理員登入頁。離開後台是整頁換過去，所以這一次載入期間不會變
   const [adminEntry] = useState(isAdminUrl);
   // /volunteer 或 ?volunteer=1 → 直接開志工報名（可單獨分享的網址）
@@ -3211,7 +3233,7 @@ const App: React.FC = () => {
         */}
       {social.lineUrl.trim() !== '' && (
         <button type="button" onClick={() => openLine('scripture-floating')} title="加入 LINE 官方帳號" aria-label="加入 LINE 官方帳號"
-          className={`fixed right-4 sm:right-8 z-[60] flex items-center justify-center group transition-all duration-500
+          className={`fab fixed right-4 sm:right-8 z-[60] flex items-center justify-center group transition-all duration-500
             ${showToTop ? 'bottom-[164px] sm:bottom-[108px]' : 'bottom-24 sm:bottom-8'}`}>
           <span className="absolute w-14 h-14 sm:w-16 sm:h-16 rounded-full line-ring" />
           <span className="relative bg-[#06C755] w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-2xl group-hover:scale-110 transition-transform flex items-center justify-center">
@@ -3225,7 +3247,7 @@ const App: React.FC = () => {
         return (
           <a href="/" onClick={e => { e.preventDefault(); closeScripture(); }}
             title="和聖壇首頁" aria-label="回到和聖壇首頁"
-            className={`fixed right-4 sm:right-8 z-[60] w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center
+            className={`fab fixed right-4 sm:right-8 z-[60] w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center
               hover:scale-110 transition-all duration-500 ${pos}`}>
             {/* 去背、不要底色圓（2026-12-06 廟方：「logo 要不要去背，不用白底」）。logo.png 本身是透明底，
                 只留一層柔和陰影讓它在古紙上浮得出來 */}
@@ -3393,7 +3415,9 @@ const App: React.FC = () => {
             </button>
 
             <div className="hidden lg:flex items-center gap-1">
-              {NAV_PRIMARY.map((item) => (
+              {/* 桌機不列「首頁」（2026-12-23 整體設計：選單 10 項太擠）：左邊「和聖壇」字樣就是回首頁，
+                  在首頁 Hero 上本來就在首頁。手機選單照舊有「首頁」。 */}
+              {NAV_PRIMARY.filter((item) => item.id !== 'home').map((item) => (
                 <button
                   key={item.id}
                   onClick={() => navTo(item)}
@@ -4246,7 +4270,7 @@ const App: React.FC = () => {
               <p className="sr sr-up sr-d2 text-gray-600 mb-6 sm:mb-8 leading-relaxed text-lg line-clamp-4 sm:line-clamp-none">
                 {renderInline(
                   splitParagraphs(aboutLead?.body || '')[0]
-                  || '和聖壇創立近四十年，秉持著天上聖母傳道的精神。我們深信，心中有善不畏苦；家有溫暖路有光。信仰不止於燒香祈福，更是落實於日常的為人處世。以信仰安頓身心，以善念引領前行，將媽祖的教誨實踐於生活之中，讓慈悲與善念一路延續。'
+                  || '和聖壇創立近四十年，秉持著天上聖母傳道的精神。我們深信，心中有善不畏苦；家有溫暖路有光。燒香祈福之外，平常怎麼做人做事，才是媽祖真正要教我們的。'
                 )}
               </p>
 
@@ -6365,7 +6389,7 @@ const App: React.FC = () => {
               <span className="w-12 h-px bg-temple-gold/70" />
             </div>
             <p className="text-gray-600 max-w-2xl mx-auto">
-              您的每一分心意，都是支持和聖壇持續弘揚神恩、服務大眾的力量。
+              隨喜捐獻，金額不拘。線上登記後，廟方會跟您聯絡。
             </p>
           </div>
 
@@ -6794,7 +6818,7 @@ const App: React.FC = () => {
         title="加入 LINE 官方帳號"
         aria-hidden={hideLineFloat}
         tabIndex={hideLineFloat ? -1 : 0}
-        className={`fixed right-4 sm:right-8 z-[60] flex items-center justify-center group
+        className={`fab fixed right-4 sm:right-8 z-[60] flex items-center justify-center group
           transition-all duration-500
           ${/**
              * 回頂鈕一出現就往上讓位（手機 96+56+12、桌機 32+64+12），LINE 疊在它上面。
