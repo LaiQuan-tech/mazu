@@ -240,7 +240,7 @@ const ChatWidget: React.FC<{ below: number; hidden: boolean; onNavigate: (page: 
           onClick={() => setOpen(true)}
           aria-label="線上詢問：和聖壇 AI 客服"
           title="線上詢問"
-          className={`tap fixed z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-temple-red text-white shadow-2xl
+          className={`fab tap fixed z-[60] w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-temple-red text-white shadow-2xl
             ring-2 ring-[#F0E9CE]/70 flex items-center justify-center hover:bg-[#5C4310] hover:scale-110
             transition-all duration-500 right-4 sm:right-8 ${pos}`}
         >

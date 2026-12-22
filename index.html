@@ -183,6 +183,8 @@
       }
       .line-ring { animation: lineRing 1s cubic-bezier(0, 0, 0.2, 1) infinite; }
 
+      /* 右下浮動鈕往下捲時讓開（App.tsx useFabAway）。!important：各鈕自己有 opacity／translate 的 class */
+      html.fab-away .fab { opacity: 0 !important; transform: translateX(140%) !important; pointer-events: none !important; }
       button, a, [role="button"] { touch-action: manipulation; }
       /* 全域鍵盤焦點樣式移到 index.css：原本這條用金色，在白底只有 2.67:1、
          米底 2.36:1，都低於 WCAG 2.2 對焦點指示的 3:1 要求。
