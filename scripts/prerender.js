@@ -241,11 +241,12 @@ const ROUTES = [
     h1: '承心淨灘',
     image: '/og-beach-cleanup.jpg',
     imageAlt: '承心淨灘：1/10 台南台江、1/23 基隆和平島',
+    faq: 'cleanup',
     body: [
       CLEANUP.lead + '。' + CLEANUP.intro,
       ...CLEANUP.sessions.map((s) => { const [, m, d] = s.date.split('-').map(Number), [, dm, dd] = s.deadline.split('-').map(Number);
         return `${m}/${d} ${s.start}－${s.end}　${s.city}${s.name}：${s.meet}集合${s.area ? `，淨灘區域在${s.area}` : ''}。免費${s.note ? `，${s.note}` : ''}，${s.quota} 位，報名到 ${dm}/${dd}，額滿提前截止。流程：${s.flow.map(([t, w]) => `${t} ${w}`).join('；')}。`; }),
-      ...CLEANUP.notes.map(([k, v]) => `${k}：${v}`),
+      // 注意事項改由 faq: 'cleanup' 輸出（noscript 問答＋FAQPage），這裡不重複
       ...CLEANUP.story,
     ],
   },
@@ -479,11 +480,14 @@ images: [
     service: { name: '遷址護持', description: '道場遷址的護持專案，分月供養與單次供養兩種方案。' },
     priority: '0.7',
     title: '遷址募款｜護持和聖壇道場遷址',
-    desc: '和聖壇道場遷址護持專案。分「每月同行｜月供養」與「單次供養」兩種方案，誠摯邀請信眾一同護持。',
+    // 2026-12-23 GEO：補「可用先人名義」（12-22 新功能，畫面 RelocationPage.tsx 有寫、靜態頁原本一個字都沒有）
+    desc: '台北和聖壇道場遷址護持專案。分「每月同行｜月供養」與「單次供養」兩種方案，也可以用先人的名義護持，誠摯邀請信眾一同護持。',
     h1: '遷址募款',
     body: [
       '近四十年來，和聖壇陪伴信眾走過人生的重要時刻。隨著道場使用面臨新的挑戰，我們希望為下一個世代留下能共同成長的家。',
       '捐款方案分為「每月同行｜月供養」與「單次供養」兩種。',
+      '也可以用先人的名義護持：登入會員後填先人的姓名與性別，電話留後人自己的；感謝狀上會印「〇〇〇 善靈」。',
+      '遷址專款有自己的帳戶，與一般隨喜捐獻（/donation）不同，匯款資訊以本頁畫面上的內容為準。',
     ],
   },
   {
@@ -1336,7 +1340,36 @@ const isScriptureRoute = (r) => r.path === '/scripture' || r.path === '/scriptur
  * 整趟是一個 Event、每天是一個 subEvent（日期＋當天參拜的宮廟），AI 被問「和聖壇環島哪天到哪間廟」時
  * 可以直接引用；內容與畫面、noscript 同一份 content/island-tour.json。
  */
-const FAQ_OF = { mazu: MAZU_FAQ, shower: SHOWER_FAQ, tour: TOUR.faq };
+/**
+ * 承心淨灘的問答（2026-12-23 GEO）：畫面上「帶什麼／下雨呢…」那幾條本來就是問答，
+ * 改寫成信眾會問的句子，再加上場次本身（時間、地點、費用）。都從 content/beach-cleanup.json 來，不另寫一份。
+ */
+const CLEANUP_Q = { 帶什麼: '淨灘要帶什麼？', 穿什麼: '淨灘要穿什麼？', 下雨呢: '下雨還會舉辦嗎？', 帶孩子: '可以帶孩子參加嗎？', 安全: '淨灘有什麼安全注意事項？', 不能來了: '報名後不能來怎麼辦？' };
+const md = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}/${d}`; };
+const CLEANUP_FAQ = [
+  { q: '承心淨灘在哪裡、什麼時候？', a: CLEANUP.sessions.map((s) => `${md(s.date)} ${s.start}－${s.end} ${s.city}${s.name}（${s.meet}集合）`).join('；') + '。' },
+  { q: '參加淨灘要錢嗎？', a: `免費參加，每場 ${CLEANUP.sessions.map((s) => `${s.city} ${s.quota} 位`).join('、')}，額滿或截止就不再收件（${CLEANUP.sessions.map((s) => `${s.city}報名到 ${md(s.deadline)}`).join('、')}，以報名頁為準）。` },
+  ...CLEANUP.notes.map(([k, v]) => ({ q: CLEANUP_Q[k] || `${k}？`, a: v })),
+];
+/**
+ * 兩場淨灘的 Event。**辦完的那場不輸出**（同首頁法會：過期標記比沒有更糟）。
+ * 2026-12-23 補 offers（免費、報名截止＝validThrough）與縣市全名。首頁也用這一份。
+ */
+const CLEANUP_REGION = { 台南: '臺南市', 基隆: '基隆市' };
+const cleanupEvents = () => {
+  const url = ORIGIN + '/beach-cleanup';
+  return CLEANUP.sessions.filter((s) => new Date(`${s.date}T${s.end}:00+08:00`) > new Date()).map((s) => ({
+    '@type': 'Event', '@id': `${url}#${s.key}`, name: `承心淨灘：${s.city}${s.name}`, description: CLEANUP.lead + '。' + CLEANUP.intro,
+    startDate: `${s.date}T${s.start}:00+08:00`, endDate: `${s.date}T${s.end}:00+08:00`,
+    eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: { '@type': 'Place', name: s.meet, address: { '@type': 'PostalAddress', addressRegion: CLEANUP_REGION[s.city] || s.city, addressCountry: 'TW' } },
+    image: ORIGIN + '/og-beach-cleanup.jpg', url, isAccessibleForFree: true, maximumAttendeeCapacity: s.quota,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'TWD', url, validThrough: `${s.deadline}T23:59:59+08:00` },
+    organizer: { '@id': ORIGIN + '/#temple' },
+    superEvent: { '@type': 'Event', '@id': ORIGIN + '/island-tour#event', name: TOUR.title, url: ORIGIN + '/island-tour', startDate: TOUR.start, endDate: TOUR.end, location: { '@type': 'Place', name: '台灣', address: { '@type': 'PostalAddress', addressCountry: 'TW' } } },
+  }));
+};
+const FAQ_OF = { mazu: MAZU_FAQ, shower: SHOWER_FAQ, tour: TOUR.faq, cleanup: CLEANUP_FAQ };
 const tourEventNode = (url) => {
   const place = (name) => ({ '@type': 'Place', name, address: { '@type': 'PostalAddress', addressCountry: 'TW' } });
   const base = { eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', organizer: { '@id': ORIGIN + '/#temple' } };
@@ -1585,15 +1618,7 @@ for (const r of ACTIVE_ROUTES) {
       },
       ...(isScriptureRoute(r) ? [scriptureWorkNode()] : []),
       ...(r.path === '/island-tour' ? [tourEventNode(url)] : []),
-      ...(r.path === '/beach-cleanup' ? CLEANUP.sessions.map((s) => ({
-        '@type': 'Event', '@id': `${url}#${s.key}`, name: `承心淨灘：${s.city}${s.name}`, description: CLEANUP.lead + '。' + CLEANUP.intro,
-        startDate: `${s.date}T${s.start}:00+08:00`, endDate: `${s.date}T${s.end}:00+08:00`,
-        eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        location: { '@type': 'Place', name: s.meet, address: { '@type': 'PostalAddress', addressRegion: s.city, addressCountry: 'TW' } },
-        image: ORIGIN + '/og-beach-cleanup.jpg', url, isAccessibleForFree: true, maximumAttendeeCapacity: s.quota,
-        organizer: { '@id': ORIGIN + '/#temple' },
-        superEvent: { '@type': 'Event', '@id': ORIGIN + '/island-tour#event', name: TOUR.title, url: ORIGIN + '/island-tour', startDate: TOUR.start, endDate: TOUR.end, location: { '@type': 'Place', name: '台灣', address: { '@type': 'PostalAddress', addressCountry: 'TW' } } },
-      })) : []),
+      ...(r.path === '/beach-cleanup' ? cleanupEvents() : []),
       // 麵包屑第一層是和聖壇——別的單位的頁面不給（Google 會顯示成「和聖壇 › 17 沐浴車」）
       ...(r.org ? [] : [{
         '@type': 'BreadcrumbList',
@@ -1868,7 +1893,7 @@ ${bodyOf(r).map((p) => `        <p>${esc(p)}</p>`).join('\n')}${scriptureText}${
    */
   // 承心環島也放進首頁（到結束那天為止）：首頁是站上最有分量的一頁，原本一個字都沒提到
   const { subEvent: _days, ...tourEvent } = tourEventNode(ORIGIN + '/island-tour');
-  const homeEvents = [...(new Date(TOUR.end + 'T23:59:59+08:00') > new Date() ? [tourEvent] : []), ...upcomingEvents.map(toEventNode)];
+  const homeEvents = [...(new Date(TOUR.end + 'T23:59:59+08:00') > new Date() ? [tourEvent] : []), ...cleanupEvents(), ...upcomingEvents.map(toEventNode)];
   if (homeEvents.length > 0) {
     const eventsLd = {
       '@context': 'https://schema.org',

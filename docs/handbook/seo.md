@@ -183,3 +183,9 @@
 - **前台社群預設值換成現行帳號**（2026-12-14 廟方：「facebook.com/heshengtan0318 是正確的」）：後台存的一直是對的，但 `services/supabase.ts` 的 `DEFAULT_SOCIAL`（App 初始狀態、讀取失敗時的退路）還是舊的 `facebook.com/100064534546570` 且沒有 IG／TikTok，所以資料回來前或讀取失敗時頁首會出現舊粉專、跟 JSON-LD 的 sameAs 對不上。帳號改了要三處一起改：後台「社群」、`DEFAULT_SOCIAL`、index.html 的 sameAs。
 - **承心環島 AI SEO**（2026-12-14）：/island-tour 的 JSON-LD 加 Event（`tourEventNode`，整趟 1/3–1/24，22 個 subEvent＝每天日期＋當天宮廟，WebPage.mainEntity 指它），內容同 content/island-tour.json；llms.txt「其他」加環島段落與每日行程（改行程要一起改 llms.txt，這份是手寫的）。
 - **「承心環島」關鍵字補強**（2026-12-19 廟方：「GEO 跟 AI SEO，強化承心環島這個關鍵字」）。先量：首頁靜態內容提到 0 次、llms.txt 沒有淨灘頁；外面用這四個字搜不到本站，也沒有別人用。改了：首頁 noscript 加一段與連結、首頁 JSON-LD 加整趟 Event（過了 `TOUR.end` 自動不輸出）；/island-tour 標題把關鍵字放最前、行程清單下面加「關於承心環島」問答（`content/island-tour.json` 的 `faq`，畫面／noscript／FAQPage 同一份）；淨灘兩場 Event 用 `superEvent` 指回環島；llms.txt 加專段。**宮廟數 47、日期、里程寫在 faq、index.html noscript、llms.txt、prerender 的 desc 四處，行程變動要一起改**；環島結束後 index.html 那段要改寫。
+
+## 2026-12-23 AI SEO／GEO 補強（廟方：「優化全站AI SEO跟GEO」）
+- 已做：/relocation 的 desc 與 noscript 補「可用先人名義」與專款帳戶不同；/beach-cleanup 加 `faq: 'cleanup'`（`CLEANUP_FAQ`，由 content/beach-cleanup.json 的場次與 notes 產生，noscript 問答＋FAQPage；body 不再重複 notes）；淨灘 Event 抽成 `cleanupEvents()`：加 offers（0 元、TWD、validThrough＝報名截止）、縣市全名（臺南市、基隆市），**辦完的那場不輸出**；首頁 Event 圖也放兩場淨灘；llms.txt 補淨灘時間、集合點、名額、截止、帶什麼與雨天規則。
+- 沒做（要廟方決定或另排）：/relocation 畫面上的可見問答與 FAQPage（要先在頁面加問答區塊）；環島進度與合照寫進靜態頁（照片有人臉，收錄前要廟方同意；也要每天重新發布）；首頁「幫媽祖搬家」影片的 VideoObject（影片 id 在後台，建置時要讀）；/beach-cleanup 圖片 sitemap。
+- **1/25 環島結束後要回來改**：/island-tour、/beach-cleanup 的 title／desc／body 與 llms.txt 仍是未來式（淨灘 Event 已自動過期不輸出，環島 Event 首頁也會自動拿掉）。
+- 淨灘名額與截止的正本在資料庫 volunteer_sessions；靜態頁與 llms.txt 讀的是 JSON 保底值，後台改了不會同步，要一起改 content/beach-cleanup.json。
