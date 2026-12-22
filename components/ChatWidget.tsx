@@ -89,6 +89,12 @@ const FOLLOW_UPS: { q: string; topic: string }[] = [
   { q: '天上聖母經在哪裡可以讀？', topic: '神尊' },
   { q: '最近有什麼祈福法會？', topic: '法會' },
   { q: '要怎麼捐獻護持和聖壇？', topic: '捐獻' },
+  // 2026-12-23 前台助手更新：環島期間最常被問的（題目字跟 llms.txt 的問句一字不差）
+  { q: '承心環島是什麼？', topic: '環島' },
+  { q: '怎麼知道車隊走到哪裡？', topic: '環島' },
+  { q: '環島的照片在哪裡看？', topic: '環島' },
+  { q: '一般人可以參加承心環島嗎？', topic: '淨灘' },
+  { q: '可以用先人的名義護持遷址嗎？', topic: '遷址' },
 ];
 
 const TOPIC_HIT: Record<string, RegExp> = {
@@ -97,7 +103,11 @@ const TOPIC_HIT: Record<string, RegExp> = {
   參拜: /地址|在哪|怎麼去|捷運|古亭|開放|幾點|參拜|供品/,
   神尊: /媽祖|聖母|神明|神尊|經文|誦經/,
   法會: /法會|普渡|祈福/,
-  捐獻: /捐|護持|遷址|匯款/,
+  捐獻: /捐|護持|匯款/,
+  // 遷址單獨一類：問一般捐獻時不要冒出「前往遷址募款」
+  遷址: /遷址|先人|新家|搬家/,
+  環島: /環島|車隊|媽祖走到|合照/,
+  淨灘: /淨灘|志工|參加/,
 };
 
 /**
@@ -132,18 +142,22 @@ const pickFollowUps = (msgs: Msg[]): string[] => {
  * 換頁走 App 的 `goToPage`（`onNavigate`），不用 `<a href>` 整頁重載——
  * 重載會把這一段對話整個洗掉。
  */
-export type ChatTarget = 'booking' | 'blessing' | 'lamps';
-const ACTIONS: { topic: string; page: ChatTarget; label: string }[] = [
-  { topic: '問事', page: 'booking', label: '前往預約問事' },
-  { topic: '法會', page: 'blessing', label: '前往報名祈福活動' },
-  { topic: '點燈', page: 'lamps', label: '前往新春點燈' },
+export type ChatTarget = 'booking' | 'blessing' | 'lamps' | 'islandTour' | 'cleanup' | 'relocation';
+/** path＝網址上那一段（判斷回答裡有沒有那一頁的網址）；page＝App 的頁名，兩者不一定一樣 */
+const ACTIONS: { topic: string; page: ChatTarget; path: string; label: string }[] = [
+  { topic: '問事', page: 'booking', path: 'booking', label: '前往預約問事' },
+  { topic: '法會', page: 'blessing', path: 'blessing', label: '前往報名祈福活動' },
+  { topic: '點燈', page: 'lamps', path: 'lamps', label: '前往新春點燈' },
+  { topic: '環島', page: 'islandTour', path: 'island-tour', label: '看環島地圖' },
+  { topic: '淨灘', page: 'cleanup', path: 'beach-cleanup', label: '前往淨灘志工報名' },
+  { topic: '遷址', page: 'relocation', path: 'relocation', label: '前往遷址募款' },
 ];
 
 const pickActions = (msgs: Msg[]) => {
   const lastQ = [...msgs].reverse().find((m) => m.role === 'user')?.content ?? '';
   const lastA = msgs[msgs.length - 1]?.role === 'assistant' ? msgs[msgs.length - 1].content : '';
   return ACTIONS.filter((a) =>
-    TOPIC_HIT[a.topic].test(lastQ) || lastA.includes(`heshengtan.tw/${a.page}`));
+    TOPIC_HIT[a.topic].test(lastQ) || lastA.includes(`heshengtan.tw/${a.path}`));
 };
 
 /**
