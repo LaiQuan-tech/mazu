@@ -17,6 +17,7 @@
 import React, { useEffect, useState } from 'react';
 import { AccountingAccount, VoucherRecord, voucherTotal, NO_PROOF, isNoProof, thanksNoOf } from '../types';
 import { getAccountingAccounts } from '../services/vouchers';
+import { rocDate } from '../lib/roc';
 
 /** 單頭合計用七格（佰萬起），明細用六格（拾萬起）——與廟方那張表一致 */
 const HEAD_UNITS = ['佰萬', '拾萬', '萬', '仟', '佰', '拾', '元'];
@@ -47,7 +48,7 @@ interface Props {
 }
 
 const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
-  /** 後台已不選科目（2026-12-16）；這一欄照廟方紙本保留，舊憑證印原本的科目，新的留白手寫 */
+  /** 後台已不選科目（2026-12-16）。2026-12-23 明細改成需求表第 5 項的欄位後，「會計科目」欄只在舊憑證有科目時才印，不然表格太擠 */
   const hasAccount = voucher.items.some(it => it.accountId);
   const [accounts, setAccounts] = useState<AccountingAccount[] | null>(hasAccount ? null : []);
   useEffect(() => {
@@ -124,15 +125,19 @@ const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
       <table className="vp-table">
         <thead>
           <tr>
+            {/* 2026-12-23 照需求表第 5 項：日期、摘要、憑證來源、金額、感謝狀 */}
             <th className="vp-cell vp-label">編號</th>
-            <th className="vp-cell vp-label">會計科目</th>
+            {hasAccount && <th className="vp-cell vp-label">會計科目</th>}
+            <th className="vp-cell vp-label">日期</th>
             <th className="vp-cell vp-label">摘要</th>
+            <th className="vp-cell vp-label">憑證來源</th>
             <th className="vp-cell vp-label" colSpan={ITEM_UNITS.length}>金額</th>
+            <th className="vp-cell vp-label">感謝狀</th>
             <th className="vp-cell vp-label">申請人</th>
-            <th className="vp-cell vp-label">附件</th>
           </tr>
           <tr>
-            <th className="vp-cell" /><th className="vp-cell" /><th className="vp-cell" />
+            {hasAccount && <th className="vp-cell" />}
+            <th className="vp-cell" /><th className="vp-cell" /><th className="vp-cell" /><th className="vp-cell" />
             {ITEM_UNITS.map(u => <th key={u} className="vp-cell vp-unit">{u}</th>)}
             <th className="vp-cell" /><th className="vp-cell" />
           </tr>
@@ -141,19 +146,19 @@ const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
           {voucher.items.map((it, i) => (
             <tr key={it.id || i}>
               <td className="vp-cell vp-num">{i + 1}</td>
-              <td className="vp-cell">{accountOf(it.accountId)}</td>
+              {hasAccount && <td className="vp-cell">{accountOf(it.accountId)}</td>}
+              <td className="vp-cell">{rocDate(it.itemDate || voucher.voucherDate)}</td>
               <td className="vp-cell">{it.summary}</td>
+              <td className="vp-cell">{it.docSource}</td>
               <Cells amount={it.amount} units={ITEM_UNITS} />
+              <td className="vp-cell">{it.certNo}</td>
               <td className="vp-cell">{it.applicant}</td>
-              <td className="vp-cell vp-num">
-                {voucher.attachments.filter(a => a.itemId === it.id).length || ''}
-              </td>
             </tr>
           ))}
           {/* 留幾列空白：紙本習慣上要有位置手寫補登 */}
           {Array.from({ length: Math.max(0, 5 - voucher.items.length) }).map((_, i) => (
             <tr key={`blank-${i}`}>
-              {Array.from({ length: 3 + ITEM_UNITS.length + 2 }).map((__, j) => (
+              {Array.from({ length: (hasAccount ? 5 : 4) + ITEM_UNITS.length + 2 }).map((__, j) => (
                 <td key={j} className="vp-cell vp-sign" />
               ))}
             </tr>

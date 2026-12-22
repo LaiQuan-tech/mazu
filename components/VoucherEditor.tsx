@@ -25,7 +25,7 @@ import { getThanksCertificates, type ThanksCertificateRecord } from '../services
 import { thanksUrl } from './AdminThanks';
 import {
   AttachmentKind, VoucherRecord, VoucherItemData, VoucherStatus,
-  voucherTotal, VOUCHER_SOURCE_LABEL, PAY_METHODS, NO_PROOF, isNoProof, withNoProof, thanksNoOf, withThanksNo,
+  voucherTotal, VOUCHER_SOURCE_LABEL, PAY_METHODS, DOC_SOURCES, NO_PROOF, isNoProof, withNoProof, thanksNoOf, withThanksNo,
 } from '../types';
 
 /**
@@ -85,12 +85,12 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
     if (k !== NO_PROOF) setKind(k as AttachmentKind);
   };
 
-  // 收入只附感謝狀（廟方 2026-12-16）：系統裡開過這個編號的，給連結直接看
+  // 感謝狀編號改成每一筆明細各填（2026-12-23）。整張一個編號是舊做法（存在備註），已經填過的照樣顯示、可改
   const thanksNo = isExpense ? '' : thanksNoOf(head.note);
   const [certs, setCerts] = useState<Map<string, ThanksCertificateRecord>>(new Map());
   useEffect(() => {
-    if (!isExpense) getThanksCertificates().then(setCerts).catch(() => {});
-  }, [isExpense]);
+    getThanksCertificates().then(setCerts).catch(() => {});
+  }, []);
   const cert = certs.get(thanksNo);
 
   const total = voucherTotal(items);
@@ -240,30 +240,66 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
             </div>
 
             <div className="space-y-2">
-              {items.map((it, i) => (
-                <div key={i} className="flex flex-wrap items-start gap-2 p-2 rounded-lg border border-gray-200">
-                  <span className="w-6 shrink-0 pt-2 text-xs text-gray-400 text-right">{i + 1}</span>
-                  <input aria-label="摘要" placeholder="摘要" disabled={readOnly}
-                    className={`${inputClass} flex-1 min-w-[8rem]`} value={it.summary}
-                    onChange={e => setItem(i, { summary: e.target.value })} />
-                  <input aria-label="金額" type="number" min={0} step={1} placeholder="金額" disabled={readOnly}
-                    className={`${inputBase} w-28 shrink-0 text-right`} value={it.amount || ''}
-                    onChange={e => setItem(i, { amount: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
-                  <input aria-label="申請人" placeholder="申請人" disabled={readOnly}
-                    className={`${inputBase} w-24 shrink-0`} value={it.applicant}
-                    onChange={e => setItem(i, { applicant: e.target.value })} />
-                  {it.sourceTable && (
-                    <span className="px-2 py-1 rounded-md bg-temple-gold/15 text-[#7C5C1E] text-xs shrink-0 self-center">
-                      來自{VOUCHER_SOURCE_LABEL[it.sourceTable]}
-                    </span>
-                  )}
-                  <button onClick={() => removeRow(i)} disabled={readOnly || items.length <= 1}
-                    aria-label="刪除這一筆明細"
-                    className="p-2 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+              {items.map((it, i) => {
+                const rowCert = it.certNo?.trim() ? certs.get(it.certNo.trim()) : undefined;
+                return (
+                <div key={i} className="p-2 rounded-lg border border-gray-200">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <span className="w-6 shrink-0 pt-2 text-xs text-gray-400 text-right">{i + 1}</span>
+                    <input aria-label="摘要" placeholder="摘要" disabled={readOnly}
+                      className={`${inputClass} flex-1 min-w-[8rem]`} value={it.summary}
+                      onChange={e => setItem(i, { summary: e.target.value })} />
+                    <input aria-label="金額" type="number" min={0} step={1} placeholder="金額" disabled={readOnly}
+                      className={`${inputBase} w-28 shrink-0 text-right`} value={it.amount || ''}
+                      onChange={e => setItem(i, { amount: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
+                    <button onClick={() => removeRow(i)} disabled={readOnly || items.length <= 1}
+                      aria-label="刪除這一筆明細"
+                      className="p-2 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {/* 需求表 12/15 第 5 項：每一筆有自己的日期、憑證來源、感謝狀（廟方 2026-12-23 確認收入支出都要） */}
+                  <div className="mt-2 pl-8 flex flex-wrap items-end gap-2">
+                    <label className="block">
+                      <span className="block text-[11px] text-gray-500 mb-0.5">日期（空白＝同整張）</span>
+                      <input type="date" aria-label={`第 ${i + 1} 筆日期`} disabled={readOnly}
+                        className={`${inputBase} w-40`} value={it.itemDate ?? ''}
+                        onChange={e => setItem(i, { itemDate: e.target.value })} />
+                    </label>
+                    <label className="block">
+                      <span className="block text-[11px] text-gray-500 mb-0.5">憑證來源</span>
+                      <select aria-label={`第 ${i + 1} 筆憑證來源`} disabled={readOnly}
+                        className={`${inputBase} w-24`} value={it.docSource ?? ''}
+                        onChange={e => setItem(i, { docSource: e.target.value })}>
+                        <option value="">—</option>
+                        {DOC_SOURCES.map(d => <option key={d}>{d}</option>)}
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="block text-[11px] text-gray-500 mb-0.5">感謝狀編號</span>
+                      <input aria-label={`第 ${i + 1} 筆感謝狀編號`} disabled={readOnly} maxLength={40}
+                        className={`${inputBase} w-32`} value={it.certNo ?? ''}
+                        onChange={e => setItem(i, { certNo: e.target.value })} />
+                    </label>
+                    <label className="block">
+                      <span className="block text-[11px] text-gray-500 mb-0.5">申請人</span>
+                      <input aria-label={`第 ${i + 1} 筆申請人`} disabled={readOnly}
+                        className={`${inputBase} w-24`} value={it.applicant}
+                        onChange={e => setItem(i, { applicant: e.target.value })} />
+                    </label>
+                    {rowCert && (
+                      <a href={thanksUrl(rowCert.id)} target="_blank" rel="noopener noreferrer"
+                        className="pb-2 text-sm text-temple-red underline underline-offset-4 decoration-temple-gold/70">查看感謝狀（{rowCert.name}）</a>
+                    )}
+                    {it.sourceTable && (
+                      <span className="mb-1.5 px-2 py-1 rounded-md bg-temple-gold/15 text-[#7C5C1E] text-xs">
+                        來自{VOUCHER_SOURCE_LABEL[it.sourceTable]}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between mt-3">
@@ -278,8 +314,8 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
             </div>
           </div>
 
-          {/* ── 附件 ── */}
-          <div>
+          {/* ── 附件 ── 收入：感謝狀改到每一筆；舊的整張編號有值才顯示 */}
+          {(isExpense || thanksNo || attachments.length > 0) && <div>
             <h4 className="font-semibold text-gray-700 text-sm mb-2">{isExpense ? '支出憑證' : '感謝狀'}</h4>
             {isExpense && <p className="text-xs text-gray-400 mb-3">
               檔案存在私有空間，只有管理組、財務組與會計組看得到，
@@ -309,8 +345,9 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
               {isExpense && !attachments.length && !noProof && <p className="text-sm text-gray-400 py-3 text-center">尚無附件</p>}
             </div>
 
-            {!isExpense && (
+            {!isExpense && thanksNo && (
               <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs text-gray-500">整張的感謝狀編號（舊做法，現在請填在每一筆）</span>
                 <input aria-label="感謝狀編號" placeholder="感謝狀編號" disabled={readOnly}
                   className={`${inputBase} w-44`} value={thanksNo}
                   onChange={e => setHead(h => ({ ...h, note: withThanksNo(h.note, e.target.value) }))} />
@@ -338,7 +375,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
                 accept="image/*,application/pdf"
                 onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
             </div>}
-          </div>
+          </div>}
 
           {/* ── 備註與狀態 ── */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

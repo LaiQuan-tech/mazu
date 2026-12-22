@@ -1067,10 +1067,19 @@ export interface VoucherItemData {
   /** 元，整數。不拆格子 */
   amount: number;
   applicant: string;
+  /** 這一筆自己的日期，空字串＝跟整張同一天（需求表 12/15 第 5 項，廟方 2026-12-23 確認要） */
+  itemDate?: string;
+  /** 憑證來源：發票／收據／其他，空字串＝沒選 */
+  docSource?: string;
+  /** 感謝狀編號 */
+  certNo?: string;
   /** 收入憑證才有：指向產生這筆錢的業務紀錄。兩個欄位必須同時有或同時無 */
   sourceTable: VoucherSourceTable | null;
   sourceId: string | null;
 }
+/** 明細「憑證來源」的選項（資料庫 CHECK 同一組） */
+export const DOC_SOURCES = ['發票', '收據', '其他'] as const;
+
 export interface VoucherItem extends VoucherItemData {
   id: string;
 }

@@ -48,7 +48,15 @@ export const saveJournalEntry = async (
   return String((data as any)?.[0]?.entry_no ?? '');
 };
 
-/** 傳票不刪，只作廢 */
+/** 真的刪掉（2026-12-23 廟方：「需要能夠刪除」）：只有管理組、會計組，分錄一起刪，救不回來。
+ *  要先跑 finance_items_delete_2026_12.sql。回傳被刪的號碼 */
+export const deleteJournalEntry = async (id: string): Promise<string> => {
+  const { data, error } = await supabase.rpc('delete_journal_entry', { p_id: id });
+  if (error) throw error;
+  return String(data ?? '');
+};
+
+/** 作廢：留紀錄、號碼保留、不計入總計 */
 export const voidJournalEntry = async (id: string): Promise<void> => {
   const { error } = await supabase.from('journal_entries').update({ status: 'void', updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw error;

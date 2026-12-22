@@ -5,13 +5,14 @@
  * - 一張傳票多筆分錄。不平衡**只提醒不擋**，廟方要的是看得到差多少。
  * - 清單的總計跟著篩選，但一律以「整張傳票」為單位篩：只留符合的那幾筆分錄，借貸一定對不起來。
  * - 已作廢的不算進總計。
+ * - 可以刪除（2026-12-23 廟方：「需要能夠刪除」）：管理組、會計組才能刪，資料庫擋；作廢的也能刪。作廢＝留紀錄，刪除＝救不回來。
  */
 import { rocDate, rocYear } from '../lib/roc';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, Trash2, X } from 'lucide-react';
 import {
-  getJournalEntries, getVendors, isJournalSchemaMissing, JOURNAL_SQL_HINT, saveJournalEntry, sumSide, voidJournalEntry,
+  getJournalEntries, getVendors, isJournalSchemaMissing, JOURNAL_SQL_HINT, saveJournalEntry, sumSide, voidJournalEntry, deleteJournalEntry,
   type JournalEntry, type JournalLine, type Vendor,
 } from '../services/journal';
 import { getAccountingAccounts, hasChildren, sortAccountTree, todayLocal } from '../services/vouchers';
@@ -125,6 +126,17 @@ const JournalEditor: React.FC<{
     try { await voidJournalEntry(entry.id); onSaved(); onClose(); }
     catch (e) { console.error(e); setError('作廢失敗，請稍後再試。'); setBusy(false); }
   };
+  const doDelete = async () => {
+    if (!entry || !confirm(`確定刪除傳票 ${entry.entryNo}？\n\n刪除後連同所有分錄一起消失，救不回來。\n只是不想算進總計的話，用「作廢」比較安全（會留紀錄）。`)) return;
+    setBusy(true);
+    try { await deleteJournalEntry(entry.id); onSaved(); onClose(); }
+    catch (e: any) {
+      console.error(e);
+      setError(/function|schema cache/i.test(e?.message ?? '') ? '資料庫還沒開通刪除，請先執行 SQL。'
+        : /[\u4e00-\u9fff]/.test(e?.message ?? '') ? e.message : '刪除失敗，請稍後再試。');
+      setBusy(false);
+    }
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={entry ? '編輯傳票' : '新增傳票'}>
@@ -191,7 +203,8 @@ const JournalEditor: React.FC<{
         </div>
         <Totals lines={lines} />
         <div className="px-5 py-4 border-t border-gray-100 flex flex-wrap items-center gap-3">
-          {entry && !readOnly && <button type="button" onClick={doVoid} disabled={busy} className="text-sm text-gray-400 hover:text-red-600">作廢這張傳票</button>}
+          {entry && !readOnly && <button type="button" onClick={doVoid} disabled={busy} className="min-h-[40px] text-sm text-gray-500 hover:text-red-600">作廢這張傳票</button>}
+          {entry && <button type="button" onClick={doDelete} disabled={busy} className="inline-flex items-center gap-1 min-h-[40px] text-sm text-red-700 font-bold hover:underline"><Trash2 className="w-4 h-4" aria-hidden="true" />刪除這張傳票</button>}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="ml-auto flex gap-2">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">{readOnly ? '關閉' : '取消'}</button>

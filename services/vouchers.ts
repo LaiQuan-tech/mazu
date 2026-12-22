@@ -135,6 +135,9 @@ const mapItem = (r: any): VoucherItem => ({
   summary: String(r.summary ?? ''),
   amount: Number(r.amount ?? 0),
   applicant: String(r.applicant ?? ''),
+  itemDate: String(r.item_date ?? ''),
+  docSource: String(r.doc_source ?? ''),
+  certNo: String(r.cert_no ?? ''),
   sourceTable: r.source_table ?? null,
   sourceId: r.source_id ?? null,
 });
@@ -226,6 +229,9 @@ export const replaceVoucherItems = async (voucherId: string, items: VoucherItemD
     applicant: it.applicant.trim() || null,
     source_table: it.sourceTable || null,
     source_id: it.sourceId || null,
+    // 2026-12-23 新欄位：要先跑 finance_items_delete_2026_12.sql。都沒填就不送這三欄，SQL 還沒跑時舊功能照常
+    ...(items.some(x => x.itemDate || x.docSource || x.certNo?.trim())
+      ? { item_date: it.itemDate || null, doc_source: it.docSource || null, cert_no: it.certNo?.trim() || null } : {}),
   }));
   const { error } = await supabase.from('voucher_items').insert(rows);
   if (error) { console.error('寫入明細失敗:', error); throw error; }
