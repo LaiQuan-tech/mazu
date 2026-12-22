@@ -87,3 +87,13 @@ export const splitAmount = (total: number, people: { name: string; qty: number }
   for (let i = 0; left > 0; i++, left--) out[i % out.length].amount += 1;
   return out;
 };
+
+/** 哪幾張支出有代墊名單：人數、總額、還沒收回。會計組也讀得到（沒有姓名） */
+export interface AdvanceSummary { voucherId: string; people: number; total: number; owed: number }
+export const getAdvanceSummaries = async (): Promise<AdvanceSummary[]> => {
+  const { data, error } = await supabase.rpc('list_advance_vouchers');
+  if (error) { if (notReady(error)) return []; console.error('讀取代墊摘要失敗:', error); throw error; }
+  return ((data ?? []) as any[]).map(r => ({
+    voucherId: r.voucher_id, people: Number(r.people) || 0, total: Number(r.total) || 0, owed: Number(r.owed) || 0,
+  }));
+};

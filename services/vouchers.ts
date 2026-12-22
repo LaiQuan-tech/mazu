@@ -21,6 +21,7 @@
  *    types.ts 的 `voucherTotal(items)`。
  */
 import { supabase } from './supabase';
+import { rocCompact } from '../lib/roc';
 import {
   AccountingAccount, AccountingAccountData, AccountLevel,
   VoucherRecord, VoucherData, VoucherItem, VoucherItemData,
@@ -157,6 +158,7 @@ const mapVoucher = (r: any): VoucherRecord => ({
   summary: String(r.summary ?? ''),
   status: r.status,
   note: String(r.note ?? ''),
+  payMethod: String(r.pay_method ?? ''),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   items: (r.voucher_items ?? []).map(mapItem).sort((a: VoucherItem, b: VoucherItem) => a.seq - b.seq),
@@ -184,6 +186,7 @@ export const createVoucher = async (d: VoucherData): Promise<string> => {
     summary: d.summary.trim() || null,
     status: d.status,
     note: d.note.trim() || null,
+    pay_method: d.payMethod || null,
     created_by: auth?.user?.id ?? null,
   }).select('id').single();
   if (error) { console.error('新增憑證失敗:', error); throw error; }
@@ -198,6 +201,7 @@ export const updateVoucher = async (id: string, d: VoucherData): Promise<void> =
     summary: d.summary.trim() || null,
     status: d.status,
     note: d.note.trim() || null,
+    pay_method: d.payMethod || null,
   }).eq('id', id);
   if (error) { console.error('更新憑證失敗:', error); throw error; }
 };
@@ -240,23 +244,28 @@ export const deleteVoucher = async (id: string): Promise<void> => {
 };
 
 /**
- * 建議單號，例如 `E20260927-01`。
- *
- * **只是建議，使用者可以改**——既有的「感謝狀編號」就是財務自己填的，
- * 看得出廟方偏好自己掌握號碼。資料庫的 UNIQUE 是擋重號，不是強迫格式。
- *
- * 日期用本地時區組字串，不要 toISOString()：台灣早上 8 點前會差一天。
+ * 建議單號（2026-12-23 起照廟方需求表）：收款方式＋收支＋民國年月日－三碼。
+ *   零用金收入 CI1151209-001、零用金支出 CE…、銀行收入 BI…、銀行支出 BE…
+ * 還沒選收款方式時先用 I／E 開頭（例 I1151209-001），選了之後存檔會換成正式單號（見 VoucherEditor）。
+ * **只是建議，可以改**；資料庫的 UNIQUE 擋重號。舊的 E20260927-01 照留。
  */
-export const suggestVoucherNo = async (direction: VoucherDirection, date: string): Promise<string> => {
-  const prefix = `${direction === 'expense' ? 'E' : 'I'}${date.replace(/-/g, '')}-`;
+export const voucherPrefix = (direction: VoucherDirection, date: string, payMethod = ''): string =>
+  `${payMethod ? (payMethod === '零用金' ? 'C' : 'B') : ''}${direction === 'expense' ? 'E' : 'I'}${rocCompact(date)}-`;
+
+/** 系統照新規則配的單號，換收款方式或日期時可以跟著換。
+ *  **舊格式（E20261201-01）不算**：可能已經印成紙本，補選收款方式不能把號碼換掉 */
+export const isAutoVoucherNo = (no: string): boolean => /^[CB]?[EI]\d{7}-\d{3,}$/.test(no.trim());
+
+export const suggestVoucherNo = async (direction: VoucherDirection, date: string, payMethod = ''): Promise<string> => {
+  const prefix = voucherPrefix(direction, date, payMethod);
   const { data, error } = await supabase
     .from('vouchers').select('voucher_no').like('voucher_no', `${prefix}%`);
-  if (error) { console.error('查詢單號失敗:', error); return `${prefix}01`; }
+  if (error) { console.error('查詢單號失敗:', error); throw error; }
   const used = (data ?? [])
     .map(r => Number(String(r.voucher_no).slice(prefix.length)))
     .filter(n => Number.isFinite(n));
   const next = used.length ? Math.max(...used) + 1 : 1;
-  return `${prefix}${String(next).padStart(2, '0')}`;
+  return `${prefix}${String(next).padStart(3, '0')}`;
 };
 
 /** 今天（本地時區）的 YYYY-MM-DD */

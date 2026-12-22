@@ -6,6 +6,7 @@
  * - 清單的總計跟著篩選，但一律以「整張傳票」為單位篩：只留符合的那幾筆分錄，借貸一定對不起來。
  * - 已作廢的不算進總計。
  */
+import { rocDate, rocYear } from '../lib/roc';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, Trash2, X } from 'lucide-react';
@@ -62,12 +63,17 @@ const JournalEditor: React.FC<{
   const [error, setError] = useState('');
   const readOnly = !!entry?.isVoid;
 
-  /** 預覽用；真正的號碼在存檔時由資料庫配，兩個人同時開也不會重號 */
+  /** 預覽用；真正的號碼在存檔時由資料庫配，兩個人同時開也不會重號。
+   *  月日＋三碼（例 1209001，廟方需求表 2026-12-23），每年重新起算 */
   const nextNo = useMemo(() => {
-    const prefix = `${date.replace(/-/g, '')}-`;
-    const max = Math.max(0, ...entries.filter(e => e.entryNo.startsWith(prefix)).map(e => Number(e.entryNo.slice(prefix.length)) || 0));
+    const prefix = date.slice(5, 7) + date.slice(8, 10);
+    const max = Math.max(0, ...entries.filter(e => e.date.slice(0, 4) === date.slice(0, 4) && new RegExp(`^${prefix}\\d{3,}$`).test(e.entryNo))
+      .map(e => Number(e.entryNo.slice(4)) || 0));
     return `${prefix}${String(max + 1).padStart(3, '0')}`;
   }, [date, entries]);
+  /** 打代碼帶出會計項目（需求表：可用打的或下拉）。只認得能記帳、沒停用的 */
+  const byCode = useMemo(() => new Map(accounts.filter(a => a.isActive && !hasChildren(accounts, a.id)).map(a => [a.code, a.id])), [accounts]);
+  const codeOf = useMemo(() => new Map(accounts.map(a => [a.id, a.code])), [accounts]);
 
   // 有子目的只是分類標題，不能記帳；已停用的不給新選，但舊傳票用到的要留著顯示
   const options = useMemo(() => sortAccountTree(accounts).map(({ account: a, depth }) => ({
@@ -130,7 +136,8 @@ const JournalEditor: React.FC<{
         <div className="overflow-y-auto flex-1">
           <div className="px-5 py-4 flex flex-wrap gap-4">
             <label className="block"><span className="block text-sm text-gray-600 mb-1">日期</span>
-              <input type="date" required value={date} disabled={readOnly} onChange={e => setDate(e.target.value)} className={inputCls} /></label>
+              <input type="date" required value={date} disabled={readOnly} onChange={e => setDate(e.target.value)} className={inputCls} />
+              <span className="block text-xs text-gray-500 mt-1">民國 {rocDate(date)}</span></label>
             <div><span className="block text-sm text-gray-600 mb-1">傳票號碼{!entry && '（自動產生）'}</span>
               <p className="py-2 font-mono text-sm text-gray-800">{entry?.entryNo ?? nextNo}</p></div>
             <label className="block flex-1 min-w-[12rem]"><span className="block text-sm text-gray-600 mb-1">活動名稱（選填）</span>
@@ -138,11 +145,15 @@ const JournalEditor: React.FC<{
               <datalist id="journal-events">{eventNames.map(n => <option key={n} value={n} />)}</datalist></label>
           </div>
           <div className="px-5 pb-4 space-y-3 lg:space-y-2">
-            <div className="hidden lg:grid lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] gap-2 text-xs text-gray-500" aria-hidden="true">
-              <span>會計項目</span><span>廠商</span><span>摘要</span><span>借／貸方</span><span className="text-right">金額</span><span />
+            <div className="hidden lg:grid lg:grid-cols-[5rem_3fr_2fr_3fr_6rem_8rem_2.25rem] gap-2 text-xs text-gray-500" aria-hidden="true">
+              <span>代碼</span><span>會計項目</span><span>廠商</span><span>摘要</span><span>借／貸（1／2）</span><span className="text-right">金額</span><span />
             </div>
             {lines.map((l, i) => (
-              <div key={i} className="grid grid-cols-2 lg:grid-cols-[3fr_2fr_3fr_7rem_8rem_2.25rem] lg:items-center gap-2 p-3 lg:p-0 rounded-xl border border-gray-200 lg:border-0">
+              <div key={i} className="grid grid-cols-2 lg:grid-cols-[5rem_3fr_2fr_3fr_6rem_8rem_2.25rem] lg:items-center gap-2 p-3 lg:p-0 rounded-xl border border-gray-200 lg:border-0">
+                <input key={`${i}-${l.accountId}`} aria-label={`第 ${i + 1} 筆會計項目代碼`} placeholder="代碼" inputMode="numeric"
+                  defaultValue={codeOf.get(l.accountId) ?? ''} disabled={readOnly}
+                  onChange={e => { const id = byCode.get(e.target.value.trim()); if (id && id !== l.accountId) pickAccount(i, id); }}
+                  className={`${inputCls} col-span-2 lg:col-span-1 min-w-0 font-mono`} />
                 <select aria-label={`第 ${i + 1} 筆會計項目`} value={l.accountId} disabled={readOnly} 
                   onChange={e => (e.target.value === NEW_ACCOUNT ? setAccountFor(i) : pickAccount(i, e.target.value))}
                   className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`}>
@@ -161,7 +172,8 @@ const JournalEditor: React.FC<{
                   className={`${inputCls} col-span-2 lg:col-span-1 min-w-0`} />
                 <select aria-label={`第 ${i + 1} 筆借貸方`} value={l.side} disabled={readOnly} onChange={e => set(i, { side: e.target.value as JournalLine['side'] })}
                   className={`${inputCls} min-w-0`}>
-                  <option value="debit">借方</option><option value="credit">貸方</option>
+                  {/* 選單有焦點時打 1 選借、打 2 選貸（需求表：打1是借，打2是貸） */}
+                  <option value="debit">1 借方</option><option value="credit">2 貸方</option>
                 </select>
                 <div className="flex items-center gap-2 lg:contents">
                   <input aria-label={`第 ${i + 1} 筆金額`} type="number" min={1} step={1} inputMode="numeric" placeholder="金額" value={l.amount || ''} disabled={readOnly}
@@ -208,6 +220,8 @@ const AdminJournalTab: React.FC = () => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [search, setSearch] = useState('');
+  /** 年度（西元；畫面顯示民國）。空字串＝全部 */
+  const [year, setYear] = useState('');
   const [limit, setLimit] = useState(LIST_PAGE);
   const [editing, setEditing] = useState<JournalEntry | 'new' | null>(null);
   const [vendorsOpen, setVendorsOpen] = useState(false);
@@ -230,11 +244,12 @@ const AdminJournalTab: React.FC = () => {
   const vendorName = useMemo(() => new Map(vendors.map(v => [v.id, v.name])), [vendors]);
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return entries.filter(e => (!from || e.date >= from) && (!to || e.date <= to)
+    return entries.filter(e => (!year || e.date.startsWith(year)) && (!from || e.date >= from) && (!to || e.date <= to)
       && (!q || e.entryNo.includes(q) || e.event.toLowerCase().includes(q) || e.lines.some(l =>
         [l.summary, accountName.get(l.accountId), vendorName.get(l.vendorId)].some(t => t?.toLowerCase().includes(q)))));
-  }, [entries, from, to, search, accountName, vendorName]);
-  useEffect(() => { setLimit(LIST_PAGE); }, [from, to, search]);
+  }, [entries, year, from, to, search, accountName, vendorName]);
+  useEffect(() => { setLimit(LIST_PAGE); }, [year, from, to, search]);
+  const years = useMemo(() => [...new Set([new Date().getFullYear(), ...entries.map(e => Number(e.date.slice(0, 4)))])].filter(Boolean).sort((a, b) => b - a), [entries]);
   const live = useMemo(() => shown.filter(e => !e.isVoid).flatMap(e => e.lines), [shown]);
 
   if (state === 'loading') return <p className="text-center text-gray-400 py-20">讀取中…</p>;
@@ -249,6 +264,10 @@ const AdminJournalTab: React.FC = () => {
     <div>
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
         <div className="p-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
+          <select value={year} onChange={e => setYear(e.target.value)} aria-label="年度" className={inputCls}>
+            <option value="">全部年度</option>
+            {years.map(y => <option key={y} value={String(y)}>{rocYear(y)} 年度</option>)}
+          </select>
           <div className="flex flex-wrap items-center gap-1.5">
             <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={inputCls} aria-label="起始日期" />
             <span className="text-gray-400">～</span>
@@ -278,7 +297,7 @@ const AdminJournalTab: React.FC = () => {
                 return e.lines.map((l, i) => (
                   <tr key={`${e.id}-${i}`} onClick={() => openEntry(e)}
                     className={`cursor-pointer hover:bg-gray-50/60 ${i === e.lines.length - 1 ? 'border-b border-gray-200' : ''} ${e.isVoid ? 'opacity-50 line-through' : ''}`}>
-                    <td data-label="日期" className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{i === 0 && e.date.replace(/-/g, '/')}</td>
+                    <td data-label="日期" className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{i === 0 && rocDate(e.date)}</td>
                     <td data-label="傳票號碼" className="px-4 py-2.5 whitespace-nowrap">
                       {i === 0 && <button onClick={ev => { ev.stopPropagation(); openEntry(e); }} className="font-mono text-xs text-gray-800 hover:text-temple-red underline underline-offset-4 decoration-gray-300">{e.entryNo}</button>}
                       {/* 手機版每筆分錄是一張卡片，第二筆起也要看得出是哪張傳票 */}

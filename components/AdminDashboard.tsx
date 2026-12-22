@@ -16,6 +16,7 @@ import VoucherPrint from './VoucherPrint';
 import AdminExpensesTab from './AdminExpensesTab';
 import AdminJournalTab from './AdminJournalTab';
 import AdminReportsTab from './AdminReportsTab';
+import { AdvanceIncomePanel } from './AdvanceList';
 import { ManualEntryDialog, otherIncomeRows, type OtherIncomeRow } from './AdminIncomeLink';
 import { getVouchers, updateVoucher } from '../services/vouchers';
 import { getAccountingIncome } from '../services/adminRoles';
@@ -8470,7 +8471,7 @@ const ReceivablesTab: React.FC<{
   memberProfiles:        MemberProfileRecord[];
   onRefresh:             () => void;
 }> = ({ lampRegistrations, lampConfigs, blessingRegistrations, blessingEvents, fahuiRegistrations, donations, memberProfiles, onRefresh }) => {
-  const [filter, setFilter] = useState<'all' | 'lamp' | 'blessing' | 'fahui' | 'donation' | 'other'>('all');
+  const [filter, setFilter] = useState<'all' | 'lamp' | 'blessing' | 'fahui' | 'donation' | 'other' | 'advance'>('all');
   const receivableRows = useOpenRows();
   /** 預設只看待收款——這是工作清單，不是報表 */
   const [payFilter, setPayFilter] = useState<'pending' | 'paid' | 'all' | 'deleted'>('pending');
@@ -8778,8 +8779,8 @@ const ReceivablesTab: React.FC<{
           </div>
           <div className="w-px h-6 bg-gray-200" />
           <div className="flex gap-1">
-            {(['all', 'lamp', 'blessing', 'fahui', 'donation', 'other'] as const).map(key => {
-              const label = { all: '全部', lamp: '點燈', blessing: '祈福', fahui: '法會', donation: '捐獻', other: '其他' }[key];
+            {(['all', 'lamp', 'blessing', 'fahui', 'donation', 'other', 'advance'] as const).map(key => {
+              const label = { all: '全部', lamp: '點燈', blessing: '祈福', fahui: '法會', donation: '捐獻', other: '其他', advance: '收回代墊款' }[key];
               return (
                 <button key={key} onClick={() => setFilter(key)}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
@@ -8813,7 +8814,7 @@ const ReceivablesTab: React.FC<{
             className="px-4 py-2 rounded-xl text-sm font-medium border border-temple-red/40 text-temple-red hover:bg-temple-red/5 whitespace-nowrap inline-flex items-center gap-1.5">
             <Plus className="w-4 h-4" aria-hidden="true" />其他收入
           </button>
-          {payFilter !== 'deleted' && (
+          {payFilter !== 'deleted' && filter !== 'advance' && (
           <button onClick={() => pickedRows.length > 0 && setIssuing(true)}
             disabled={pickedRows.length === 0}
             title={pickedRows.length === 0 ? '先勾選左邊的方框選取要開收據的項目' : ''}
@@ -8836,7 +8837,8 @@ const ReceivablesTab: React.FC<{
           </p>
         )}
 
-        {payFilter === 'deleted' ? <DeletedIncomeList items={deletedRows} /> : (
+        {filter === 'advance' ? <AdvanceIncomePanel vouchers={vouchers} pay={payFilter} search={search} />
+          : payFilter === 'deleted' ? <DeletedIncomeList items={deletedRows} /> : (
         <div className="overflow-x-auto">
           <table className="admin-table w-full text-sm">
             {/* **表頭不做 sticky**：它在 `overflow-x-auto` 容器裡，而

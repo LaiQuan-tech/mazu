@@ -18,14 +18,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Plus, Trash2, Upload, FileText, Loader2, Ban, Printer } from 'lucide-react';
 import {
-  updateVoucher, replaceVoucherItems, voidVoucher,
+  updateVoucher, replaceVoucherItems, voidVoucher, suggestVoucherNo, voucherPrefix, isAutoVoucherNo,
   uploadVoucherAttachment, getAttachmentUrl, deleteVoucherAttachment, MAX_ATTACHMENT_BYTES,
 } from '../services/vouchers';
 import { getThanksCertificates, type ThanksCertificateRecord } from '../services/supabase';
 import { thanksUrl } from './AdminThanks';
 import {
   AttachmentKind, VoucherRecord, VoucherItemData, VoucherStatus,
-  voucherTotal, VOUCHER_SOURCE_LABEL, NO_PROOF, isNoProof, withNoProof, thanksNoOf, withThanksNo,
+  voucherTotal, VOUCHER_SOURCE_LABEL, PAY_METHODS, NO_PROOF, isNoProof, withNoProof, thanksNoOf, withThanksNo,
 } from '../types';
 
 /**
@@ -64,6 +64,7 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
     summary: voucher.summary,
     status: voucher.status,
     note: voucher.note,
+    payMethod: voucher.payMethod ?? '',
   });
   const [items, setItems] = useState<VoucherItemData[]>(
     voucher.items.length
@@ -118,7 +119,13 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
     if (!head.voucherNo.trim()) { setError('單號不可空白'); return; }
     setBusy(true); setError('');
     try {
-      await updateVoucher(voucher.id, { ...head, direction: voucher.direction });
+      // 系統配的單號跟收款方式、日期對不上時，換成正式單號（自己打的不動）
+      let voucherNo = head.voucherNo.trim();
+      if (head.payMethod && isAutoVoucherNo(voucherNo)
+          && !voucherNo.startsWith(voucherPrefix(voucher.direction, head.voucherDate, head.payMethod))) {
+        voucherNo = await suggestVoucherNo(voucher.direction, head.voucherDate, head.payMethod);
+      }
+      await updateVoucher(voucher.id, { ...head, voucherNo, direction: voucher.direction });
       await replaceVoucherItems(voucher.id, items);
       onSaved();
       onClose();
@@ -199,13 +206,25 @@ const VoucherEditor: React.FC<Props> = ({ voucher, viewOnly = false, onClose, on
               <span className="block text-xs text-gray-500 mb-1">單號</span>
               <input className={inputClass} value={head.voucherNo} disabled={readOnly}
                 onChange={e => setHead(h => ({ ...h, voucherNo: e.target.value }))} />
+              {!readOnly && isAutoVoucherNo(head.voucherNo) && !head.payMethod && (
+                <span className="block text-[11px] text-amber-700 mt-1">選了收款方式，存檔後會換成正式單號</span>
+              )}
             </label>
             <label className="block">
               <span className="block text-xs text-gray-500 mb-1">日期</span>
               <input type="date" className={inputClass} value={head.voucherDate} disabled={readOnly}
                 onChange={e => setHead(h => ({ ...h, voucherDate: e.target.value }))} />
             </label>
-            <label className="block col-span-2">
+            <label className="block">
+              <span className="block text-xs text-gray-500 mb-1">收款方式</span>
+              <select className={inputClass} value={head.payMethod} disabled={readOnly}
+                onChange={e => setHead(h => ({ ...h, payMethod: e.target.value }))}>
+                <option value="">請選擇</option>
+                {PAY_METHODS.map(m => <option key={m}>{m}</option>)}
+                {head.payMethod && !PAY_METHODS.includes(head.payMethod) && <option>{head.payMethod}</option>}
+              </select>
+            </label>
+            <label className="block">
               <span className="block text-xs text-gray-500 mb-1">摘要（整張）</span>
               <input className={inputClass} value={head.summary} disabled={readOnly}
                 placeholder="例：9 月水電與香品採購"

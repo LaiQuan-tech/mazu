@@ -12,6 +12,7 @@ import { VoucherRecord, NO_PROOF, isNoProof } from '../types';
 import { ManualEntryDialog } from './AdminIncomeLink';
 import { AdvanceDialog, UnpaidPanel, type UnpaidRow } from './AdvanceList';
 import { getAdvances, type Advance } from '../services/advances';
+import { rocDate } from '../lib/roc';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 
@@ -138,7 +139,7 @@ const AdminExpensesTab: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => 
               )}
               {shown.map(r => (
                 <tr key={r.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                  <td data-label="日期" className="px-5 py-3 text-gray-400 whitespace-nowrap text-xs">{r.date.replace(/-/g, '/')}</td>
+                  <td data-label="日期" className="px-5 py-3 text-gray-400 whitespace-nowrap text-xs">{rocDate(r.date)}</td>
                   <td data-label="項目" className="px-5 py-3 text-gray-800 font-medium">{r.summary || <span className="admin-empty text-gray-300" aria-label="無">—</span>}</td>
                   <td data-label="申請人" className="px-5 py-3 text-gray-600 whitespace-nowrap">{r.name || <span className="admin-empty text-gray-300" aria-label="無">—</span>}</td>
                   <td data-label="金額" className="px-5 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">{nt(r.amount)}</td>

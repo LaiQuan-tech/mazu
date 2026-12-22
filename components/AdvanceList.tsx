@@ -6,14 +6,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, Trash2, X } from 'lucide-react';
 import {
-  addAdvances, deleteAdvance, parseNames, setAdvancePaid, splitAmount, updateAdvance,
+  addAdvances, deleteAdvance, getAdvances, parseNames, setAdvancePaid, splitAmount, updateAdvance,
   type Advance, type AdvanceDraft,
 } from '../services/advances';
 import { todayLocal } from '../services/vouchers';
+import { rocDate } from '../lib/roc';
 import { voucherTotal, type VoucherRecord } from '../types';
 
 const nt = (n: number) => `NT$ ${n.toLocaleString()}`;
-const day = (d: string) => d.replace(/-/g, '/');
+const day = rocDate;
 const sum = (xs: { amount: number }[]) => xs.reduce((s, x) => s + x.amount, 0);
 const box = 'px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 outline-none focus:border-temple-red';
 const daysSince = (d: string) => Math.max(0, Math.round((Date.parse(todayLocal()) - Date.parse(d)) / 86400000));
@@ -242,6 +243,66 @@ export const UnpaidPanel: React.FC<{ rows: UnpaidRow[]; onOpen: (voucherId: stri
           </li>
         ))}
       </ul>
+    </div>
+  );
+};
+
+// ─── 收入管理的「收回代墊款」（2026-12-22 廟方：財務要看到還有誰沒有還款）─────────────
+/**
+ * 跟收入管理的待收款／已收款切換連動。**不算進上方收入卡片**（A 方案：不是收入）。
+ * 名單自己抓：收入管理原本只抓憑證。
+ */
+export const AdvanceIncomePanel: React.FC<{
+  vouchers: VoucherRecord[]; pay: 'pending' | 'paid' | 'all' | 'deleted'; search: string;
+}> = ({ vouchers, pay, search }) => {
+  const [rows, setRows] = useState<Advance[] | null | 'error'>(null);
+  const [busy, setBusy] = useState('');
+  const load = async () => { try { setRows((await getAdvances()) ?? []); } catch { setRows('error'); } };
+  useEffect(() => { void load(); }, [vouchers]);
+  const list = useMemo(() => {
+    if (!Array.isArray(rows)) return [];
+    const byId = new Map(vouchers.filter(v => v.status !== 'void').map(v => [v.id, v]));
+    const q = search.trim().toLowerCase();
+    return rows.flatMap(a => {
+      const v = byId.get(a.voucherId);
+      if (!v || (pay === 'pending' && a.paidOn) || (pay === 'paid' && !a.paidOn)) return [];
+      const item = v.summary || v.items[0]?.summary || v.voucherNo;
+      return !q || [a.name, item].some(t => t.toLowerCase().includes(q)) ? [{ ...a, item, date: v.voucherDate }] : [];
+    }).sort((a, b) => Number(!!a.paidOn) - Number(!!b.paidOn) || (b.paidOn ?? b.date).localeCompare(a.paidOn ?? a.date));
+  }, [rows, vouchers, pay, search]);
+  const toggle = async (a: (typeof list)[number]) => {
+    if (a.paidOn && !confirm(`把「${a.name}」改回未還？`)) return;
+    if (!a.paidOn && !confirm(`${a.name} 已還「${a.item}」${nt(a.amount)}？還款日期記今天。`)) return;
+    setBusy(a.id);
+    try { await setAdvancePaid([a.id], a.paidOn ? null : todayLocal()); } catch (e) { alert(reason(e, '更新失敗，請稍後再試')); }
+    await load(); setBusy('');
+  };
+  if (pay === 'deleted') return <p className="text-center text-gray-400 py-16">代墊款不會被刪除，請改看「待收款」或「已收款」</p>;
+  if (rows === null) return <p className="text-center text-gray-400 py-16">讀取中…</p>;
+  if (rows === 'error') return <p role="alert" className="m-4 px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm">代墊名單讀取失敗，請重新整理。</p>;
+  const owed = list.filter(a => !a.paidOn);
+  return (
+    <div>
+      <p className="px-5 py-3 border-b border-gray-100 text-sm text-gray-600">
+        廟方先代墊、之後跟人收的錢（不算收入）。{owed.length > 0 && <>還沒還：<strong className="text-red-700">{new Set(owed.map(a => a.name.trim())).size} 人，{nt(sum(owed))}</strong>。</>}
+        名單在「支出管理」登記。
+      </p>
+      {!list.length ? <p className="text-center text-gray-400 py-16">{pay === 'pending' ? '目前沒有人欠款' : '暫無資料'}</p> : (
+        <ul className="divide-y divide-gray-100">
+          {list.map(a => (
+            <li key={a.id} className="px-5 py-3 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-gray-800 break-words"><span className="font-medium">{a.name}</span>　{a.item}</p>
+                <p className={`text-xs ${a.paidOn ? 'text-green-700' : 'text-red-700'}`}>
+                  {a.paidOn ? `${day(a.paidOn)} 已還${a.receivedName ? `・${a.receivedName} 經手` : ''}` : `未還・${day(a.date)} 代墊，${daysSince(a.date) ? `已 ${daysSince(a.date)} 天` : '今天'}`}
+                </p>
+              </div>
+              <span className="font-semibold text-gray-800 whitespace-nowrap">{nt(a.amount)}</span>
+              <PaidButton paid={!!a.paidOn} busy={busy === a.id} label={`${a.name}${a.paidOn ? '改回未還' : '標記已還'}`} onClick={() => void toggle(a)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

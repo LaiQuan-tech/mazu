@@ -79,8 +79,8 @@ const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
       <table className="vp-table">
         <tbody>
           <tr>
-            <th className="vp-cell vp-label">建立時間</th>
-            <td className="vp-cell" colSpan={2}>{d.getFullYear()} 年</td>
+            <th className="vp-cell vp-label">日期</th>
+            <td className="vp-cell" colSpan={2}>民國 {d.getFullYear() - 1911} 年</td>
             <td className="vp-cell" colSpan={2}>{d.getMonth() + 1} 月</td>
             <td className="vp-cell" colSpan={2}>{d.getDate()} 日</td>
             <th className="vp-cell vp-label">單號</th>
@@ -163,7 +163,10 @@ const VoucherPrint: React.FC<Props> = ({ voucher, onDone }) => {
 
       {voucher.summary && <p className="vp-note">摘要：{voucher.summary}</p>}
       {voucher.note && <p className="vp-note">備註：{voucher.note}</p>}
+      {voucher.payMethod && <p className="vp-note">收款方式：{voucher.payMethod}</p>}
       {voucher.status === 'void' && <p className="vp-void">本張憑證已作廢</p>}
+      {/* 需求表 12/15 第 6 項：最後一行是憑證黏貼處 */}
+      <div className="vp-paste">憑證黏貼處</div>
     </div>
   );
 };

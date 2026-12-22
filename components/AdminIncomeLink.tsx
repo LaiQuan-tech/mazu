@@ -20,7 +20,7 @@ import {
   getVouchers, createVoucher, replaceVoucherItems, voidVoucher, suggestVoucherNo, todayLocal,
 } from '../services/vouchers';
 import {
-  VoucherDirection, VoucherItemData, VoucherRecord, VoucherStatus,
+  VoucherDirection, VoucherItemData, VoucherRecord, VoucherStatus, PAY_METHODS,
 } from '../types';
 import IncomeItemPicker from './IncomeItemPicker';
 import { AdvanceDraftFields, draftError } from './AdvanceList';
@@ -101,13 +101,13 @@ export const voucherSourceStale = (v: VoucherRecord, rows: PaidSourceRow[]): boo
 };
 
 const createFilledVoucher = async (
-  direction: VoucherDirection, date: string, summary: string, status: VoucherStatus, note: string, items: VoucherItemData[],
+  direction: VoucherDirection, date: string, summary: string, status: VoucherStatus, note: string, items: VoucherItemData[], payMethod = '',
 ): Promise<string> => {
   let id = '';
   for (let attempt = 0; !id; attempt++) {
     try {
       id = await createVoucher({
-        direction, voucherNo: await suggestVoucherNo(direction, date), voucherDate: date, summary, status, note,
+        direction, voucherNo: await suggestVoucherNo(direction, date, payMethod), voucherDate: date, summary, status, note, payMethod,
       });
     } catch (e: any) {
       // 兩個人同時開單會撞號，重取號碼再試
@@ -150,7 +150,7 @@ export const ManualEntryDialog: React.FC<{
 }> = ({ direction, onClose, onSaved, canAdvance = false }) => {
   const isIncome = direction === 'income';
   const title = isIncome ? '新增其他收入' : '新增支出';
-  const [f, setF] = useState({ date: todayLocal(), summary: '', name: '', amount: '', paid: true });
+  const [f, setF] = useState({ date: todayLocal(), summary: '', name: '', amount: '', paid: true, method: '' });
   const [advance, setAdvance] = useState(false);
   const [people, setPeople] = useState<AdvanceDraft[]>([]);
   const [busy, setBusy] = useState(false);
@@ -159,6 +159,7 @@ export const ManualEntryDialog: React.FC<{
     e.preventDefault();
     const amount = Number(f.amount);
     if (!f.summary.trim()) { setError('請填寫項目'); return; }
+    if (!f.method) { setError('請選收款方式'); return; }
     if (!Number.isInteger(amount) || amount <= 0) { setError('金額請填大於 0 的整數'); return; }
     if (advance) {
       const err = draftError(people);
@@ -170,7 +171,7 @@ export const ManualEntryDialog: React.FC<{
     try {
       const id = await createFilledVoucher(direction, f.date, f.summary, f.paid ? 'confirmed' : 'draft', '', [{
         seq: 1, accountId: null, summary: f.summary, amount, applicant: f.name, sourceTable: null, sourceId: null,
-      }]);
+      }], f.method);
       // 名單沒存成就作廢這筆支出，免得留下一筆看不出要跟誰收的代墊
       if (advance) try { await addAdvances(id, people); } catch (e) { await voidVoucher(id).catch(() => {}); throw e; }
       onSaved(); onClose();
@@ -195,6 +196,11 @@ export const ManualEntryDialog: React.FC<{
           <label className="block"><span className={label}>金額</span>
             <input type="number" required min={1} step={1} inputMode="numeric" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} className={inputCls} /></label>
         </div>
+        <label className="block"><span className={label}>收款方式</span>
+          <select required value={f.method} onChange={e => setF({ ...f, method: e.target.value })} className={inputCls}>
+            <option value="">請選擇</option>
+            {PAY_METHODS.map(m => <option key={m}>{m}</option>)}
+          </select></label>
         <label className="block"><span className={label}>{isIncome ? '繳款人' : '申請人'}（選填）</span>
           <input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className={inputCls} /></label>
         <label className="flex items-center gap-2 text-sm text-gray-700">

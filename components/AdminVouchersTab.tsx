@@ -25,7 +25,8 @@ import {
 import {
   VoucherRecord, VoucherDirection, voucherTotal, NO_PROOF, isNoProof, thanksNoOf,
 } from '../types';
-import { getAdvanceRepayments, type AdvanceRepayment } from '../services/advances';
+import { getAdvanceRepayments, getAdvanceSummaries, type AdvanceRepayment, type AdvanceSummary } from '../services/advances';
+import { rocDate } from '../lib/roc';
 import VoucherEditor from './VoucherEditor';
 import VoucherPrint from './VoucherPrint';
 import { paidIncomeGroups, voucherSourceStale, openVoucherForGroup, localDayOf, type PaidIncomeGroup, type PaidSourceRow } from './AdminIncomeLink';
@@ -57,6 +58,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
   const [dir, setDir] = useState<'all' | VoucherDirection | 'repay'>('all');
   /** 代墊款收回來的錢。不是收入也不是捐獻，自己一類（廟方 2026-12-22） */
   const [repayments, setRepayments] = useState<AdvanceRepayment[]>([]);
+  /** 代墊的支出（會計記暫付款用，廟方 2026-12-23） */
+  const [advanceOf, setAdvanceOf] = useState<Map<string, AdvanceSummary>>(new Map());
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [search, setSearch] = useState('');
@@ -69,8 +72,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [vs, rs] = await Promise.all([getVouchers(), getAdvanceRepayments()]);
-      setVouchers(vs); setRepayments(rs); setError('');
+      const [vs, rs, ss] = await Promise.all([getVouchers(), getAdvanceRepayments(), getAdvanceSummaries()]);
+      setVouchers(vs); setRepayments(rs); setAdvanceOf(new Map(ss.map(s => [s.voucherId, s]))); setError('');
     } catch (e) {
       console.error(e);
       setError('讀取失敗。若尚未執行 finance_vouchers.sql，請先到 Supabase 的 SQL Editor 執行該檔；若已執行，請確認這個帳號的角色是管理組、財務組或會計組。');
@@ -256,7 +259,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
           <p className="text-gray-500 mb-2">{vouchers.length ? '沒有符合條件的收支' : '還沒有任何收支'}</p>
           {!vouchers.length && !readOnly && (
             <p className="text-sm text-gray-400">
-              按右上角的「支出」或「收入」開一張。單號會自動建議（如 E{todayLocal().replace(/-/g, '')}-01），可以改成廟方自己的編號。
+              按右上角的「支出」或「收入」開一張。選了收款方式，單號會自動配（如 CE{rocDate(todayLocal()).replace(/\//g, '')}-001），也可以改成廟方自己的編號。
             </p>
           )}
         </div>
@@ -273,8 +276,9 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
                 {rows.slice(0, limit).map(({ key, date, v, g, r }) => {
                   if (r) return (
                     <tr key={key} onClick={() => setEditing(r.voucher)} className="border-b border-gray-50 hover:bg-gray-50/60 cursor-pointer">
-                      <td data-label="日期" className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap" title="還款日期">{date.replace(/-/g, '/')}</td>
-                      <td data-label="收支" className="px-4 py-3 whitespace-nowrap"><span className="px-2 py-1 rounded-md text-xs font-medium bg-green-50 text-green-700">收回代墊</span></td>
+                      <td data-label="日期" className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap" title="還款日期">{rocDate(date)}</td>
+                      <td data-label="收支" className="px-4 py-3 whitespace-nowrap"><span className="px-2 py-1 rounded-md text-xs font-medium bg-green-50 text-green-700">收回代墊</span>
+                        <span className="block mt-1 text-[11px] text-gray-500">貸：暫付款</span></td>
                       <td data-label="項目" className="px-4 py-3 text-gray-700 max-w-[260px]"><span className="block truncate" title={r.item}>{r.item}</span></td>
                       <td data-label="姓名" className="px-4 py-3 text-gray-800">{r.name || EMPTY}</td>
                       <td data-label="金額" className="px-4 py-3 text-right font-semibold whitespace-nowrap text-gray-800">{money(r.amount)}</td>
@@ -294,7 +298,7 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
                   return (
                     <tr key={key} onClick={v ? () => setEditing(v) : undefined}
                       className={`border-b border-gray-50 hover:bg-gray-50/60 ${v ? 'cursor-pointer' : ''} ${isVoid ? 'opacity-55' : ''}`}>
-                      <td data-label="日期" className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap" title={v ? '憑證日期' : '報名日期'}>{date.replace(/-/g, '/')}</td>
+                      <td data-label="日期" className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap" title={v ? '憑證日期' : '報名日期'}>{rocDate(date)}</td>
                       <td data-label="收支" className="px-4 py-3 whitespace-nowrap">
                         <span className={`px-2 py-1 rounded-md text-xs font-medium ${income_ ? 'bg-temple-gold/15 text-[#7C5C1E]' : 'bg-gray-100 text-gray-600'}`}>{income_ ? '收入' : '支出'}</span>
                       </td>
@@ -303,6 +307,11 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
                         {count > 1 && <span className="block text-xs text-gray-400">{count} 筆明細</span>}
                         {thanksNo && <span className="block text-xs text-gray-400">感謝狀 {thanksNo}</span>}
                         {warn && <span className="block text-xs text-red-700">{warn}</span>}
+                        {v && !income_ && advanceOf.has(v.id) && (() => {
+                          const a = advanceOf.get(v.id)!;
+                          return <span className="block text-xs text-amber-800">廟方代墊（借：暫付款）{a.people} 人{a.owed ? `，未收回 ${money(a.owed)}` : '，已全部收回'}</span>;
+                        })()}
+                        {v?.payMethod && <span className="block text-xs text-gray-400">{v.payMethod}</span>}
                       </td>
                       <td data-label="姓名" className="px-4 py-3 text-gray-800">{name || EMPTY}</td>
                       <td data-label="金額" className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${isVoid ? 'line-through text-gray-400' : 'text-gray-800'}`}>{money(v ? voucherTotal(v.items) : g!.amount)}</td>
@@ -321,6 +330,8 @@ const AdminVouchersTab: React.FC<{ income: PaidSourceRow[]; readOnly?: boolean }
                               <span className="inline-flex items-center gap-0.5 text-xs text-gray-400"><FileText className="w-3.5 h-3.5" aria-hidden="true" />{v.attachments.length}</span>
                             )}
                             {!income_ && isNoProof(v.note) && <span className="text-xs text-gray-500">{NO_PROOF}</span>}
+                            <button onClick={e => { e.stopPropagation(); setEditing(v); }} title="看這張憑證的明細"
+                              className="px-2 py-1 rounded-lg text-xs border border-gray-200 text-gray-600 hover:bg-gray-50">明細</button>
                             <button onClick={e => { e.stopPropagation(); setPrinting(v); }} aria-label="列印這張傳票"
                               className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><Printer className="w-4 h-4" /></button>
                           </span>

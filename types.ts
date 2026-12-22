@@ -1087,7 +1087,11 @@ export interface VoucherAttachment {
   uploadedAt: string;
 }
 
+/** 收款方式（需求表 12/15）。單號前綴：零用金 C、銀行 B */
+export const PAY_METHODS = ['零用金', '中信銀行', '台新銀行', '第一銀行'];
 export interface VoucherData {
+  /** 空字串＝還沒選（舊憑證都是） */
+  payMethod?: string;
   direction: VoucherDirection;
   /** 單號。UNIQUE，但可自己填——擋重號而不是強迫格式 */
   voucherNo: string;
