@@ -71,3 +71,4 @@
   1. **按鈕在動**：註解區原本是 `sp-up sp-d3`，捲到時淡入＋往上滑約 1.2 秒；手機上字一出現就去點，按鈕還在移動、點空。註解區拿掉進場動畫（經文逐字動畫照舊）。**之後不要再把可點的東西放進 sp-up 這類位移動畫裡**。
   2. **整頁重畫**：點一段展開、或捲動更新進度條，原本整頁 136 段（經文拆成上千個逐字 span）全部重畫。每段抽成 `VerseSection`（React.memo，props 只有 section／idx／active／open／onToggle，`toggleNote` 用 useCallback），捲動的 setState 用 rAF 節流、進度取到千分之一。`getImageUrl`／`renderAnnotation` 搬到模組層。
   3. **點擊區太小**：按鈕加大到 48px 高、`touch-action: manipulation`（去掉雙擊縮放的延遲）；收合時整塊註解（露出的兩行）都可以點開。
+- **左上角改成和聖壇 logo**（2026-12-23 廟方：「回到上一頁」的箭頭很怪）：解說頁與全文頁原本是一顆 ‹ 箭頭，其實是回首頁。現在是 logo（`/logo.png`，高 40px），用 `<a href="/">`。右下角浮動鈕裡的回首頁 logo 還在（2026-12-06 廟方要的），兩個都通往首頁。

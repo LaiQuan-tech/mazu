@@ -628,9 +628,12 @@ const ScripturePage: React.FC<ScripturePageProps> = ({ onBack, onOpenFull }) => 
         transition: 'background-color .4s ease, border-color .4s ease, backdrop-filter .4s ease',
       }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '10px 28px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
-          <button onClick={onBack} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK.ink, background: INK.btnFace, border: `1px solid ${INK.btnEdge}`, borderRadius: 999, padding: '6px 8px', cursor: 'pointer', justifySelf: 'start' }} title="返回首頁">
-            <ChevronLeft size={18} />
-          </button>
+          <a href="/" onClick={e => { e.preventDefault(); onBack(); }} aria-label="回到和聖壇首頁" title="和聖壇首頁"
+            style={{ display: 'flex', alignItems: 'center', justifySelf: 'start', lineHeight: 0 }}>
+            {/* 左上角改成和聖壇 logo（2026-12-23 廟方：「回到上一頁」的箭頭很怪，換 logo 比較自然）。
+                原本那顆 ‹ 其實就是回首頁，不是上一頁；從 Google 進來的人沒有「上一頁」。用真的 <a href="/">，檢索器也讀得到 */}
+            <img src="/logo.png" alt="和聖壇" style={{ height: 40, width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 2px 4px rgba(60,35,10,.3))' }} />
+          </a>
           {/* 三欄格線置中（左右兩欄等寬），原本 space-between 左邊鈕 36px、右邊空位 88px，標題偏左 26px（2026-11-20 廟方指出）。
               paddingLeft 補掉最後一個字後面多出來的字距 */}
           <span style={{ color: INK.inkSoft, fontSize: 15, letterSpacing: '.35em', paddingLeft: '.35em' }}>天 上 聖 母 經</span>
