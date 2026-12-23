@@ -77,12 +77,18 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   useEffect(() => {
     if (!active) return;
     let alive = true;
-    const pullTrial = () => Promise.all([getTourCheckins(), getTourGpsStatus().catch(() => null)]).then(([{ recent }, st]) => {
+    const pullTrial = () => Promise.all([getTourCheckins(), getTourGpsStatus().catch(() => null), getTourPhotos().catch(() => null)]).then(([{ recent }, st, ph]) => {
       if (!alive) return;
       const k = st?.live ? dayOfGps(st.live) : -1;
       if (k >= 0) { setGps(st!.live); setLive(null); setTrial(days[k].date); return; }
       const c = recent.find(x => x.stop_name !== TOUR_END);
-      const d = c && days.find(x => x.stops.some(y => y.name === c.stop_name));
+      // 台北和聖壇是第一天也是最後一天（2026-12-23 試車回到和聖壇打卡，預覽卻當成第 1 天，當天合照都沒掛）：
+      // 同一站在好幾天時，先看後台把這站的合照放在哪天，再看前一個打卡的站在第幾天，取那天以後的
+      const cands = c ? days.filter(x => x.stops.some(y => y.name === c.stop_name)) : [];
+      const photoDay = ph?.filter(p => p.stop === c?.stop_name && cands.some(x => x.date === p.day)).pop()?.day;
+      const prev = c && recent.slice(recent.indexOf(c) + 1).find(x => x.stop_name !== TOUR_END && x.stop_name !== c.stop_name);
+      const after = prev ? days.reduce((m, x, k) => (x.stops.some(y => y.name === prev.stop_name) ? k : m), -1) : -1;
+      const d = cands.find(x => x.date === photoDay) ?? cands.find(x => days.indexOf(x) >= after) ?? cands[0];
       if (!c || !d) return;
       setGps(null);
       setLive({ checkin: recent[0].stop_name === TOUR_END ? { end: true, at: recent[0].checked_at } : { stop: c.stop_name, at: c.checked_at } });
@@ -117,11 +123,14 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
    * 掛出來的合照：今天的全部，最新的在最左邊（2026-12-23 廟方：「一天有三個地點，像媽祖身邊的日子一樣左右滑動」）；
    * 今天還沒有就掛前一天最後一張。資料庫照日期、上傳時間排好
    */
-  const before = going ? photos.filter(p => p.day <= day) : [];
+  // 預覽（試車）把「今天」換成行程上的某一天，但試車合照記的是真的日期：今天拍的當成那一天的，才會整疊掛出來
+  // （2026-12-23 試車回到和聖壇打卡拍照，預覽只看得到一張舊的）
+  const seen = trial ? photos.map(p => (p.day === realDay ? { ...p, day } : p)) : photos;
+  const before = going ? seen.filter(p => p.day <= day) : [];
   const todays = before.filter(p => p.day === day).reverse();
   const hung = todays.length ? todays : before.slice(-1);
   /** 有合照＝到過了：沒有 GPS 也沒打卡時用得上 */
-  const shot = photos.reduce((m, p) => (p.day === day ? Math.max(m, stops.indexOf(p.stop)) : m), -1);
+  const shot = seen.reduce((m, p) => (p.day === day ? Math.max(m, stops.indexOf(p.stop)) : m), -1);
 
   /** 一句話的現況，與媽祖站的位置 */
   let status = '';
