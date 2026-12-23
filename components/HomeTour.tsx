@@ -172,14 +172,11 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
               </p>
             )}
             {trial && <p className="mt-2 text-base font-bold text-[#8A2416]">試車預覽，只有登入的管理員看得到</p>}
-            <p className="mt-4 text-base font-bold">今天行程</p>
-            <p className="mt-1 text-base sm:text-lg leading-relaxed">
-              {/* 頓號黏在前一個站名後面，換行時「、」不會跑到行首 */}
-              {stops.map((s, k) => <span key={k} className="inline-block">{s}{k < stops.length - 1 && '、'}</span>)}
-            </p>
-            {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左 */}
+            {/* 「今天行程」站名清單拿掉（2026-12-23 廟方：前往途中顯示一次、照片說明又一次，想看其他站去環島頁） */}
+            {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左。
+                上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）：夾子手機高 51px、露出 47px，桌機露出 54px */}
             {latest && (
-              <figure className={`hang-photo relative mt-16 mb-2 mx-auto md:ml-1 md:mr-0 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
+              <figure className={`hang-photo relative mt-[52px] sm:mt-[60px] mb-2 mx-auto md:ml-1 md:mr-0 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
                 <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
                 <button type="button" onClick={() => setBig(true)} aria-label={`放大看：${latest.stop}合照`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
