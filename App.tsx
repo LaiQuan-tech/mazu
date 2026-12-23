@@ -624,7 +624,7 @@ const NAV_PRIMARY: NavItem[] = [
  * 讀完整介紹是 /deities 的事——所以窄的時候收一點，桌機（sm 以上）與 /deities 完全照舊。
  */
 const DeityCard: React.FC<{ deity: DeityRecord; index: number; compact?: boolean }> = ({ deity, index, compact }) => (
-  <div className={`sr sr-up ${['', 'sr-d1', 'sr-d2', 'sr-d3'][index % 4]}`}>
+  <div className={`h-full sr sr-up ${['', 'sr-d1', 'sr-d2', 'sr-d3'][index % 4]}`}>
     <div className="mourning-bg h-full bg-temple-bg rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-shadow border border-temple-gold/20 group">
       {/* 直式 3:4：神尊立像是直的，原本固定高 192px 的橫幅會把頭冠與衣袍下擺切掉。
           與神尊修復卡片、後台縮圖同一個比例，後台看到的裁切結果就是這裡的樣子。 */}
@@ -4403,9 +4403,10 @@ const App: React.FC = () => {
                 // 只做進場（逐張錯開），**不要加視差**。
                 // 曾經給單數欄 30px 的視差做高低錯落，結果捲動時四張卡上緣會差到 18px，
                 // 廟方看到的是「牌卡沒有排整齊」——整齊的網格比錯落的動態重要。
-                // 卡片高度靠 grid 的 stretch ＋ 內層 h-full 撐成等高，不要拿掉 h-full。
+                // 卡片高度靠 grid 的 stretch ＋ 每一層都 h-full 撐成等高（這層外包、DeityCard 外層、內層），
+                // 少一層底部就對不齊（2026-12-23 廟方截圖：首頁四張卡底部高低不一，祀奉神尊頁沒包這層所以是齊的）。
                 // 手機只放前兩尊（一列），其餘看「看全部神尊」（2026-12-07 廟方：首頁過長）
-                <div key={deity.id} className={di >= 2 ? 'hidden lg:block' : undefined}>
+                <div key={deity.id} className={di >= 2 ? 'hidden lg:block h-full' : 'h-full'}>
                   <DeityCard deity={deity} index={di} compact />
                 </div>
               ))}
