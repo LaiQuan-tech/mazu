@@ -12,7 +12,7 @@
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import Clothespin from './Clothespin';
+import Clothespin, { JUTE_ROPE } from './Clothespin';
 import { SHORE } from '../services/tourSeason';
 import { getPhotoMemories, memoryImageUrl } from '../services/supabase';
 
@@ -46,7 +46,6 @@ const svgUrl = (x: string) => `url("data:image/svg+xml,${encodeURIComponent(x)}"
 /** 亞麻底的淡紙紋 */
 const LINEN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .24  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`);
 /** 麻繩的細雜毛：高頻雜訊只留深色的點 */
-const JUTE_FUZZ = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='8'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.6 1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .1  0 0 0 1.8 -.7'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`);
 
 /**
  * 說明文字的手寫字：**苦累蛙圓體 TC**（Kurewa Gothic CJK TC，2026-12-07 廟方在四種裡選的；
@@ -227,8 +226,7 @@ const PhotoClothesline: React.FC<{ afterSea?: boolean }> = ({ afterSea }) => {
         className={`[--slope:-1.8deg] sm:[--slope:-1.2deg] relative mt-2 ${afterSea ? 'z-20 h-[447px] sm:h-[414px]' : ''}`}>
         {/* 細麻繩（廟方：「繩子細細的就好」）：自然黃麻色、斜向撚股＋細雜毛。固定在畫面上、不跟著捲 */}
         <div aria-hidden="true" className="absolute -left-2 -right-2 top-[59px] h-[3px] rounded-full z-0 mourning-keep"
-          style={{ backgroundImage: `${JUTE_FUZZ}, repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
-            boxShadow: '0 2px 2px rgba(70,50,20,.2)' }} />
+          style={JUTE_ROPE} />
         <div ref={trackRef}
           // 只有「手指或滑鼠正在拖」才停，放開 1.5 秒（讓手機慣性滑完）就繼續；滑鼠移上去、點照片放大都不停
           onPointerDown={() => pause(86_400_000)} onPointerUp={() => release()} onPointerCancel={() => release()}

@@ -58,6 +58,8 @@ const PREVIEW = new URLSearchParams(window.location.search).get('preview') === '
 const dayOfGps = (g: TourGps) => days.findIndex((d, k) => d.stops.some(x => x.name === ('near' in g ? g.near : g.to))
   && ('near' in g || [...(days[k - 1]?.stops ?? []), ...d.stops].some(x => x.name === g.from)));
 
+/** 掛著的合照各歪一點、高低錯開一點，像晾在同一條繩上（第一張維持原本的 -2.5°） */
+
 const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => void }> = ({ day: realDay, onOpen, onCleanup }) => {
   /** 管理員預覽時的「今天」；null＝照真的日期 */
   const [trial, setTrial] = useState<string | null>(null);
@@ -68,9 +70,10 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   const [live, setLive] = useState<TourLive | null>(null);
   const [gps, setGps] = useState<TourGps | null>(null);
   const [photos, setPhotos] = useState<TourPhoto[]>([]);
-  const [big, setBig] = useState(false);
+  /** 放大看第幾張；null＝沒有放大 */
+  const [big, setBig] = useState<number | null>(null);
   /** 直式照片的相紙窄一點，才不會把整區撐太高（記路徑） */
-  const [tall, setTall] = useState('');
+  const [tall, setTall] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     if (!active) return;
     let alive = true;
@@ -110,8 +113,13 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   const aim = gps ? stops.indexOf('near' in gps ? gps.near : gps.to) : -1;
   const g = gps && !c?.end && aim > done && isToday(gps.at) ? gps : null;
 
-  /** 最新的一張合照（資料庫照日期、上傳時間排好）；今天還沒有就是前一天的 */
-  const latest = going ? photos.filter(p => p.day <= day).pop() : undefined;
+  /**
+   * 掛出來的合照：今天的全部，最新的在最左邊（2026-12-23 廟方：「一天有三個地點，像媽祖身邊的日子一樣左右滑動」）；
+   * 今天還沒有就掛前一天最後一張。資料庫照日期、上傳時間排好
+   */
+  const before = going ? photos.filter(p => p.day <= day) : [];
+  const todays = before.filter(p => p.day === day).reverse();
+  const hung = todays.length ? todays : before.slice(-1);
   /** 有合照＝到過了：沒有 GPS 也沒打卡時用得上 */
   const shot = photos.reduce((m, p) => (p.day === day ? Math.max(m, stops.indexOf(p.stop)) : m), -1);
 
@@ -151,7 +159,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
       <Ripple className="w-12 right-[8%] top-[14%] md:hidden" />
       <Ripple className="w-10 left-[10%] top-[45%] md:hidden" />
       <div className="max-w-5xl mx-auto md:grid md:grid-cols-[1.15fr_1fr] md:items-center">
-      <div className={`relative z-10 px-6 pt-10 sm:pt-14 md:pt-20 md:pl-8 md:pr-4 ${going ? 'md:pb-28' : 'md:pb-16'}`}>
+      {/* min-w-0：合照一排不只一張時，不可以把左欄撐寬、擠小右邊的地圖（格線欄預設會被內容撐開） */}
+      <div className={`relative z-10 min-w-0 px-6 pt-10 sm:pt-14 md:pt-20 md:pl-8 md:pr-4 ${going ? 'md:pb-28' : 'md:pb-16'}`}>
         <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-wider mt-1">承心環島</h2>
         {/* 2026-12-17 廟方：要寫出「單車環島、彎腰淨灘」。下面就不再重複寫淨灘場數 */}
         <p className="mt-3 font-serif font-bold text-xl sm:text-2xl tracking-wider">單車環島，彎腰淨灘</p>
@@ -174,22 +183,34 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
             {trial && <p className="mt-2 text-base font-bold text-[#8A2416]">試車預覽，只有登入的管理員看得到</p>}
             {/* 「今天行程」站名清單拿掉（2026-12-23 廟方：前往途中顯示一次、照片說明又一次，想看其他站去環島頁） */}
             {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左。
-                上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）：夾子手機高 51px、露出 47px，桌機露出 54px */}
-            {latest && (
-              <figure className={`hang-photo relative mt-[52px] sm:mt-[60px] mb-2 mx-auto md:ml-1 md:mr-0 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
-                <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
-                <button type="button" onClick={() => setBig(true)} aria-label={`放大看：${latest.stop}合照`}
-                  className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
-                  {/* 照片不裁切，直的橫的都看得到每個人 */}
-                  <img key={latest.path} src={tourPhotoUrl(latest.path)} alt={`和聖壇與${latest.stop}的合照`} loading="lazy" draggable={false}
-                    onLoad={e => { if (e.currentTarget.naturalHeight > e.currentTarget.naturalWidth) setTall(latest.path); }}
-                    className="block w-full h-auto min-h-[8rem] bg-[#EDE6D8]" />
-                  <span className="mt-2 mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
-                    <span className="font-serif font-bold text-base">{latest.stop}</span>
-                    <span className="text-sm text-[#6B5D4A]">{latest.day === day ? '今天' : md(latest.day)}</span>
-                  </span>
-                </button>
-              </figure>
+                上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）。夾子是短版（同日：「短一點點」），手機露出 31px、桌機 37px */}
+            {hung.length > 0 && (
+              // 一天不只一個地點：疊成一疊、只夾最上面那張（2026-12-23 廟方：繩子「還是不要」，但左右滑動沒有繩子「又會變很怪」）。
+              // 最新的在最上面，後面的相紙露出邊角；點開大圖可以左右翻全部
+              <div className="flex justify-center md:justify-start mb-2 pt-[36px] sm:pt-[43px]">
+                {[hung[0]].map(p => (
+                  <figure key={p.path} className={`hang-photo isolate relative md:ml-1 ${tall.has(p.path) ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`}
+                    style={{ transform: 'rotate(-2deg)', transformOrigin: '50% 0', marginBottom: hung.length > 1 ? 10 : 0 }}>
+                    {hung.slice(1, 3).map((q, i) => (
+                      <div key={q.path} aria-hidden="true" className="absolute inset-0 bg-[#F3EEE3] rounded-[2px] shadow-[0_4px_10px_rgba(30,60,45,.22)]"
+                        style={{ transform: i === 0 ? 'translate(9px, 6px) rotate(5deg)' : 'translate(-9px, 9px) rotate(-4deg)', transformOrigin: '50% 0', zIndex: -1 - i }} />
+                    ))}
+                    {/* 夾子可以夾進照片上緣一點（2026-12-23 廟方：「夾子是可以遮到照片的，只是不要遮到人」），照片頂端通常是天花板、天空 */}
+                    <Clothespin short className="absolute -top-[31px] sm:-top-[37px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
+                    <button type="button" onClick={() => setBig(0)} aria-label={hung.length > 1 ? `放大看今天的 ${hung.length} 張合照` : `放大看：${p.stop}合照`}
+                      className="relative block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
+                      {/* 照片不裁切，直的橫的都看得到每個人 */}
+                      <img src={tourPhotoUrl(p.path)} alt={`和聖壇與${p.stop}的合照`} loading="lazy" draggable={false}
+                        onLoad={e => { const im = e.currentTarget; if (im.naturalHeight > im.naturalWidth) setTall(t => (t.has(p.path) ? t : new Set(t).add(p.path))); }}
+                        className="block w-full h-auto min-h-[8rem] bg-[#EDE6D8]" />
+                      <span className="mt-2 mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="font-serif font-bold text-base">{p.stop}</span>
+                        <span className="text-sm text-[#6B5D4A]">{p.day === day ? '今天' : md(p.day)}{hung.length > 1 && `・共 ${hung.length} 張`}</span>
+                      </span>
+                    </button>
+                  </figure>
+                ))}
+              </div>
             )}
           </>
         ) : (
@@ -252,7 +273,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
         )}
       </div>
       </div>
-      {big && latest && <PhotoBox photos={[latest]} at={0} onGo={() => {}} onClose={() => setBig(false)} />}
+      {big !== null && hung[big] && <PhotoBox photos={hung} at={big} onGo={setBig} onClose={() => setBig(null)} />}
     </div>
   );
 };

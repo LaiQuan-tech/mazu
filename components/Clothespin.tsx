@@ -6,8 +6,9 @@ import React from 'react';
  * 正面是一整條淺色原木（不是兩根細條），中間偏下一道橫向接縫；
  * 彈簧是**銀色**鐵絲，從右側凸出一個方形的ㄈ字，不是正面的黑色彈簧圈。寬:高約 1:4。
  */
-const Clothespin: React.FC<{ className?: string; style?: React.CSSProperties }> = ({ className, style }) => (
-  <svg viewBox="0 0 22 80" className={className} style={{ filter: 'drop-shadow(1px 3px 2px rgba(60,35,10,.28))', ...style }} aria-hidden="true">
+/** short：短 15%（首頁環島合照，2026-12-23 廟方：「短一點點」），整支等比例壓扁，鐵絲與接縫跟著移 */
+const Clothespin: React.FC<{ className?: string; style?: React.CSSProperties; short?: boolean }> = ({ className, style, short }) => (
+  <svg viewBox={`0 0 22 ${short ? 68 : 80}`} className={className} style={{ filter: 'drop-shadow(1px 3px 2px rgba(60,35,10,.28))', ...style }} aria-hidden="true">
     <defs>
       <linearGradient id="cp-wood" x1="0" x2="1">
         <stop offset="0" stopColor="#D8B77E" />
@@ -21,6 +22,7 @@ const Clothespin: React.FC<{ className?: string; style?: React.CSSProperties }> 
         <stop offset="1" stopColor="#9EA3A8" />
       </linearGradient>
     </defs>
+    <g transform={short ? 'scale(1 .85)' : undefined}>
     {/* 銀色鐵絲：右側凸出的ㄈ字，先畫才會被木頭壓在後面 */}
     <path d="M15 30 L20.5 31 L20.5 50 L15 51" fill="none" stroke="url(#cp-wire)" strokeWidth="1.6" strokeLinejoin="round" />
     {/* 木身 */}
@@ -30,7 +32,14 @@ const Clothespin: React.FC<{ className?: string; style?: React.CSSProperties }> 
     {/* 中間偏下的橫向接縫 */}
     <path d="M2 47.5 L17 47.5" stroke="#B48C55" strokeWidth=".9" />
     <path d="M2 48.4 L17 48.4" stroke="#F6E3BC" strokeWidth=".5" opacity=".8" />
+    </g>
   </svg>
 );
+
+/** 細麻繩：自然黃麻色、斜向撚股＋細雜毛（「媽祖身邊的日子」與首頁環島合照共用，給高 3px 的 div 當 style） */
+export const JUTE_ROPE: React.CSSProperties = {
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='8'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.6 1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .1  0 0 0 1.8 -.7'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`)}"), repeating-linear-gradient(118deg, #B8975F 0 1.5px, #D7BC86 1.5px 3px, #A07E4A 3px 4px, #CDAF77 4px 5.5px)`,
+  boxShadow: '0 2px 2px rgba(70,50,20,.2)',
+};
 
 export default Clothespin;
