@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ExternalLink, Flag, ImagePlus, Loader2, MapPin, RefreshCw, Smartphone, Trash2, Undo2, X } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import { ymdTaipei } from '../services/tourSeason';
+import { nearStopOf } from './TourArrivalBanner';
 import { TOUR_END, getTourCheckins, tourCheckin, tourCheckinUndo, tourClearAll, TourCheckins, TourPhoto, getTourPhotos, uploadTourPhoto, deleteTourPhoto, clearTestPhotos, tourPhotoUrl, TourGpsStatus, getTourGpsStatus, ownTracksLink, tourGpsClear } from '../services/tourLive';
 
 type Day = { date: string; stops: { name: string }[] };
@@ -91,9 +92,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const d = days[di];
   const gpsMin = gps?.last ? Math.max(0, Math.round((Date.now() - new Date(gps.last.at).getTime()) / 60000)) : null;
   /** 今天到了某站附近、那站還沒按抵達（今天按過就不再提醒） */
-  const nearStop = todayI >= 0 && gps?.last?.near && gpsMin !== null && gpsMin < 240
-    && !st?.recent.some(c => (c.stop_name === gps.last!.near || c.stop_name === TOUR_END) && new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(c.checked_at)) === taipeiYmd())
-    ? gps.last.near : null;
+  const nearStop = nearStopOf(gps, st);   // 跟後台每頁最上面那條共用同一個判斷
 
   return (
     <div className="space-y-4 lg:space-y-6 max-w-2xl -mx-1 sm:mx-0 pb-24 lg:pb-0">

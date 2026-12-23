@@ -40,6 +40,7 @@ import { TAG_SOLID, TAG_GOLD, TAG_BROWN, TAG_STATE_OVER } from './tagStyles';
 import AdminShowerTab from './AdminShowerTab';
 import AdminUrgentTab from './AdminUrgentTab';
 import AdminTourTab from './AdminTourTab';
+import TourArrivalBanner from './TourArrivalBanner';
 import AdminDonationTypesTab from './AdminDonationTypesTab';
 import AdminSiteInfoTab from './AdminSiteInfoTab';
 import { FAHUI_SERVICE_META, fahuiEntryAmount } from '../services/fahuiServices';
@@ -9694,6 +9695,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
             <span className="hidden sm:inline">重新整理</span>
           </button>
         </div>
+
+        {/* 環島期間保母車到了某間廟附近：每一頁最上面都提醒（環島打卡分頁自己有同一條，不重複） */}
+        {(role === 'admin' || role === 'staff') && tab !== 'tour' && <TourArrivalBanner onOpen={() => goTab('tour' as Tab)} />}
 
         <div className="px-4 sm:px-6 lg:px-8 py-6">
           {loading ? (
