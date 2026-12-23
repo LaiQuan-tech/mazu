@@ -2,6 +2,7 @@ import React from 'react';
 import StoryPage, { StoryBlock, renderInline } from './StoryPage';
 import { lunarToSolar } from '../services/lunarCalendar';
 import mazu from '../content/mazu.json';
+import FaqList from './FaqList';
 
 /**
  * 認識媽祖（/mazu，2026-12-03 廟方：「用『媽祖』這個關鍵字，AI SEO 衝衝看」）
@@ -75,17 +76,7 @@ const MazuPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <span className="w-2 h-2 rotate-45 bg-temple-gold inline-block" />
           <span className="w-12 h-px bg-temple-gold/70" />
         </div>
-        <div className="space-y-3">
-          {mazu.faq.map((f, i) => (
-            <details key={i} className="group rounded-xl border border-temple-gold/30 bg-white/70 px-5 py-4">
-              <summary className="cursor-pointer list-none flex items-start justify-between gap-4 font-bold text-temple-dark text-lg">
-                <span>{f.q}</span>
-                <span className="shrink-0 text-temple-red transition-transform group-open:rotate-45" aria-hidden="true">＋</span>
-              </summary>
-              <p className="mt-3 text-gray-600 leading-loose">{renderInline(fillMazuDates(f.a))}</p>
-            </details>
-          ))}
-        </div>
+        <FaqList items={mazu.faq.map(f => ({ q: f.q, a: renderInline(fillMazuDates(f.a)) }))} />
       </section>
     </StoryPage>
   );

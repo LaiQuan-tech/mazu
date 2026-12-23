@@ -63,6 +63,7 @@ import SilkSheen from './components/SilkSheen';
 import IncenseSmoke from './components/IncenseSmoke';
 import AboutPage from './components/AboutPage';
 import { renderInline, plainInline, splitParagraphs } from './components/StoryPage';
+import FaqList from './components/FaqList';
 import { isValidPhone, PHONE_FORMAT_HINT } from './services/phone';
 import RelocationPage from './components/RelocationPage';
 import { visibleSocials } from './components/SocialLinks';
@@ -6635,30 +6636,11 @@ const App: React.FC = () => {
             「點一下就展開」算數；真的把文字拿掉就不算了。
             樣式在 index.css 的 .faq-item（箭頭是用邊框畫的，沒有多一個圖檔）。
           */}
-          <div className="divide-y divide-temple-gold/20 border-y border-temple-gold/20">
-            {/* 先列前 3 題，其餘仍在 DOM 裡（FAQPage 結構化資料不變），只是收起來 */}
-            {faqItems.map((item, qi) => (
-              <details key={item.q} className={`faq-item sr sr-up${!faqAll && qi >= 3 ? ' hidden' : ''}`}>
-                <summary>
-                  <span className="text-temple-red mr-3 select-none" aria-hidden="true">問</span>
-                  <span className="flex-1">{item.q}</span>
-                  <span className="faq-chevron" aria-hidden="true" />
-                </summary>
-                <div className="faq-answer">
-                  <span className="text-temple-red/70 mr-3 select-none" aria-hidden="true">答</span>
-                  {/* **答案要吃行內標記**（2026-10-30 廟方：第一題「建議可以有 Google 地圖
-                      或是圖片」）。沿用全站那支 `renderInline`（`**粗體**`、`[文字](網址)`），
-                      不另立一套，也維持「永遠不碰 dangerouslySetInnerHTML」的原則——
-                      後台打進來的永遠是文字，沒有注入的可能。
-                      **選連結不選圖**：地圖圖片是死的，按不了也不會導航；一張靜態圖
-                      還要多載幾百 KB。連結按下去直接開 Google 地圖導航，那才是
-                      「怎麼過去」要的答案。
-                      純文字版（給 JSON-LD 與 noscript）見 `plainInline`。 */}
-                  <span>{renderInline(item.a)}</span>
-                </div>
-              </details>
-            ))}
-          </div>
+          {/* 先列前 3 題，其餘仍在 DOM 裡（FAQPage 結構化資料不變），只是收起來。
+              **答案要吃行內標記**（2026-10-30 廟方：第一題要能放 Google 地圖連結）：沿用 renderInline，
+              不碰 dangerouslySetInnerHTML。樣式改由全站共用的 FaqList（2026-12-23） */}
+          <FaqList items={faqItems.map(item => ({ q: item.q, a: renderInline(item.a) }))}
+            itemClass={qi => `sr sr-up${!faqAll && qi >= 3 ? ' hidden' : ''}`} />
           {!faqAll && faqItems.length > 3 && (
             <div className="text-center mt-6">
               <button type="button" onClick={() => setFaqAll(true)}

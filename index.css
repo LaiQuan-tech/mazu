@@ -29,8 +29,8 @@
   width: .5rem; height: .5rem;
   margin-left: 1rem; margin-top: .5rem;
   flex-shrink: 0;
-  border-right: 2px solid #C49820;
-  border-bottom: 2px solid #C49820;
+  border-right: 2px solid var(--faq-chevron, #C49820);
+  border-bottom: 2px solid var(--faq-chevron, #C49820);
   transform: rotate(45deg);
   transition: transform .25s ease;
 }
