@@ -177,8 +177,9 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
               {/* 頓號黏在前一個站名後面，換行時「、」不會跑到行首 */}
               {stops.map((s, k) => <span key={k} className="inline-block">{s}{k < stops.length - 1 && '、'}</span>)}
             </p>
+            {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左 */}
             {latest && (
-              <figure className={`hang-photo relative mt-16 mb-2 ml-1 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
+              <figure className={`hang-photo relative mt-16 mb-2 mx-auto md:ml-1 md:mr-0 ${tall === latest.path ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`} style={{ transform: 'rotate(-2.5deg)', transformOrigin: '50% 0' }}>
                 <Clothespin className="absolute -top-[47px] sm:-top-[54px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
                 <button type="button" onClick={() => setBig(true)} aria-label={`放大看：${latest.stop}合照`}
                   className="block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
