@@ -966,6 +966,26 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
                   </li>
                 ))}
               </ul>
+              {/* 當天的合照（2026-12-23 廟方：「每日打卡的照片不會在手機上看到嗎？」）：原本只掛在地圖上那站神明腳下，
+                  手機上要先選那一天、照片也只有約 67px。這裡在每天的站名下面排一列縮圖，手機滑行程就看得到，點了看大張。 */}
+              {(() => {
+                const dps = photos.filter(p => p.day === d.date).sort((a, b) => d.stops.findIndex(x => x.name === a.stop) - d.stops.findIndex(x => x.name === b.stop));
+                if (!dps.length) return null;
+                return (
+                  <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 -mr-2 pr-2" aria-label={`${f.m}/${f.d} 的合照`}>
+                    {dps.map(p => (
+                      <li key={p.path} className="shrink-0">
+                        <button type="button" onClick={() => { setPlaying(false); holdWas.current = hold; setHold(true); setBigPhoto(p.path); }}
+                          aria-label={`看${p.stop}的合照`} className="block text-left group">
+                          <img src={tourPhotoUrl(p.path)} alt="" loading="lazy" draggable={false}
+                            className="mourning-keep block w-28 h-20 object-cover rounded-md bg-white shadow-sm ring-1 ring-black/5 group-focus-visible:ring-2 group-focus-visible:ring-temple-red" />
+                          <span className="mt-0.5 block w-28 truncate text-[11px] text-gray-600">{p.stop}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
             </li>
           );
         })}
