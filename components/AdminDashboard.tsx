@@ -4432,11 +4432,13 @@ function lastSignupByPhone(lists: SignedRow[][]): Map<string, string> {
 }
 type MemberSortDir = 'asc' | 'desc';
 
-const MembersTab = ({ otherSignups, income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch, rules, reloadRules }: {
+const MembersTab = ({ otherSignups, fahuiRegistrations, income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch, rules, reloadRules }: {
   /** 後台按過「是同一人」「不是同一人」的帳號（services/duplicateHints.ts） */
   rules: DevoteeOverride[]; reloadRules: () => Promise<void>;
   /** 其他報名（淨灘、志工、法會、公告報名）：只拿電話與時間，算「多久沒來官網」用（見 lastSignupByPhone） */
   otherSignups: SignedRow[][];
+  /** 法會報名：名字下面「祈福」的數字也算法會（2026-12-26 廟方：「法會算進祈福」） */
+  fahuiRegistrations: FahuiRegistrationRecord[];
   /** 全部會員的通訊錄（父層 fetchAll 抓好的），只用來數每位會員的親友人數 */
   contacts: MemberContact[];
   /** 四種收款服務攤平的列（buildIncomeRows），「報名與捐款紀錄」用 */
@@ -4503,7 +4505,9 @@ const MembersTab = ({ otherSignups, income, contacts, bookings, donations, lampR
     const lamps = lampRegistrations.filter(l => anyPhone(l.phone, phones)).length;
     const bkCount = bookings.filter(b => anyPhone(b.phone, phones)).length;
     // **祈福數的是 blessing_registrations，不是 bulletin_registrations**（見 MemberSortKey 的註解）
-    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, phones)).length;
+    // 法會也算祈福（2026-12-26 廟方：陳宥諺兩筆法會，名字下面卻是「0 祈福」）
+    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, phones)).length
+      + fahuiRegistrations.filter(r => anyPhone(r.phone, phones)).length;
     const dn = donations.filter(d => anyPhone(d.phone, phones));
     return { lamps, bookingCount: bkCount, blessings: bless, donation: dn.reduce((s, d) => s + Number(d.amount), 0) };
   };
@@ -4511,7 +4515,8 @@ const MembersTab = ({ otherSignups, income, contacts, bookings, donations, lampR
   const getContactStats = (memberPhones: string[], contactName: string) => {
     const lamps = lampRegistrations.filter(l => anyPhone(l.phone, memberPhones) && l.name === contactName).length;
     const bkCount = bookings.filter(b => anyPhone(b.phone, memberPhones) && b.name === contactName).length;
-    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, memberPhones) && br.name === contactName).length;
+    const bless = blessingRegistrations.filter(br => anyPhone(br.phone, memberPhones) && br.name === contactName).length
+      + fahuiRegistrations.filter(r => anyPhone(r.phone, memberPhones) && r.name === contactName).length;
     const dn = donations.filter(d => anyPhone(d.phone, memberPhones) && d.name === contactName);
     return { lamps, bookingCount: bkCount, blessings: bless, donation: dn.reduce((s, d) => s + Number(d.amount), 0) };
   };
@@ -4578,7 +4583,7 @@ const MembersTab = ({ otherSignups, income, contacts, bookings, donations, lampR
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return rows;
-  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir, rules, signedAt]);
+  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir, rules, signedAt, fahuiRegistrations]);
 
   /** 沒折在一起、但電話／信箱／生日高度重複的帳號（2026-12-21 廟方）。只提醒，按了才合併 */
   const [linking, setLinking] = useState(false);
@@ -9754,7 +9759,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 legacy={role === 'event' ? null : <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
-              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} otherSignups={otherSignups} rules={rosterRules} reloadRules={reloadRules} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
+              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} otherSignups={otherSignups} fahuiRegistrations={fahuiRegistrations} rules={rosterRules} reloadRules={reloadRules} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
               {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} overrides={rosterRules} reloadRules={reloadRules} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
               {tab === 'bulletins' && <BulletinsTab canBroadcast={role !== 'editor'} bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
