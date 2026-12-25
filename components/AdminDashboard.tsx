@@ -4413,11 +4413,30 @@ const AwayTag: React.FC<{ days: number; className?: string }> = ({ days, classNa
   ) : null;
 const laterOf = (a?: string | null, b?: string | null): string | null =>
   !a ? (b ?? null) : !b ? a : (new Date(a) > new Date(b) ? a : b);
+/**
+ * **報名也算來過官網**（2026-12-26 廟方：會員陳宥諺前天才報名淨灘，後台卻寫「超過一個月沒來官網」）。
+ * 報名表不用登入、也沒有存會員帳號，所以只靠 last_seen_at／登入時間會漏掉沒登入就報名的人。
+ * 這裡用電話對：任何一筆報名（淨灘、志工、法會、祈福、點燈、問事、捐款、公告報名）的電話跟會員一樣，
+ * 那筆的建立時間就算他來過。後台代為新增的紀錄也會算進去（分不出來），寧可少提醒、不要誤報。
+ */
+type SignedRow = { phone?: string | null; createdAt?: unknown; created_at?: unknown };
+function lastSignupByPhone(lists: SignedRow[][]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const xs of lists) for (const r of xs) {
+    const k = phoneKeyOf(r.phone);
+    const at = String(r.createdAt ?? r.created_at ?? '');
+    if (!k || !at || Number.isNaN(new Date(at).getTime())) continue;
+    m.set(k, laterOf(m.get(k), at) ?? at);
+  }
+  return m;
+}
 type MemberSortDir = 'asc' | 'desc';
 
-const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch, rules, reloadRules }: {
+const MembersTab = ({ otherSignups, income, contacts, bookings, donations, lampRegistrations, blessingRegistrations, blessingEvents, lampConfigs, memberProfiles, usersLastLogin, memberEmails, initialSearch, rules, reloadRules }: {
   /** 後台按過「是同一人」「不是同一人」的帳號（services/duplicateHints.ts） */
   rules: DevoteeOverride[]; reloadRules: () => Promise<void>;
+  /** 其他報名（淨灘、志工、法會、公告報名）：只拿電話與時間，算「多久沒來官網」用（見 lastSignupByPhone） */
+  otherSignups: SignedRow[][];
   /** 全部會員的通訊錄（父層 fetchAll 抓好的），只用來數每位會員的親友人數 */
   contacts: MemberContact[];
   /** 四種收款服務攤平的列（buildIncomeRows），「報名與捐款紀錄」用 */
@@ -4498,13 +4517,17 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
   };
   // samePhone()／toPersonKey() 在模組層級（MembersTab 上方），總覽的會員人數也用同一套
 
+  /** 每支電話最後一次報名的時間（報名也算來過官網） */
+  const signedAt = useMemo(() => lastSignupByPhone([...otherSignups, bookings, donations, lampRegistrations, blessingRegistrations]),
+    [otherSignups, bookings, donations, lampRegistrations, blessingRegistrations]);
+
   // ── 計算排序後的 rows ──
   const sortedProfiles = useMemo(() => {
     const contactCount = new Map<string, number>();
     contacts.forEach(c => contactCount.set(c.userId, (contactCount.get(c.userId) ?? 0) + 1));
     const all = memberProfiles.map(p => {
       const lastLogin = usersLastLogin[p.userId] ?? null;
-      return { ...p, lastLogin, lastSeen: laterOf(p.lastSeenAt, lastLogin) };
+      return { ...p, lastLogin, lastSeen: laterOf(laterOf(p.lastSeenAt, lastLogin), signedAt.get(phoneKeyOf(p.phone))) };
     });
     const groupOf = memberGrouper(memberProfiles, rules);
 
@@ -4555,7 +4578,7 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return rows;
-  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir, rules]);
+  }, [memberProfiles, contacts, lampRegistrations, bookings, donations, blessingRegistrations, usersLastLogin, sortBy, sortDir, rules, signedAt]);
 
   /** 沒折在一起、但電話／信箱／生日高度重複的帳號（2026-12-21 廟方）。只提醒，按了才合併 */
   const [linking, setLinking] = useState(false);
@@ -4703,7 +4726,8 @@ const MembersTab = ({ income, contacts, bookings, donations, lampRegistrations, 
               <div className="flex flex-wrap gap-x-4 mt-1 text-xs text-gray-400">
                 <span>{new Date(selectedProfile.createdAt).toLocaleDateString('zh-TW')} 加入</span>
                 <AwayTag days={daysAway(
-                  selectedAccounts.reduce<string | null>((m, a) => laterOf(laterOf(m, a.lastSeenAt), usersLastLogin[a.userId]), laterOf(selectedProfile.lastSeenAt, lastLogin)),
+                  selectedAccounts.reduce<string | null>((m, a) => laterOf(laterOf(laterOf(m, a.lastSeenAt), usersLastLogin[a.userId]), signedAt.get(phoneKeyOf(a.phone))),
+                    laterOf(laterOf(selectedProfile.lastSeenAt, lastLogin), signedAt.get(phoneKeyOf(selectedProfile.phone)))),
                   selectedProfile.createdAt)} />
               </div>
             </div>
@@ -9374,6 +9398,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
   const [urgentPending, setUrgentPending] = useState(0);
   /** 活動志工（volunteer_signups）：專頁、紅點、信眾名冊、流量來源共用。表還沒建時當作沒有 */
   const [volunteerSignups, setVolunteerSignups] = useState<VolunteerSignup[]>([]);
+  /** 會員頁「多久沒來官網」：這幾種報名也算來過（見 lastSignupByPhone） */
+  const otherSignups = useMemo<SignedRow[][]>(() => [volunteerSignups, volunteerRegistrations, fahuiRegistrations, allRegistrations],
+    [volunteerSignups, volunteerRegistrations, fahuiRegistrations, allRegistrations]);
   const signupPending = volunteerSignups.filter(r => r.status === 'pending').length;
   const loadSignups = () => getVolunteerSignups().then(setVolunteerSignups).catch(() => {});
   const fetchAll = async (initial = false) => {
@@ -9727,7 +9754,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
                 legacy={role === 'event' ? null : <VolunteerTab registrations={volunteerRegistrations} onRefresh={fetchAll} />} />}
               {tab === 'bookings'  && <BookingsTab bookings={bookings} onStatusChange={handleStatusChange} updatingId={updatingId} memberProfiles={memberProfiles} />}
               {tab === 'donations' && <DonationsTab donations={donations} memberProfiles={memberProfiles} onRefresh={fetchAll} />}
-              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} rules={rosterRules} reloadRules={reloadRules} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
+              {tab === 'members'   && <MembersTab key={`m${jump?.n ?? 0}`} otherSignups={otherSignups} rules={rosterRules} reloadRules={reloadRules} income={incomeAll} contacts={allContacts} initialSearch={jump?.q} bookings={bookings} donations={donations} lampRegistrations={lampRegistrations} blessingRegistrations={blessingRegistrations} blessingEvents={blessingEvents} lampConfigs={lampConfigs} memberProfiles={memberProfiles} usersLastLogin={usersLastLogin} memberEmails={memberEmails} />}
               {tab === 'roster'    && <RosterTab key={`r${jump?.n ?? 0}`} overrides={rosterRules} reloadRules={reloadRules} income={incomeAll} canSeeVolunteer={canSeeVolunteer} initialSearch={jump?.q} sources={{ fahui: fahuiRegistrations, volunteers: volunteerRegistrations, signups: volunteerSignups, members: memberProfiles, contacts: allContacts, bookings, donations, lamps: lampRegistrations, blessings: blessingRegistrations, registrations: allRegistrations }} onDone={() => fetchAll()} />}
               {tab === 'bulletins' && <BulletinsTab canBroadcast={role !== 'editor'} bulletins={bulletins} onRefresh={fetchAll} />}
               {tab === 'deities'  && <DeitiesTab deities={deitiesList} halls={deityHalls} onRefresh={fetchAll} />}
