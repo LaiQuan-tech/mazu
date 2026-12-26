@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Map as MapIcon, Maximize2, MapPin, Minus, Pause, Plus, X } from 'lucide-react';
 import { cleanupDay, cleanupRecruiting, cleanupSessions } from '../services/volunteer';
 import tour from '../content/island-tour.json';
 import PhotoBox from './TourPhotoBox';
@@ -1057,8 +1057,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
   const summary = (
     <div>
       <div className="flex flex-wrap items-center">
-        {/* 手機展開行程時右邊多了「回到地圖」，標題縮一級，分享圖示才不會被擠到下一行 */}
-        <h1 className={`${!wide && sheetOpen ? 'text-lg' : 'text-xl'} sm:text-2xl font-bold text-temple-dark font-serif`}>2027 承心環島路線圖</h1>
+        {/* 手機右邊有「查看行程／回到地圖」按鈕，標題縮一級，分享圖示才不會被擠到下一行 */}
+        <h1 className={`${!wide ? 'text-lg' : 'text-xl'} sm:text-2xl font-bold text-temple-dark font-serif`}>2027 承心環島路線圖</h1>
         <ShareTour className="w-10 h-11 -my-2 text-temple-red hover:bg-temple-gold/15" />
       </div>
       {/* 日期、距離在日期列與每日行程都看得到，這裡只講重點（2026-12-13 廟方） */}
@@ -1350,23 +1350,16 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
               </button>
               <div className="flex items-start justify-between gap-2">
                 {summary}
-                {/* 展開時明確的「回到地圖」（2026-12-13 廟方：看完行程要收折看地圖，在手機上不順手、找不到回去的地方） */}
-                {sheetOpen && (
-                  <button type="button" onClick={() => setSheetOpen(false)}
-                    className="mourning-keep shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full bg-temple-red text-white text-sm font-bold shadow">
-                    <MapIcon className="w-4 h-4" aria-hidden="true" />回到地圖
-                  </button>
-                )}
-              </div>
-              {/* 收合時只留一行提示（2026-12-13 廟方：「手機版台灣可以大一點，行程只要讓使用者知道可以滑動看更多即可」）：
-                  面板從最高 40% 縮成標題＋這一行，地圖多出來的空間讓台灣放大 */}
-              {!sheetOpen && (
-                // 用全站的次要按鈕樣式（金框、紅字、圓角），箭頭上下輕輕跳提示可以往上滑（2026-12-13 廟方：要凸顯）
-                <button type="button" onClick={() => setSheetOpen(true)}
-                  className="mourning-keep mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-temple-gold/60 bg-temple-gold/10 text-temple-red text-sm font-bold">
-                  <ChevronUp className="w-4 h-4 tour-hop" aria-hidden="true" />往上滑，看每日行程
+                {/* 同一個位置：收合時「查看行程」、展開時「回到地圖」（2026-12-27 廟方：原本收合時下面另有一行
+                    「往上滑，看每日行程」，移到跟「回到地圖」同位置，少一行地圖更大、兩顆也對得上）。
+                    「回到地圖」是 2026-12-13 廟方要的：看完行程要收折看地圖，在手機上找不到回去的地方 */}
+                <button type="button" onClick={() => setSheetOpen(o => !o)}
+                  className="mourning-keep shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full bg-temple-red text-white text-sm font-bold shadow">
+                  {sheetOpen
+                    ? <><MapIcon className="w-4 h-4" aria-hidden="true" />回到地圖</>
+                    : <><CalendarDays className="w-4 h-4" aria-hidden="true" />查看行程</>}
                 </button>
-              )}
+              </div>
             </div>
             {/* 收合時清單不畫；點開的圖釘照樣顯示（點了神明要看得到站名與日期） */}
             {(sheetOpen || pop) && (
