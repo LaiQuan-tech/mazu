@@ -32,3 +32,10 @@
 
 - **防灌報名限流**（2026-11-26，`insert_rate_limit_2.sql`，已執行）：八張表 BEFORE INSERT 觸發器 `guard_insert_rate`，同一來源 10 分鐘 120 筆、一天 200 筆（台北早上 8 點換日），超過回 P0001、整筆回滾。來源用 `cf-connecting-ip`（實測不可偽造；`x-forwarded-for` 可偽造，不要改用）。後台人員與 service role 不限；拿不到來源或計數出錯一律放行。`insert_rate` 只存雜湊、RLS 零政策。新增報名表要加進清單。還原：`insert_rate_limit_rollback.sql`。信眾反映送不出去（P0001「短時間內送出太多筆」）先看是不是共用網路。
 - 通知廟方的信同一筆 24 小時只寄一次（`notify-registration.ts` 的 Resend `Idempotency-Key`，以第一筆 id 為準；409 視為已寄）。
+
+## 幹部行程 /crew（2026-12-26）
+
+- 環島人員行程有信徒家、民宿、幹部住處，**行程內容與密碼都不進 repo**：存在 `crew_schedules`（RLS 開、零 policy、撤光權限），
+  前端 `components/CrewSchedulePage.tsx` 帶密碼呼叫 `get_crew_schedule(key, code)`，對了才回 body。表與函式見 `crew_schedule_2026_12.sql`。
+- 行程有改：照原格式重建 body，給廟方一段 `INSERT … ON CONFLICT (key) DO UPDATE` 的 SQL（只貼在對話，不存 repo）。密碼只存 `sha256('crew:'||key||':'||密碼)`。
+- 猜錯**不要加 pg_sleep**：公開 RPC 裡 sleep 會佔住 PostgREST 連線，幾十個並發就拖垮整站 API，也擋不住並發猜。四位數密碼本來就只防路人。
