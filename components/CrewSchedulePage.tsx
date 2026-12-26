@@ -9,8 +9,21 @@
  * - 手機：日期一排左右滑、可以左右滑行程換天；桌機：左邊日期清單、右邊當天行程。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '../services/supabase';
+import storyList from '../content/temple-stories.json';
+
+/**
+ * 47 間宮廟的沿革小故事（2026-12-26 廟方：「可以再加上當天 47 家宮廟的歷史資料、故事嗎」）。
+ * 都是公開資料，放 repo 沒關係；每則附查證來源。行程上的寫法跟正式名稱常常不一樣
+ * （「華榮慈惠堂」／「花蓮吉安華榮慈惠堂」），所以兩邊互相包含就算同一間，對不上的寫在 aliases。
+ */
+type Story = { name: string; aliases?: string[]; founded?: string; deity?: string; story: string; sources?: string[] };
+const STORIES = (storyList as Story[]).filter(x => x.story);
+const findStory = (place: string): Story | undefined => {
+  const p = place.replace(/（.*?）|\(.*?\)/g, '').trim();
+  return STORIES.find(x => [x.name, ...(x.aliases ?? [])].some(n => p.includes(n) || (p.length >= 4 && n.includes(p))));
+};
 
 type Row = { time: string; place: string; hi?: boolean };
 type Day = { date: string; rows: Row[] };
@@ -107,6 +120,8 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
   const day = days[sel];
   const strip = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  /** 展開哪一則宮廟故事（日期-第幾列），一次一則 */
+  const [open, setOpen] = useState('');
   const go = (i: number) => { if (i >= 0 && i < days.length) setSel(i); };
 
   // 選到的日期捲到那排／那欄的中間。不用 scrollIntoView：它連整頁一起捲，桌機會把標題捲出畫面
@@ -186,7 +201,33 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                     <span className={`tabular-nums text-[15px] leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : 'text-[#4A5563]'}`}>
                       {r.time.split(' / ').map((t, j) => <span key={j} className="block">{t}</span>)}
                     </span>
-                    <span className={`text-base sm:text-lg leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
+                    <span className="min-w-0">
+                      <span className={`block text-base sm:text-lg leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
+                      {findStory(r.place) && (
+                        <button type="button" onClick={() => setOpen(o => (o === `${day.date}-${k}` ? '' : `${day.date}-${k}`))}
+                          aria-expanded={open === `${day.date}-${k}`}
+                          className="mt-1 inline-flex items-center gap-0.5 text-sm text-[#2F6F68] hover:underline">
+                          宮廟故事<ChevronDown className={`w-4 h-4 transition-transform ${open === `${day.date}-${k}` ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
+                    </span>
+                    {open === `${day.date}-${k}` && (() => {
+                      const st = findStory(r.place)!;
+                      return (
+                        <div className="col-span-2 mt-3 rounded-xl bg-[#F1F6F5] px-4 py-3 text-[15px] leading-relaxed text-[#2B3A48]">
+                          <p className="font-bold text-[#1B3350]">{st.name}</p>
+                          {(st.deity || st.founded) && (
+                            <p className="mt-0.5 text-sm text-[#5B6672]">{[st.deity && `主祀 ${st.deity}`, st.founded && `創建：${st.founded}`].filter(Boolean).join('｜')}</p>
+                          )}
+                          <p className="mt-2">{st.story}</p>
+                          {!!st.sources?.length && (
+                            <p className="mt-2 text-xs text-[#7A8590] break-all">資料來源：{st.sources.map((u, j) => (
+                              <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="underline mr-2">{(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return '連結'; } })()}</a>
+                            ))}</p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </li>
                 );
               })}
