@@ -585,7 +585,11 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1),
       allStops.find(x => x.name === dayWalk(day)[walk])?.kind === 'cleanup' ? 3600 : walk === 0 ? 1300 : 1500);
     // 走到最後一站：沒在播放就停在這，廟名留一下再收（walk 設成站數＝走完）
-    else if (!playing) { if (walk >= dayWalk(day).length) return; t = window.setTimeout(() => setWalk(dayWalk(day).length), 1800); }
+    // 最後一天（1/24）不是播放、是點的也放煙火（2026-12-27 廟方：「點選到 1/24 都要放煙火，不要只有自動播放才顯示」）
+    else if (!playing) { if (walk >= dayWalk(day).length) return; t = window.setTimeout(() => {
+      setWalk(dayWalk(day).length);
+      if (day === days.length - 1) { setFinale(true); fitAll(); }
+    }, 1800); }
     // 最後一天走完＝回到和聖壇：停下來放煙火，地圖拉回全台灣
     else if (day === days.length - 1) t = window.setTimeout(() => { setPlaying(false); setWalk(dayWalk(day).length); setFinale(true); fitAll(); }, 1500);
     else t = window.setTimeout(() => showDay(day + 1, true), 2200);
@@ -593,6 +597,13 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     // showDay 每次渲染都是新的，只認 playing、day、walk、hold
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, day, walk, hold, liveCi]);
+
+  /** 從清單點 1/24 的「台北和聖壇（回到）」：媽祖直接走回和聖壇（hold，不跑上面那段），走到了一樣放煙火（同上，2026-12-27） */
+  useEffect(() => {
+    if (day !== days.length - 1 || jumped !== HOME) return;
+    const t = window.setTimeout(() => setFinale(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [day, jumped]);
 
   /** 點圖釘：鏡頭移過去，免得被手機底部面板或標題蓋住 */
   const selectPin = (pi: number | null) => {
