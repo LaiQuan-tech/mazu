@@ -34,6 +34,7 @@
 - 通知廟方的信同一筆 24 小時只寄一次（`notify-registration.ts` 的 Resend `Idempotency-Key`，以第一筆 id 為準；409 視為已寄）。
 
 ## 幹部行程 /crew（2026-12-26）
+- 右下角固定一顆「環島地圖」按鈕連到 /island-tour（2026-12-27 廟方：「可愛與視覺化，好理解多了」），同分頁打開，返回就回來；頁面底部留 pb-20 免得擋到最後一行。
 
 - 環島人員行程有信徒家、民宿、幹部住處，**行程內容與密碼都不進 repo**：存在 `crew_schedules`（RLS 開、零 policy、撤光權限），
   前端 `components/CrewSchedulePage.tsx` 帶密碼呼叫 `get_crew_schedule(key, code)`，對了才回 body。表與函式見 `crew_schedule_2026_12.sql`。

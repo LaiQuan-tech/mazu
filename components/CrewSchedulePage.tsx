@@ -9,7 +9,7 @@
  * - 手機：日期一排左右滑、可以左右滑行程換天；桌機：左邊日期清單、右邊當天行程。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Map as MapIcon } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import storyList from '../content/temple-stories.json';
 
@@ -142,7 +142,7 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
     : today > days[days.length - 1].date ? '行程已結束' : ''), [today, days]);
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F1EA] text-[#22303F]">
+    <div className="min-h-[100dvh] bg-[#F4F1EA] text-[#22303F] pb-20">
       <header className="text-white" style={{ background: NAVY }}>
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-4 sm:py-5 flex items-center gap-3">
           <div className="border-l-4 border-[#7FC4B8] pl-3 min-w-0">
@@ -269,6 +269,13 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
           </p>
         </main>
       </div>
+      {/* 隨時回環島地圖（2026-12-27 廟方：「可愛與視覺化，好理解多了」）。固定在右下角，捲到哪都按得到；
+          同一個分頁打開，按返回就回來（密碼記在這支手機，不用再輸入） */}
+      <a href="/island-tour"
+        className="fixed right-4 z-20 inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-white font-bold shadow-lg ring-2 ring-white/70 hover:brightness-110"
+        style={{ background: NAVY, bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+        <MapIcon className="w-5 h-5" aria-hidden="true" />環島地圖
+      </a>
     </div>
   );
 };
