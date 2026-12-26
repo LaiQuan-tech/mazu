@@ -18,8 +18,14 @@ import storyList from '../content/temple-stories.json';
  * 都是公開資料，放 repo 沒關係；每則附查證來源。行程上的寫法跟正式名稱常常不一樣
  * （「華榮慈惠堂」／「花蓮吉安華榮慈惠堂」），所以兩邊互相包含就算同一間，對不上的寫在 aliases。
  */
-type Story = { name: string; aliases?: string[]; founded?: string; deity?: string; story: string; sources?: string[] };
-const STORIES = (storyList as Story[]).filter(x => x.story);
+type Story = {
+  name: string; aliases?: string[]; deity?: string; also?: string; founded?: string;
+  story?: string; legends?: string[]; highlights?: string[]; sources?: string[];
+  /** 相關新聞（2026-12-26 廟方：「新聞也上」），新的在前 */
+  news?: { title: string; date?: string; source?: string; url: string }[];
+};
+/** 有主祀或有故事的才收；只查到主祀的宮廟顯示神明、不給「故事」按鈕 */
+const STORIES = (storyList as Story[]).filter(x => x.story || x.deity);
 const findStory = (place: string): Story | undefined => {
   const p = place.replace(/（.*?）|\(.*?\)/g, '').trim();
   return STORIES.find(x => [x.name, ...(x.aliases ?? [])].some(n => p.includes(n) || (p.length >= 4 && n.includes(p))));
@@ -195,6 +201,7 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
             <ol className="divide-y divide-[#EEE9DE]">
               {day.rows.map((r, k) => {
                 const edge = k === 0 || k === day.rows.length - 1;
+                const st = findStory(r.place), id = `${day.date}-${k}`, on = open === id;
                 return (
                   <li key={k} className={`grid grid-cols-[minmax(7.5rem,40%)_1fr] sm:grid-cols-[13rem_1fr] gap-x-3 sm:gap-x-6 px-4 sm:px-6 py-3 sm:py-3.5
                     ${r.hi ? 'bg-[#FDF0E6] border-l-4 border-[#B5481F] pl-3 sm:pl-5' : ''}`}>
@@ -202,32 +209,55 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                       {r.time.split(' / ').map((t, j) => <span key={j} className="block">{t}</span>)}
                     </span>
                     <span className="min-w-0">
-                      <span className={`block text-base sm:text-lg leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
-                      {findStory(r.place) && (
-                        <button type="button" onClick={() => setOpen(o => (o === `${day.date}-${k}` ? '' : `${day.date}-${k}`))}
-                          aria-expanded={open === `${day.date}-${k}`}
-                          className="mt-1 inline-flex items-center gap-0.5 text-sm text-[#2F6F68] hover:underline">
-                          宮廟故事<ChevronDown className={`w-4 h-4 transition-transform ${open === `${day.date}-${k}` ? 'rotate-180' : ''}`} />
-                        </button>
-                      )}
+                      {/* 主神與「故事」接在宮名後面（2026-12-26 廟方：「可以放在宮名後面嗎」），宮名長就自動換行 */}
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className={`text-base sm:text-lg leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
+                        {st?.deity && <span className="rounded-full bg-[#F3E9D2] text-[#7A5A1E] text-xs sm:text-[13px] px-2 py-0.5 leading-tight whitespace-nowrap">{st.deity}</span>}
+                        {(st?.story || !!st?.news?.length) && (
+                          <button type="button" onClick={() => setOpen(o => (o === id ? '' : id))} aria-expanded={on}
+                            className={`inline-flex items-center gap-0.5 rounded-full border text-xs sm:text-[13px] px-2 py-0.5 leading-tight whitespace-nowrap transition-colors
+                              ${on ? 'bg-[#2F6F68] border-[#2F6F68] text-white' : 'border-[#9CC5BF] text-[#2F6F68] hover:bg-[#EAF4F2]'}`}>
+                            故事<ChevronDown className={`w-3.5 h-3.5 transition-transform ${on ? 'rotate-180' : ''}`} />
+                          </button>
+                        )}
+                      </span>
                     </span>
-                    {open === `${day.date}-${k}` && (() => {
-                      const st = findStory(r.place)!;
-                      return (
-                        <div className="col-span-2 mt-3 rounded-xl bg-[#F1F6F5] px-4 py-3 text-[15px] leading-relaxed text-[#2B3A48]">
-                          <p className="font-bold text-[#1B3350]">{st.name}</p>
-                          {(st.deity || st.founded) && (
-                            <p className="mt-0.5 text-sm text-[#5B6672]">{[st.deity && `主祀 ${st.deity}`, st.founded && `創建：${st.founded}`].filter(Boolean).join('｜')}</p>
-                          )}
-                          <p className="mt-2">{st.story}</p>
-                          {!!st.sources?.length && (
-                            <p className="mt-2 text-xs text-[#7A8590] break-all">資料來源：{st.sources.map((u, j) => (
-                              <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="underline mr-2">{(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return '連結'; } })()}</a>
-                            ))}</p>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {on && (st?.story || !!st?.news?.length) && (
+                      // 手機佔滿整列好讀；桌機對齊地點那一欄
+                      <div className="col-span-2 sm:col-span-1 sm:col-start-2 mt-3 rounded-xl bg-[#F1F6F5] px-4 py-3.5 sm:px-5 text-[15px] sm:text-base leading-relaxed text-[#2B3A48]">
+                        <p className="font-bold text-[#1B3350]">{st.name}</p>
+                        <dl className="mt-1 text-sm text-[#5B6672] space-y-0.5">
+                          {st.deity && <div><dt className="inline">主祀：</dt><dd className="inline">{st.deity}</dd></div>}
+                          {st.also && <div><dt className="inline">同祀：</dt><dd className="inline">{st.also}</dd></div>}
+                          {st.founded && <div><dt className="inline">創建：</dt><dd className="inline">{st.founded}</dd></div>}
+                        </dl>
+                        {st.story && <p className="mt-3">{st.story}</p>}
+                        {!!st.legends?.length && (<>
+                          <p className="mt-4 font-bold text-[#1B3350]">傳說軼事</p>
+                          <ul className="mt-1 space-y-2">{st.legends.map((t, j) => <li key={j} className="pl-3 border-l-2 border-[#C9DEDA]">{t}</li>)}</ul>
+                        </>)}
+                        {!!st.highlights?.length && (<>
+                          <p className="mt-4 font-bold text-[#1B3350]">參拜看點</p>
+                          <ul className="mt-1 space-y-1 list-disc pl-5 marker:text-[#2F6F68]">{st.highlights.map((t, j) => <li key={j}>{t}</li>)}</ul>
+                        </>)}
+                        {!!st.news?.length && (<>
+                          <p className="mt-4 font-bold text-[#1B3350]">相關新聞</p>
+                          <ul className="mt-1 space-y-2">
+                            {[...st.news].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).map((n, j) => (
+                              <li key={j}>
+                                <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-[#1F5E8C] underline underline-offset-2 leading-snug">{n.title}</a>
+                                {(n.source || n.date) && <span className="block text-xs text-[#7A8590] mt-0.5">{[n.source, n.date?.replace(/-/g, '/')].filter(Boolean).join('・')}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        </>)}
+                        {!!st.sources?.length && (
+                          <p className="mt-4 text-xs text-[#7A8590] break-all">資料來源：{st.sources.map((u, j) => (
+                            <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="underline mr-2">{(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return '連結'; } })()}</a>
+                          ))}</p>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}
