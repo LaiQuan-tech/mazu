@@ -231,7 +231,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                 上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）。夾子是短版（同日：「短一點點」），手機露出 31px、桌機 37px */}
             {/* 環島期間手機版：地圖放在合照上面（2026-12-28 廟方同意），先看媽祖在哪、再看合照 */}
             {/* -z-10：底圖比框大、海會溢出去，壓在上面「第 N 天」的字下面，不要蓋住它 */}
-            {mapEl('md:hidden -z-10 mt-8 mb-2 w-[min(72%,17rem)]', true)}
+            {/* -mb-9：合照往上靠到台灣南端，夾子夾在南端右邊的海上（2026-12-28 廟方：「照片靠緊一點，二個區塊也有融合，不會滑動太長」） */}
+            {mapEl('md:hidden -z-10 mt-8 -mb-9 w-[min(72%,17rem)]', true)}
             {hung.length > 0 && (
               // 一天不只一個地點：疊成一疊、只夾最上面那張（2026-12-23 廟方：繩子「還是不要」，但左右滑動沒有繩子「又會變很怪」）。
               // 最新的在最上面，後面的相紙露出邊角；點開大圖可以左右翻全部
@@ -244,7 +245,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                         style={{ transform: i === 0 ? 'translate(9px, 6px) rotate(5deg)' : 'translate(-9px, 9px) rotate(-4deg)', transformOrigin: '50% 0', zIndex: -1 - i }} />
                     ))}
                     {/* 夾子可以夾進照片上緣一點（2026-12-23 廟方：「夾子是可以遮到照片的，只是不要遮到人」），照片頂端通常是天花板、天空 */}
-                    <Clothespin short className="absolute -top-[31px] sm:-top-[37px] z-10 w-3.5 sm:w-4 h-auto" style={{ left: '47%', transform: 'translateX(-50%) rotate(7deg)' }} />
+                    {/* 手機夾在照片偏右（58%），落在台灣南端右邊的海上、跟台灣隔一小段（2026-12-28 廟方：「再往左一點，跟台灣有間隔即可」）；桌機照舊在中間 */}
+                    <Clothespin short className="absolute -top-[31px] sm:-top-[37px] z-10 w-3.5 sm:w-4 h-auto [--pin-x:58%] md:[--pin-x:47%]" style={{ left: 'var(--pin-x)', transform: 'translateX(-50%) rotate(7deg)' }} />
                     <button type="button" onClick={() => setBig(0)} aria-label={hung.length > 1 ? `放大看今天的 ${hung.length} 張合照` : `放大看：${p.stop}合照`}
                       className="relative block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
                       {/* 照片不裁切，直的橫的都看得到每個人 */}
