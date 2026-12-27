@@ -157,7 +157,7 @@
     },
     {
       "source": "/island-tour",
-      "destination": "/island-tour.html"
+      "destination": "/api/keepalive?job=tour-page"
     },
     {
       "source": "/beach-cleanup",

@@ -7,7 +7,16 @@ import React, { useState } from 'react';
 import { Check, Copy, Facebook, Share2 } from 'lucide-react';
 import { LineIcon } from './SocialLinks';
 
-const URL_ = 'https://heshengtan.tw/island-tour';
+const BASE = 'https://heshengtan.tw/island-tour';
+/**
+ * 環島期間網址帶當天日期 ?d=20270105（2026-12-28）：LINE／臉書的連結預覽是照網址存的，同一個網址會一直顯示第一次抓到的圖。
+ * 每天換一個網址，轉出去的預覽才會是當天的進度與合照（/island-tour 的分享圖由 api/keepalive.ts 的 tour-page 依最新合照產生）。
+ * 頁面不看 d，只是讓網址不同；平常（活動前後）維持乾淨網址。
+ */
+const shareUrl = () => {
+  const ymd = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+  return ymd >= '2027-01-03' && ymd <= '2027-01-25' ? `${BASE}?d=${ymd.replace(/-/g, '')}` : BASE;
+};
 const TEXT = '和聖壇媽祖 2027 承心環島，1/3 從台北出發，單車環島、彎腰淨灘。一起看媽祖走到哪裡：';
 const item = 'inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-sm font-bold border';
 
@@ -17,16 +26,19 @@ const ShareTour: React.FC<{ className: string }> = ({ className }) => {
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
+    const URL_ = shareUrl();
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (typeof nav.share !== 'function') { setOpen(o => !o); return; }
     try { await nav.share({ title: '2027 承心環島｜和聖壇', text: TEXT, url: URL_ }); }
     catch (e) { if ((e as Error)?.name !== 'AbortError') setOpen(true); }   // 自己按取消不算失敗
   };
   const copy = async () => {
+    const URL_ = shareUrl();
     try { await navigator.clipboard.writeText(URL_); setCopied(true); window.setTimeout(() => setCopied(false), 2500); }
     catch { window.prompt('請複製這個網址', URL_); }
   };
 
+  const URL_ = shareUrl();
   // 按下去按鈕旁沒位置放三個選項：外層用 flex-wrap，選項自己佔一整行
   const stop = (e: React.PointerEvent) => e.stopPropagation();   // 環島頁手機的面板上緣可以拖拉，按這裡不要被當成拖拉
   return (

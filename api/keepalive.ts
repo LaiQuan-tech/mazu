@@ -46,8 +46,77 @@ async function tourGps(req: any, res: any): Promise<void> {
   } catch { res.status(503).json({ error: 'store failed' }); }
 }
 
+// 環島頁的 HTML 也由這支出（2026-12-28 廟方：分享到 LINE／臉書時要看到當天進度與合照；合照也要寫進網頁，搜尋與 AI 才讀得到）。
+// vercel.json 把 /island-tour 轉到 ?job=tour-page：拿預渲染好的 /island-tour.html，有合照時換掉分享圖與說明、在 noscript 補上每日合照。
+// 還沒有合照（出發前）或任何一步失敗，就原樣回傳；連靜態檔都拿不到才轉址到 /island-tour.html。CDN 快取 5 分鐘。
+const TOUR_START = Date.UTC(2027, 0, 3);
+const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
+const dayNo = (ymd: string) => Math.round((Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) - TOUR_START) / 86_400_000) + 1;
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+type TourPhoto = { day: string; stop: string; path: string; test?: boolean };
+
+/** 換掉一個 meta 的 content；找不到就不動（寧可維持原本的分享圖，也不要整頁失敗） */
+const setMeta = (html: string, attr: string, name: string, value: string) =>
+  html.replace(new RegExp(`(<meta ${attr}="${name}" content=")[^"]*(")`), (_m, a, b) => a + esc(value) + b);
+
+export function withTourPhotos(html: string, photos: TourPhoto[], supaUrl: string): string {
+  const ok = photos.filter(p => p && !p.test && /^\d{4}-\d{2}-\d{2}$/.test(p.day) && /^tour\/[0-9a-f-]{36}\.jpg$/.test(p.path) && typeof p.stop === 'string');
+  if (!ok.length) return html;
+  const src = (p: TourPhoto) => `${supaUrl}/storage/v1/object/public/site-images/${p.path}`;
+  const last = ok[ok.length - 1];   // 資料庫照日期、上傳時間排好
+  const n = dayNo(last.day);
+  const title = `承心環島第 ${n} 天｜${last.stop}｜和聖壇`;
+  const lead = `第 ${n} 天（${md(last.day)}），和聖壇媽祖來到${last.stop}。一起看媽祖走到哪裡。`;
+  let out = html;
+  for (const [attr, name, v] of [
+    ['property', 'og:title', title], ['name', 'twitter:title', title],
+    ['property', 'og:description', lead], ['name', 'twitter:description', lead],
+    ['property', 'og:image', src(last)], ['name', 'twitter:image', src(last)],
+    ['property', 'og:image:alt', `和聖壇與${last.stop}的合照`],
+    // 臉書以 og:url 當快取的鍵：帶上日期，每天的預覽才會重抓（canonical 維持乾淨網址，見 ShareTour 的 ?d=）
+    ['property', 'og:url', `https://heshengtan.tw/island-tour?d=${last.day.replace(/-/g, '')}`],
+  ] as const) out = setMeta(out, attr, name, v);
+  // 合照尺寸不固定，原本寫的 1200×630 是路線圖的，留著會讓預覽裁錯
+  out = out.replace(/\s*<meta property="og:image:(width|height)" content="\d+" \/>/g, '');
+  // noscript 補上每日合照（新的一天在前）
+  const days = [...new Set(ok.map(p => p.day))].sort().reverse();
+  const block = `<h2 style="font-size:1.25rem;margin:2rem 0 .5rem">每日合照</h2>` + days.map(d =>
+    `<h3 style="font-size:1.05rem;margin:1.25rem 0 .5rem">第 ${dayNo(d)} 天（${md(d)}）</h3>` +
+    ok.filter(p => p.day === d).map(p =>
+      `<figure style="margin:0 0 1rem"><img src="${esc(src(p))}" alt="${esc(`和聖壇與${p.stop}的合照（${md(d)}）`)}" loading="lazy" style="max-width:100%;height:auto" /><figcaption>${esc(p.stop)}</figcaption></figure>`).join('')).join('');
+  const end = out.indexOf('</noscript>');
+  const at = end < 0 ? -1 : out.lastIndexOf('</div>', end);
+  if (at > 0) out = out.slice(0, at) + block + out.slice(at);
+  return out;
+}
+
+async function tourPage(req: any, res: any): Promise<void> {
+  const host = String(req.headers?.['x-forwarded-host'] ?? req.headers?.host ?? 'heshengtan.tw').split(',')[0].trim();
+  let html = '';
+  try {
+    const r = await fetch(`https://${host}/island-tour.html`);
+    if (!r.ok) throw new Error(String(r.status));
+    html = await r.text();
+  } catch {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Location', '/island-tour.html');
+    res.status(302).end();
+    return;
+  }
+  try {
+    const { url, key } = env();
+    const r = await rpc(url, key, 'get_tour_photos', {});
+    const photos = r.ok ? await r.json() : null;
+    if (Array.isArray(photos)) html = withTourPhotos(html, photos as TourPhoto[], url);
+  } catch { /* 讀不到合照就用原本的頁面 */ }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
+  res.status(200).send(html);
+}
+
 export default async function handler(req: any, res: any): Promise<void> {
   if (req?.query?.job === 'tour-gps') { await tourGps(req, res); return; }
+  if (req?.query?.job === 'tour-page') { await tourPage(req, res); return; }
   const { url, key } = env();
 
   if (!url || !key) {

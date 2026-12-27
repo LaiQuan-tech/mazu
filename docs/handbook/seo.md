@@ -189,3 +189,7 @@
 - 沒做（要廟方決定或另排）：/relocation 畫面上的可見問答與 FAQPage（要先在頁面加問答區塊）；環島進度與合照寫進靜態頁（照片有人臉，收錄前要廟方同意；也要每天重新發布）；首頁「幫媽祖搬家」影片的 VideoObject（影片 id 在後台，建置時要讀）；/beach-cleanup 圖片 sitemap。
 - **1/25 環島結束後要回來改**：/island-tour、/beach-cleanup 的 title／desc／body 與 llms.txt 仍是未來式（淨灘 Event 已自動過期不輸出，環島 Event 首頁也會自動拿掉）。
 - 淨灘名額與截止的正本在資料庫 volunteer_sessions；靜態頁與 llms.txt 讀的是 JSON 保底值，後台改了不會同步，要一起改 content/beach-cleanup.json。
+- **環島頁的分享預覽與合照改由函式產生**（2026-12-28 廟方：分享時要看到當天進度與合照、合照要寫進網頁）。vercel.json 把 `/island-tour` 轉到 `/api/keepalive?job=tour-page`（api/ 已滿 12 支，所以共用 keepalive）：抓預渲染好的 `/island-tour.html`，用 anon 的 `get_tour_photos` 拿合照（anon 只看得到 1/3 之後上傳的），有合照時：og/twitter 的標題、說明、圖換成最新一張（「承心環島第 N 天｜站名｜和聖壇」），拿掉 1200×630 的寬高，og:url 帶 `?d=日期`（臉書照 og:url 快取）；noscript 補「每日合照」（新的一天在前，img alt＝和聖壇與某站的合照）。canonical 與 `<title>` 不動。沒合照或讀不到就原樣回傳；連靜態檔都拿不到才 302 到 `/island-tour.html`。CDN 快取 5 分鐘（s-maxage=300, swr=600）。
+  分享鈕（ShareTour）在 1/3–1/25 分享的網址帶 `?d=YYYYMMDD`：LINE／臉書照網址存預覽，每天換網址才會是當天的圖。頁面不看 d。
+  合照網址是 Supabase 公開網址（不走 /si/ 一年快取，照片要能撤掉），Supabase 會帶 noindex，所以 Google 圖片不會收，文字（站名、日期）會收。
+  改 `withTourPhotos()` 後可用 node 直接 import api/keepalive.ts 拿 dist/island-tour.html 測（Node 26 能跑 TS）。
