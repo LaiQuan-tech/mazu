@@ -159,6 +159,38 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   const left = daysBetween(day, tour.start);
   const pct = (v: number, o: number, size: number) => `${((v - o) / size) * 100}%`;
 
+  /**
+   * 首頁的小地圖（2026-12-28 起抽成函式：環島期間手機版要放在合照上面，桌機維持在右欄）。
+   * 地圖點了也打開環島頁（2026-12-23 廟方要首頁環島區手機好用：手機上大家會直接點地圖）。
+   * 旁邊已有「看環島路線／看媽祖走到哪裡」按鈕，所以這裡對螢幕閱讀器維持隱藏、不進 Tab 順序
+   */
+  const mapEl = (cls: string) => (
+        <div onClick={onOpen} title="打開環島地圖" className={`relative mx-auto cursor-pointer ${cls}`} style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
+          {/* 底圖比框大，四周的海溢出去跟外面的海連成一片（同色） */}
+          <img
+            src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
+            className="absolute max-w-none"
+            style={{ width: `${(1400 / BOX.w) * 100}%`, height: `${(2000 / BOX.h) * 100}%`, left: `${(-BOX.x / BOX.w) * 100}%`, top: `${(-BOX.y / BOX.h) * 100}%` }}
+          />
+          {pins.map((p, k) => {
+            const on = going && p.stops.some(s => stops.includes(s));
+            // 大安媽祖：底圖上的雕像就是標記，不畫紅點
+            if (!on && p.stops.every(n => all.find(x => x.name === n)?.kind === 'landmark')) return null;
+            return (
+              <span key={k} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ${on ? 'w-4 h-4 bg-[#2F9BD1]' : 'w-3 h-3 bg-[#E04646]'}`}
+                style={{ left: pct(p.x, BOX.x, BOX.w), top: pct(p.y, BOX.y, BOX.h) }} />
+            );
+          })}
+          {at && (
+            <img
+              src={`/island-tour/deities/${encodeURI(HOME)}.webp`} alt="" loading="lazy" draggable={false}
+              className="absolute w-[27%] h-auto -translate-x-1/2 -translate-y-[92%] motion-safe:transition-[left,top] motion-safe:duration-[2500ms] ease-in-out"
+              style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(2px 0 0 #D62828) drop-shadow(-2px 0 0 #D62828) drop-shadow(0 2px 0 #D62828) drop-shadow(0 -2px 0 #D62828) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
+            />
+          )}
+        </div>
+  );
+
   return (
     <div className="tour-sea relative overflow-hidden text-[#3D2800]" style={{ backgroundColor: SEA }}>
       {/* 上緣不用漸層：Hero 的收邊直接淡進海色（App.tsx 的 tour-hero-fade） */}
@@ -193,6 +225,9 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
             {/* 「今天行程」站名清單拿掉（2026-12-23 廟方：前往途中顯示一次、照片說明又一次，想看其他站去環島頁） */}
             {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左。
                 上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）。夾子是短版（同日：「短一點點」），手機露出 31px、桌機 37px */}
+            {/* 環島期間手機版：地圖放在合照上面（2026-12-28 廟方同意），先看媽祖在哪、再看合照 */}
+            {/* -z-10：底圖比框大、海會溢出去，壓在上面「第 N 天」的字下面，不要蓋住它 */}
+            {mapEl('md:hidden -z-10 mt-8 mb-2 w-[min(72%,17rem)]')}
             {hung.length > 0 && (
               // 一天不只一個地點：疊成一疊、只夾最上面那張（2026-12-23 廟方：繩子「還是不要」，但左右滑動沒有繩子「又會變很怪」）。
               // 最新的在最上面，後面的相紙露出邊角；點開大圖可以左右翻全部
@@ -255,32 +290,8 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
         )}
       </div>
 
-      {/* 地圖點了也打開環島頁（2026-12-23 廟方要首頁環島區手機好用：手機上大家會直接點地圖）。
-          旁邊已有「看環島路線／看媽祖走到哪裡」按鈕，所以這裡對螢幕閱讀器維持隱藏、不進 Tab 順序 */}
-      <div onClick={onOpen} title="打開環島地圖" className="relative mx-auto mt-14 mb-11 md:mt-20 md:mb-14 w-[min(72%,17rem)] md:w-[min(78%,20rem)] cursor-pointer" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
-        {/* 底圖比框大，四周的海溢出去跟外面的海連成一片（同色） */}
-        <img
-          src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
-          className="absolute max-w-none"
-          style={{ width: `${(1400 / BOX.w) * 100}%`, height: `${(2000 / BOX.h) * 100}%`, left: `${(-BOX.x / BOX.w) * 100}%`, top: `${(-BOX.y / BOX.h) * 100}%` }}
-        />
-        {pins.map((p, k) => {
-          const on = going && p.stops.some(s => stops.includes(s));
-          // 大安媽祖：底圖上的雕像就是標記，不畫紅點
-          if (!on && p.stops.every(n => all.find(x => x.name === n)?.kind === 'landmark')) return null;
-          return (
-            <span key={k} className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ${on ? 'w-4 h-4 bg-[#2F9BD1]' : 'w-3 h-3 bg-[#E04646]'}`}
-              style={{ left: pct(p.x, BOX.x, BOX.w), top: pct(p.y, BOX.y, BOX.h) }} />
-          );
-        })}
-        {at && (
-          <img
-            src={`/island-tour/deities/${encodeURI(HOME)}.webp`} alt="" loading="lazy" draggable={false}
-            className="absolute w-[27%] h-auto -translate-x-1/2 -translate-y-[92%] motion-safe:transition-[left,top] motion-safe:duration-[2500ms] ease-in-out"
-            style={{ left: pct(at.x, BOX.x, BOX.w), top: pct(at.y, BOX.y, BOX.h), filter: 'drop-shadow(2px 0 0 #D62828) drop-shadow(-2px 0 0 #D62828) drop-shadow(0 2px 0 #D62828) drop-shadow(0 -2px 0 #D62828) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 3px 3px rgba(0,50,40,.35))' }}
-          />
-        )}
-      </div>
+      {/* 小地圖：環島期間手機版移到合照上面（下面 md:hidden 那份），這裡只給桌機；平常手機也在這裡 */}
+      {mapEl(going ? 'hidden md:block mt-14 mb-11 md:mt-20 md:mb-14 w-[min(72%,17rem)] md:w-[min(78%,20rem)]' : 'mt-14 mb-11 md:mt-20 md:mb-14 w-[min(72%,17rem)] md:w-[min(78%,20rem)]')}
       </div>
       {big !== null && hung[big] && <PhotoBox photos={hung} at={big} onGo={setBig} onClose={() => setBig(null)} />}
     </div>
