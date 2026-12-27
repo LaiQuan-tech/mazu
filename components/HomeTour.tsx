@@ -38,6 +38,8 @@ const HOME = '台北和聖壇';
 /** 底圖 1400×2000，只露出台灣本島這一塊 */
 const BOX = { x: 285, y: 400, w: 930, h: 1550 };
 const SEA = '#90ccb8';
+/** 小地圖底圖上緣與左右淡出（框上方 400/2000＝20% 是溢出的海）；兩道漸層取交集 */
+const FADE_TOP = 'linear-gradient(to bottom, transparent 2%, #000 20%), linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%)';
 /** 左邊空海上的浪紋（與底圖上的浪同一種畫法：兩道白色短弧） */
 const Ripple: React.FC<{ className: string }> = ({ className }) => (
   <svg viewBox="0 0 60 16" aria-hidden="true" className={`absolute pointer-events-none ${className}`}>
@@ -164,13 +166,15 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
    * 地圖點了也打開環島頁（2026-12-23 廟方要首頁環島區手機好用：手機上大家會直接點地圖）。
    * 旁邊已有「看環島路線／看媽祖走到哪裡」按鈕，所以這裡對螢幕閱讀器維持隱藏、不進 Tab 順序
    */
-  const mapEl = (cls: string) => (
+  const mapEl = (cls: string, fadeTop = false) => (
         <div onClick={onOpen} title="打開環島地圖" className={`relative mx-auto cursor-pointer ${cls}`} style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }} aria-hidden="true">
           {/* 底圖比框大，四周的海溢出去跟外面的海連成一片（同色） */}
           <img
             src="/island-tour/route-map-900.webp" alt="" loading="lazy" draggable={false}
             className="absolute max-w-none"
-            style={{ width: `${(1400 / BOX.w) * 100}%`, height: `${(2000 / BOX.h) * 100}%`, left: `${(-BOX.x / BOX.w) * 100}%`, top: `${(-BOX.y / BOX.h) * 100}%` }}
+            style={{ width: `${(1400 / BOX.w) * 100}%`, height: `${(2000 / BOX.h) * 100}%`, left: `${(-BOX.x / BOX.w) * 100}%`, top: `${(-BOX.y / BOX.h) * 100}%`,
+              // 手機環島期間地圖往上移，底圖上緣落在金轉綠的漸層裡，會切出一條橫邊（2026-12-28 廟方：「這三句是不是底部顏色錯誤」）：上緣淡進背景
+              ...(fadeTop ? { maskImage: FADE_TOP, WebkitMaskImage: FADE_TOP, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' } : {}) }}
           />
           {pins.map((p, k) => {
             const on = going && p.stops.some(s => stops.includes(s));
@@ -227,7 +231,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                 上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）。夾子是短版（同日：「短一點點」），手機露出 31px、桌機 37px */}
             {/* 環島期間手機版：地圖放在合照上面（2026-12-28 廟方同意），先看媽祖在哪、再看合照 */}
             {/* -z-10：底圖比框大、海會溢出去，壓在上面「第 N 天」的字下面，不要蓋住它 */}
-            {mapEl('md:hidden -z-10 mt-8 mb-2 w-[min(72%,17rem)]')}
+            {mapEl('md:hidden -z-10 mt-8 mb-2 w-[min(72%,17rem)]', true)}
             {hung.length > 0 && (
               // 一天不只一個地點：疊成一疊、只夾最上面那張（2026-12-23 廟方：繩子「還是不要」，但左右滑動沒有繩子「又會變很怪」）。
               // 最新的在最上面，後面的相紙露出邊角；點開大圖可以左右翻全部
