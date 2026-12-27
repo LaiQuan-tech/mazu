@@ -17,6 +17,13 @@
   ],
   "sources": [
    "https://www.moneyweekly.com.tw/_Article?AID=10147"
+  ],
+  "festivals": [
+   {
+    "name": "太清道德天尊聖誕廟會",
+    "when": "農曆2月15日",
+    "note": "全宮最重要的廟會；不燒金紙，供清香、鮮花、素果"
+   }
   ]
  },
  {
@@ -37,6 +44,18 @@
   "sources": [
    "https://ed.arte.gov.tw/uploadfile/periodical/3486_美育208期_盧玉珍.pdf",
    "https://zh.wikipedia.org/wiki/勝安宮"
+  ],
+  "festivals": [
+   {
+    "name": "總堂堂慶（分堂母娘回門、過火）",
+    "when": "農曆2月18日",
+    "note": "各地分堂母娘分身須回總堂回門、過火"
+   },
+   {
+    "name": "瑤池金母誕辰（分堂回門、過火）",
+    "when": "農曆7月18日",
+    "note": "與堂慶並列總堂旺季"
+   }
   ]
  },
  {
@@ -57,7 +76,33 @@
   ],
   "sources": [
    "https://zh.wikipedia.org/wiki/勝安宮",
-   "https://ritualtheatreandfolkloreat.blogspot.com/2025/06/blog-post_25.html"
+   "https://ritualtheatreandfolkloreat.blogspot.com/2025/06/blog-post_25.html",
+   "https://zh.wikipedia.org/zh-tw/勝安宮",
+   "https://www.hccc.gov.tw/zh-tw/CulturalHeritage/Detail/148",
+   "https://jian.hualienminsu.com.tw/news/jian-shengan-temple-wangmu-procession"
+  ],
+  "festivals": [
+   {
+    "name": "王母娘娘遶境（三鄉一市小型遶境）",
+    "when": "每3年一次",
+    "note": "繞吉安、新城、秀林與花蓮市；王母出巡「收圓」渡化孤魂"
+   },
+   {
+    "name": "王母娘娘全縣大遶境",
+    "when": "每5年一次",
+    "note": "邀全臺宮廟參與；另有20年一次全國巡禮；2013年登錄花蓮縣民俗"
+   },
+   {
+    "name": "王母娘娘下降紀念大典",
+    "when": "農曆6月12日子時",
+    "note": "紀念1949年王母降臨吉安；以三獻古禮團拜"
+   },
+   {
+    "name": "三鄉一市繞境收圓普施法會",
+    "when": "2025年7月5–6日",
+    "note": "下降76週年；約15部藝閣車，7月7日起普渡法會",
+    "year": 2025
+   }
   ]
  },
  {
@@ -83,7 +128,10 @@
   "sources": [
    "https://donghaimazu.com/about/",
    "https://n.yam.com/Article/20241113573067",
-   "https://www.ctee.com.tw/news/20230411700742-431208"
+   "https://www.ctee.com.tw/news/20230411700742-431208",
+   "https://www.ctee.com.tw/news/20241227701573-431208",
+   "https://www.ctee.com.tw/news/20241121702149-431208",
+   "https://donghaimazu.com/"
   ],
   "news": [
    {
@@ -103,6 +151,36 @@
     "date": "2023-04-11",
     "source": "工商時報",
     "url": "https://www.ctee.com.tw/news/20230411700742-431208"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "中元盂蘭盆普渡大法會",
+    "when": "每年農曆7月"
+   },
+   {
+    "name": "天后護僧佑民梁皇大法會",
+    "when": "2023年5月6日起六天",
+    "note": "首度在台東縣立體育館舉辦，40位法師誦經",
+    "year": 2023
+   },
+   {
+    "name": "北港朝天宮謁祖進香",
+    "when": "2024年11月（兩天）",
+    "note": "迎回北港分靈「天興媽祖」，台東市長同行",
+    "year": 2024
+   },
+   {
+    "name": "護國息災梁皇大法會",
+    "when": "2024年12月17日起五天",
+    "note": "「天后護民・歷劫重建」，於台東縣立體育館",
+    "year": 2024
+   },
+   {
+    "name": "丙午年謁祖進香",
+    "when": "2026年10月24日（農曆9月15日）",
+    "note": "回鹿耳門天后宮謁祖，並往昆沙宮、南鯤鯓代天府",
+    "year": 2026
    }
   ]
  },
@@ -126,7 +204,8 @@
   "sources": [
    "https://zh.wikipedia.org/wiki/車城福安宮",
    "https://www.setn.com/news/1672308",
-   "https://www.cna.com.tw/news/ahel/202505070126.aspx"
+   "https://www.cna.com.tw/news/ahel/202505070126.aspx",
+   "https://zh.wikipedia.org/zh-tw/車城福安宮"
   ],
   "news": [
    {
@@ -147,6 +226,30 @@
     "source": "中央社",
     "url": "https://www.cna.com.tw/news/ahel/202505070126.aspx"
    }
+  ],
+  "festivals": [
+   {
+    "name": "土地公聖誕分香廟回宮進香",
+    "when": "農曆2月2日、8月15日前後",
+    "note": "分香廟眾多，進香期常長達約一個月"
+   },
+   {
+    "name": "觀音遶境",
+    "when": "三年一科，農曆2月19日",
+    "note": "清代瘟疫後立科；1970年代停辦"
+   },
+   {
+    "name": "觀音佛祖遶境恢復",
+    "when": "2017年3月",
+    "note": "睽違約60年恢復，近500人回超峰寺並遶境車城",
+    "year": 2017
+   },
+   {
+    "name": "開基土地公祖贊境竹北",
+    "when": "2025年10月10日",
+    "note": "300多年來首次以神轎出門贊境",
+    "year": 2025
+   }
   ]
  },
  {
@@ -165,6 +268,14 @@
   ],
   "sources": [
    "https://zh.wikipedia.org/wiki/小南城隍廟"
+  ],
+  "festivals": [
+   {
+    "name": "府城隍巡城祭（府城300年）",
+    "when": "2025年5月3日",
+    "note": "二城隍朱一貴與大城隍乘轎出巡，動員近千人",
+    "year": 2025
+   }
   ]
  },
  {
@@ -185,7 +296,8 @@
   "sources": [
    "https://zh.wikipedia.org/wiki/開基玉皇宮",
    "https://news.ltn.com.tw/news/Tainan/breakingnews/5510355",
-   "https://www.nownews.com/news/6788975"
+   "https://www.nownews.com/news/6788975",
+   "https://zh.wikipedia.org/zh-tw/開基玉皇宮"
   ],
   "news": [
    {
@@ -199,6 +311,29 @@
     "date": "2026-02-24",
     "source": "NOWnews今日新聞",
     "url": "https://www.nownews.com/news/6788975"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "玉皇上帝萬壽（天公生）",
+    "when": "農曆正月初9"
+   },
+   {
+    "name": "天貺日曬龍袍・虎爺聖誕",
+    "when": "農曆6月初6",
+    "note": "曬玉皇上帝龍袍"
+   },
+   {
+    "name": "庚子年金籙慶成祈安五朝建醮",
+    "when": "2021年1月",
+    "note": "戰後第5次建醮；1月23–24日遶境因疫情取消",
+    "year": 2021
+   },
+   {
+    "name": "下土地總祿境建醮・送天師遶境",
+    "when": "2026年12月26日",
+    "note": "玉皇宮任主普；恭送張府天師回鑾，睽違37年",
+    "year": 2026
    }
   ]
  },
@@ -236,6 +371,36 @@
     "source": "三立新聞網",
     "url": "https://www.setn.com/news/1878133"
    }
+  ],
+  "festivals": [
+   {
+    "name": "封印送神",
+    "when": "農曆12月24日",
+    "note": "「送迎神儀典」2013年登錄臺南市定民俗"
+   },
+   {
+    "name": "禮樂迎神（迎喜神盛典）",
+    "when": "正月初4",
+    "note": "同屬市定民俗；古禮樂舞，甄選禮官、仙女"
+   },
+   {
+    "name": "台江迎神祭・開基鹿耳門媽祖出巡",
+    "when": "九年一科",
+    "note": "2005、2012年辦過；1984–87年曾辦49天羅天大醮"
+   },
+   {
+    "name": "台江迎神祭Ⅲ",
+    "when": "2021年4月9–11日",
+    "note": "擲筊定九年一科；142宮廟、全程逾150公里",
+    "year": 2021
+   },
+   {
+    "name": "台江迎神祭（下一科）",
+    "when": "2030年",
+    "note": "依九年一科推算",
+    "year": 2030,
+    "projected": true
+   }
   ]
  },
  {
@@ -265,6 +430,47 @@
     "date": "2025-07-07",
     "source": "自由時報",
     "url": "https://news.ltn.com.tw/news/life/breakingnews/5099318"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "哪吒太子聖誕・分靈宮廟謁祖進香",
+    "when": "農曆9月9日",
+    "note": "「太子爺生進香祭典」已登錄臺南市民俗"
+   },
+   {
+    "name": "金吒太子聖誕",
+    "when": "農曆11月10日"
+   },
+   {
+    "name": "木吒太子聖誕",
+    "when": "農曆4月8日"
+   },
+   {
+    "name": "羅天大醮祈安巡禮遶境",
+    "when": "2016年6月",
+    "note": "早年1928、1992、1995年亦有醮",
+    "year": 2016
+   },
+   {
+    "name": "金籙羅天護國九朝慶成謝恩祈安大醮",
+    "when": "2016年12月16–24日",
+    "year": 2016
+   },
+   {
+    "name": "丁酉科金籙酬恩週年祈安三朝福醮",
+    "when": "2018年1月",
+    "year": 2018
+   },
+   {
+    "name": "戊戌科圓醮祈安巡禮遶境",
+    "when": "2018年11月",
+    "year": 2018
+   },
+   {
+    "name": "戊戌科金籙羅天護國九朝謝恩祈安圓醮",
+    "when": "2018年12月",
+    "year": 2018
    }
   ]
  },
@@ -302,6 +508,45 @@
     "source": "工商時報（中時）",
     "url": "https://www.ctee.com.tw/news/20260317701121-431401"
    }
+  ],
+  "festivals": [
+   {
+    "name": "天上聖母聖誕祈安遶境",
+    "when": "農曆3月22–23日",
+    "note": "媽祖聖誕為3月23日例祭；遶境兩天行經朴子市區"
+   },
+   {
+    "name": "虎爺聖誕遶境",
+    "when": "農曆6月6日"
+   },
+   {
+    "name": "元宵御賜燈花",
+    "when": "農曆正月15日",
+    "note": "始於清嘉慶二十年（1815）"
+   },
+   {
+    "name": "雲林福天宮二姑婆回娘家謁祖進香",
+    "when": "2002年重啟後每年舉辦",
+    "note": "大正15年曾有大規模謁祖進香"
+   },
+   {
+    "name": "海表聖會（紀年巡安賜福遶境）",
+    "when": "十二年一科",
+    "note": "民國64年恢復；歷科1987、1999、2011、2023"
+   },
+   {
+    "name": "癸卯年海表聖會巡安賜福遶境",
+    "when": "2023年11月20日–12月16日",
+    "note": "27天巡原東石郡7鄉鎮53庄231宮；首次搭五分車巡故宮南院",
+    "year": 2023
+   },
+   {
+    "name": "海表聖會巡安賜福遶境（下一科）",
+    "when": "2035年（十二年一科推算）",
+    "note": "依十二年一科、上科2023推算，日期待廟方公告",
+    "year": 2035,
+    "projected": true
+   }
   ]
  },
  {
@@ -338,6 +583,18 @@
     "source": "三立新聞網",
     "url": "https://www.setn.com/news/1581627"
    }
+  ],
+  "festivals": [
+   {
+    "name": "五路武財神聖誕",
+    "when": "農曆3月15日",
+    "note": "每年主要例祭；2013–2015曾辦祈安清醮與圓醮"
+   },
+   {
+    "name": "大年初四迎財神",
+    "when": "每年農曆正月初四",
+    "note": "2021年起全程直播扶鸞迎財神"
+   }
   ]
  },
  {
@@ -373,6 +630,62 @@
     "source": "三立新聞網",
     "url": "https://www.setn.com/news/1780613"
    }
+  ],
+  "festivals": [
+   {
+    "name": "三月十九北港迎媽祖遶境",
+    "when": "農曆3月19–20日",
+    "note": "國家重要民俗（2010）；藝閣遊行至3月23日"
+   },
+   {
+    "name": "元宵遶境",
+    "when": "農曆正月15日",
+    "note": "一天小規模遶境"
+   },
+   {
+    "name": "春祭（天上聖母聖誕）",
+    "when": "農曆3月23日"
+   },
+   {
+    "name": "秋祭（媽祖飛昇）",
+    "when": "農曆9月9日"
+   },
+   {
+    "name": "台中百年媽祖會",
+    "when": "2017年7月14–16日",
+    "note": "台中市府與六廟合辦，含遶境與文化嘉年華",
+    "year": 2017
+   },
+   {
+    "name": "悲心廣行・水陸普度大齋勝會（首屆）",
+    "when": "2020年",
+    "note": "建廟以來首次水陸法會，為疫情祈福",
+    "year": 2020
+   },
+   {
+    "name": "媽祖環島祈福",
+    "when": "2021年11月",
+    "note": "17天，搭台鐵巡北、東、南部宮廟",
+    "year": 2021
+   },
+   {
+    "name": "悲心廣行水陸大法會",
+    "when": "2021年12月4日起，共14天",
+    "note": "逾200尊神像齊聚北港；5天焰口、末日送法船",
+    "year": 2021
+   },
+   {
+    "name": "雲林祈福遶境暨水陸普度大齋勝會",
+    "when": "2022年12月3–9日",
+    "note": "七天六夜巡雲林20鄉鎮，建廟逾300年首次",
+    "year": 2022
+   },
+   {
+    "name": "三媽南都巡歷（台南大天后宮會香）",
+    "when": "2025年11月16–23日",
+    "note": "黑面三媽睽違百年回大天后宮；駐新營太子宮、麻豆代天府等",
+    "year": 2025
+   }
   ]
  },
  {
@@ -396,7 +709,8 @@
    "https://news.ltn.com.tw/news/Yunlin/breakingnews/4947911",
    "https://www.setn.com/news/1059378",
    "https://www.setn.com/news/1077154",
-   "https://www.setn.com/news/938283"
+   "https://www.setn.com/news/938283",
+   "https://www.setn.com/klist/490754"
   ],
   "news": [
    {
@@ -410,6 +724,13 @@
     "date": "2025-02-11",
     "source": "自由時報",
     "url": "https://news.ltn.com.tw/news/Yunlin/breakingnews/4947911"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "水林蕃薯寮媽元宵夜巡",
+    "when": "農曆正月15–17日，連三晚",
+    "note": "2022年登錄雲林縣民俗；射火馬、祈大龜、犁轎"
    }
   ]
  },
@@ -430,7 +751,9 @@
   "sources": [
    "https://news.ltn.com.tw/news/life/breakingnews/3167358",
    "https://en.wikipedia.org/wiki/Gangkou_Temple",
-   "https://news.ltn.com.tw/news/life/breakingnews/5554433"
+   "https://news.ltn.com.tw/news/life/breakingnews/5554433",
+   "https://news.ltn.com.tw/news/ChiayiCounty/breakingnews/5554433",
+   "https://zh.wikipedia.org/zh-tw/北港朝天宮"
   ],
   "news": [
    {
@@ -450,6 +773,19 @@
     "date": "2025-04-10",
     "source": "中央社",
     "url": "https://www.cna.com.tw/news/acul/202504100171.aspx"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "港口宮十一角頭中元祭",
+    "when": "農曆7月15日",
+    "note": "嘉義縣定民俗；源自1845年水患，見天夜普、媽祖定燈篙高度"
+   },
+   {
+    "name": "十一角頭中元祭（第181年）",
+    "when": "2026年8月27日（農曆7月15日）",
+    "note": "普度席開2780桌、210頭普豬",
+    "year": 2026
    }
   ]
  },
@@ -486,6 +822,13 @@
     "source": "自由時報",
     "url": "https://news.ltn.com.tw/news/life/breakingnews/5308563"
    }
+  ],
+  "festivals": [
+   {
+    "name": "包公例祭",
+    "when": "農曆7月10日",
+    "note": "全年最熱鬧；2009年曾辦森羅殿慶成五朝清醮"
+   }
   ]
  },
  {
@@ -521,6 +864,13 @@
     "source": "自由時報",
     "url": "https://news.ltn.com.tw/news/life/breakingnews/3487370"
    }
+  ],
+  "festivals": [
+   {
+    "name": "關聖帝君聖誕遶境",
+    "when": "農曆6月24日",
+    "note": "神輿繞四湖街內，各地文武陣頭隨行"
+   }
   ]
  },
  {
@@ -543,7 +893,9 @@
    "https://zh.wikipedia.org/zh-tw/麥寮拱範宮",
    "https://www.chinatimes.com/realtimenews/20240131003230-263301?chdtv=",
    "https://www.chinatimes.com/realtimenews/20230529001486-260405?chdtv=",
-   "https://news.pts.org.tw/article/830828"
+   "https://news.pts.org.tw/article/830828",
+   "https://udn.com/news/story/7326/9508018",
+   "https://cpok.tw/72738"
   ],
   "news": [
    {
@@ -563,6 +915,48 @@
     "date": "2024-01-31",
     "source": "中時新聞網",
     "url": "https://www.chinatimes.com/realtimenews/20240131003230-263301?chdtv="
+   }
+  ],
+  "festivals": [
+   {
+    "name": "天上聖母聖誕",
+    "when": "農曆3月23日"
+   },
+   {
+    "name": "升天繞境（媽祖升天）",
+    "when": "農曆9月9日"
+   },
+   {
+    "name": "天公繞境、上元繞境",
+    "when": "農曆正月9日、正月15日"
+   },
+   {
+    "name": "五股繞境、五股迎神",
+    "when": "農曆3月中旬、下旬"
+   },
+   {
+    "name": "桃園龍德宮謁祖進香",
+    "when": "2017年3月8–11日",
+    "note": "龍德宮遶境隊伍抵拱範宮謁祖，3月11日回駕",
+    "year": 2017
+   },
+   {
+    "name": "古蹟整修完工安座大典",
+    "when": "2018年7月23日",
+    "note": "2012年起雇工購料修繕近7年，安座後開放",
+    "year": 2018
+   },
+   {
+    "name": "麥寮王船祭全鄉遶境",
+    "when": "2018年10月26–28日",
+    "note": "鎮安宮主辦；開山媽首次受邀同巡全鄉21宮",
+    "year": 2018
+   },
+   {
+    "name": "麥寮王船文化祭（白沙屯媽祖贊境雙媽會）",
+    "when": "2026年10月11日開幕；送王船農曆10月28日",
+    "note": "五年一科，開元宮、鎮安宮主辦；白沙屯媽會開山媽",
+    "year": 2026
    }
   ]
  },
@@ -601,6 +995,22 @@
     "source": "中央社",
     "url": "https://www.cna.com.tw/news/acul/202210260149.aspx"
    }
+  ],
+  "festivals": [
+   {
+    "name": "平安遶境",
+    "when": "每年農曆11月7日",
+    "note": "廟轄五十三庄，近代只巡土庫"
+   },
+   {
+    "name": "大甲媽祖遶境進香駐駕經過",
+    "when": "每年春季（大甲媽進香期間）",
+    "note": "前站虎尾、後站元長"
+   },
+   {
+    "name": "媽祖誕辰例祭",
+    "when": "農曆3月23日"
+   }
   ]
  },
  {
@@ -622,7 +1032,8 @@
    "https://news.ltn.com.tw/news/society/paper/90230",
    "https://news.ltn.com.tw/news/Changhua/paper/1729358",
    "https://news.ltn.com.tw/news/life/breakingnews/5643903",
-   "https://news.ltn.com.tw/news/life/breakingnews/4869931"
+   "https://news.ltn.com.tw/news/life/breakingnews/4869931",
+   "https://udn.com/news/story/123907/9337928"
   ],
   "news": [
    {
@@ -642,6 +1053,13 @@
     "date": "2024-11-20",
     "source": "自由時報",
     "url": "https://news.ltn.com.tw/news/life/breakingnews/4869931"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "祈安禮斗法會（總斗首擲筊）",
+    "when": "每年農曆正月初六擲筊選總斗首",
+    "note": "聖筊最多者任總斗首，2026年三輪才分勝負"
    }
   ]
  },
@@ -664,7 +1082,8 @@
   ],
   "sources": [
    "https://zh.wikipedia.org/zh-tw/彰化南瑤宮",
-   "https://udn.com/news/story/7325/9279615"
+   "https://udn.com/news/story/7325/9279615",
+   "https://zh.wikipedia.org/zh-tw/彰化南瑤宮笨港進香"
   ],
   "news": [
    {
@@ -672,6 +1091,79 @@
     "date": "2026-01-21",
     "source": "聯合新聞網",
     "url": "https://udn.com/news/story/7325/9279615"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "南瑤媽笨港進香",
+    "when": "約農曆三月前後，日期前一年擲筊決定",
+    "note": "2015年登錄民俗文化資產；徒步7–8天往返北港、新港約300公里"
+   },
+   {
+    "name": "新港奉天宮迎南瑤宮媽祖請火",
+    "when": "隨笨港進香舉行",
+    "note": "2019年嘉義縣登錄民俗"
+   },
+   {
+    "name": "天上聖母聖誕大典",
+    "when": "農曆3月23日",
+    "note": "慶典常持續約半個月"
+   },
+   {
+    "name": "慶成清醮",
+    "when": "1964年農曆11月21–25日",
+    "note": "歷史紀錄，非定期"
+   },
+   {
+    "name": "祈安三獻",
+    "when": "每年歲末冬至前"
+   },
+   {
+    "name": "十會媽角頭遶境",
+    "when": "2025、2026年因整修停辦進香改辦",
+    "note": "十個媽祖會各自擲筊選爐主、過爐"
+   },
+   {
+    "name": "丁酉年笨港進香",
+    "when": "3月12–18日",
+    "note": "七天六夜徒步往返約300公里",
+    "year": 2017
+   },
+   {
+    "name": "戊戌年笨港進香（三媽年）",
+    "when": "3月24–31日",
+    "note": "八天七夜；3月29日夜潦溪橫渡濁水溪",
+    "year": 2018
+   },
+   {
+    "name": "己亥年笨港進香",
+    "when": "3月24日起駕",
+    "note": "七天六夜",
+    "year": 2019
+   },
+   {
+    "name": "辛丑年笨港進香（三媽年）",
+    "when": "4月18–23日",
+    "note": "4月23日夜「三媽六潦溪」回鑾",
+    "year": 2021
+   },
+   {
+    "name": "壬寅年笨港進香（大媽年）",
+    "when": "3月13–18日",
+    "note": "六天五夜",
+    "year": 2022
+   },
+   {
+    "name": "甲辰年笨港進香（三媽年）",
+    "when": "3月（八天七夜）",
+    "note": "四頂鑾轎，回程潦溪",
+    "year": 2024
+   },
+   {
+    "name": "修復竣工入火安座大典",
+    "when": "1月30日–2月1日",
+    "note": "31日遶境舊城四城門、入火安座；2月1日安龍普度",
+    "year": 2026
    }
   ]
  },
@@ -694,7 +1186,8 @@
   ],
   "sources": [
    "https://zh.wikipedia.org/zh-tw/鹿港天后宮",
-   "https://udn.com/news/story/7325/9335801"
+   "https://udn.com/news/story/7325/9335801",
+   "https://udn.com/news/story/7325/9477864"
   ],
   "news": [
    {
@@ -708,6 +1201,34 @@
     "date": "2026-02-20",
     "source": "聯合新聞網",
     "url": "https://udn.com/news/story/7325/9335801"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "同安寮十二庄請媽祖遶境",
+    "when": "每年媽祖聖誕前後，兩天一夜",
+    "note": "2014年登錄彰化縣無形文化資產，起源1831年，15庄廟輪值"
+   },
+   {
+    "name": "天上聖母聖誕大典",
+    "when": "農曆3月23日；1–3月為進香旺季"
+   },
+   {
+    "name": "中元普度法會",
+    "when": "農曆7月15日",
+    "note": "延續百年傳統"
+   },
+   {
+    "name": "同安寮十二庄請媽祖遶境",
+    "when": "5月2–3日",
+    "note": "盧厝庄普安宮輪辦，兩天一夜",
+    "year": 2026
+   },
+   {
+    "name": "旗鹿同福：南下高雄旗山雙媽遶境",
+    "when": "12月6日",
+    "note": "與旗山天后宮媽祖聯合遶境，萬人迎駕",
+    "year": 2026
    }
   ]
  },
@@ -730,7 +1251,9 @@
    "https://news.ltn.com.tw/news/life/breakingnews/4251714",
    "https://www.chinatimes.com/realtimenews/20180416003373-260405",
    "https://www.taichung.gov.tw/1409005/post",
-   "https://www.tc.edu.tw/page/e78c96c9-54fc-453a-8119-72e5d4d0dcde/activity-school-content?id=110680"
+   "https://www.tc.edu.tw/page/e78c96c9-54fc-453a-8119-72e5d4d0dcde/activity-school-content?id=110680",
+   "https://news.ltn.com.tw/news/life/breakingnews/2749843",
+   "https://news.ltn.com.tw/news/life/breakingnews/5410007"
   ],
   "news": [
    {
@@ -744,6 +1267,13 @@
     "date": "2018-04-16",
     "source": "中時新聞網",
     "url": "https://www.chinatimes.com/realtimenews/20180416003373-260405"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "旱溪媽祖遶境十八庄",
+    "when": "每年農曆3月1日起駕，約22–23天",
+    "note": "樂成宮主辦；東女主張遶境源自下哩仔庄，後協議一同遶境"
    }
   ]
  },
@@ -787,6 +1317,23 @@
     "source": "TDN台灣生活新聞",
     "url": "https://news.st-media.com.tw/news/14557"
    }
+  ],
+  "festivals": [
+   {
+    "name": "天上聖母聖誕",
+    "when": "農曆3月23日（2027年4月29日）"
+   },
+   {
+    "name": "梧棲宮廟聯合遶境進香",
+    "when": "每兩年一次，農曆3月",
+    "note": "隨梧棲其他宮廟一同舉行"
+   },
+   {
+    "name": "過爐大典",
+    "when": "5月17日（丙午年）",
+    "note": "交接丁未年爐主",
+    "year": 2026
+   }
   ]
  },
  {
@@ -809,7 +1356,8 @@
    "https://www.businessweekly.com.tw/style/blog/3018427",
    "https://city.gvm.com.tw/article/121072",
    "https://www.setn.com/news/1693183",
-   "https://www.cna.com.tw/news/ahel/202602020197.aspx"
+   "https://www.cna.com.tw/news/ahel/202602020197.aspx",
+   "https://www.cna.com.tw/news/ahel/202602020132.aspx"
   ],
   "news": [
    {
@@ -829,6 +1377,48 @@
     "date": "2025-07-25",
     "source": "三立新聞網",
     "url": "https://www.setn.com/news/1693183"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "隨白沙屯媽祖北港進香（合轎）",
+    "when": "日期依白沙屯媽祖擲筊擇定",
+    "note": "1952年起同行，客座拱天宮神轎"
+   },
+   {
+    "name": "進香擇日擲筊（於白沙屯拱天宮）",
+    "when": "農曆12月15日（2027年1月22日）",
+    "note": "山邊媽進香日期隨此擲筊決定",
+    "year": 2027
+   },
+   {
+    "name": "過爐",
+    "when": "進香回鑾後第12天",
+    "note": "先開爐，再以四人大轎迎往新爐主家"
+   },
+   {
+    "name": "乙巳年建廟祈福暨萬年聖地動土典禮",
+    "when": "7月27日",
+    "note": "2020年媽祖擲筊擇定廟地，長年有神無廟",
+    "year": 2025
+   },
+   {
+    "name": "山邊媽首度台中贊境",
+    "when": "1月24日起",
+    "note": "南屯萬和宮、中區萬春宮、旱溪樂成宮",
+    "year": 2026
+   },
+   {
+    "name": "與白沙屯媽、爐主媽同赴北港進香",
+    "when": "4月12–20日",
+    "note": "總統至山邊媽祖宮送駕",
+    "year": 2026
+   },
+   {
+    "name": "南下台南贊境",
+    "when": "10月",
+    "note": "神轎誤入台南孔廟，廟方致歉和解",
+    "year": 2026
    }
   ]
  },
@@ -852,7 +1442,10 @@
   "sources": [
    "https://zh.wikipedia.org/zh-tw/白沙屯拱天宮",
    "https://www.cna.com.tw/news/ahel/202602020197.aspx",
-   "https://news.pts.org.tw/article/803479"
+   "https://news.pts.org.tw/article/803479",
+   "https://www.cna.com.tw/news/ahel/202602020132.aspx",
+   "https://udn.com/news/story/7324/9404130",
+   "https://n.yam.com/Article/20261225991899"
   ],
   "news": [
    {
@@ -866,6 +1459,126 @@
     "date": "2026-04-13",
     "source": "公視新聞網",
     "url": "https://news.pts.org.tw/article/803479"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "進香擇日擲筊",
+    "when": "每年農曆12月15日",
+    "note": "值年爐主擲筊，3聖筊定進香月份與登轎等時辰"
+   },
+   {
+    "name": "白沙屯媽祖徒步進香",
+    "when": "日期每年農曆12月15日擲筊決定",
+    "note": "國家重要民俗；路線不固定，2026年報名逾40萬人"
+   },
+   {
+    "name": "放頭旗",
+    "when": "進香起駕前三天深夜",
+    "note": "宣告進香正式開始"
+   },
+   {
+    "name": "開爐",
+    "when": "進香回宮後第12天",
+    "note": "北港香火添入各殿香爐，分送湯圓"
+   },
+   {
+    "name": "天上聖母聖誕",
+    "when": "農曆3月23日"
+   },
+   {
+    "name": "東港、屏東贊境",
+    "when": "12月25–27日",
+    "note": "應邀外地贊境，有預定路關",
+    "year": 2026
+   },
+   {
+    "name": "禳災除瘟法會",
+    "when": "4月（庚子年）",
+    "note": "非定期；最後在岸邊燒瘟船",
+    "year": 2020
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "3月16–26日",
+    "year": 2016
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "2月26日–3月9日",
+    "year": 2017
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "5月16–24日",
+    "year": 2018
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "4月8–17日",
+    "year": 2019
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "7月5–13日",
+    "note": "原訂3月24日起，因疫情延後",
+    "year": 2020
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "4月11–19日",
+    "year": 2021
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "5月20–27日",
+    "year": 2022
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "2月12–20日",
+    "year": 2023
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "3月18–26日",
+    "year": 2024
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "5月1–11日",
+    "note": "首度進入南投，駐駕松柏嶺受天宮",
+    "year": 2025
+   },
+   {
+    "name": "北港徒步進香",
+    "when": "4月12–20日",
+    "note": "爐主媽、白沙屯媽、山邊媽三媽同行；報名逾46萬",
+    "year": 2026
+   },
+   {
+    "name": "花蓮港天宮36週年雙媽遶境",
+    "when": "11月22–24日",
+    "note": "首度赴花蓮，三天遶境",
+    "year": 2019
+   },
+   {
+    "name": "高雄岡山壽天宮313週年聯合賜福",
+    "when": "12月6–7日",
+    "note": "與三山媽祖會香，近十萬人",
+    "year": 2025
+   },
+   {
+    "name": "首度赴高雄旗山會香遶境",
+    "when": "3月15日",
+    "note": "與旗山天后宮雙媽會",
+    "year": 2026
+   },
+   {
+    "name": "丁未年進香擇日擲筊",
+    "when": "1月22日（農曆12月15日）",
+    "note": "決定2027年進香日程",
+    "year": 2027
    }
   ]
  },
@@ -887,7 +1600,10 @@
   "sources": [
    "https://tw.news.yahoo.com/%E6%8B%9C%E8%B2%A1%E7%A5%9E%E3%80%81%E8%B3%9E%E8%90%BD%E6%97%A5%E3%80%81%E8%B5%B0%E6%BD%AE%E9%96%93%E5%B8%B6%EF%BC%81%E6%96%B0%E7%AB%B9%E9%A6%99%E5%B1%B1%E7%A7%98%E5%A2%83%E6%99%AF%E9%BB%9E%E8%B5%B0%E6%98%A5%E9%80%99%E6%A8%A3%E7%8E%A9-023344078.html",
    "https://www.xswt.org.tw/",
-   "https://www.walkerland.com.tw/article/view/307710"
+   "https://www.walkerland.com.tw/article/view/307710",
+   "https://www.xswt.org.tw/?act=menuinfo&ml_id=20250221005",
+   "https://www.xswt.org.tw/?act=menuinfo&ml_id=20250221018&cmd=list",
+   "https://www.xswt.org.tw/?act=menuinfo&ml_id=20250225001&cmd=list"
   ],
   "news": [
    {
@@ -901,6 +1617,33 @@
     "date": "2024-04-21",
     "source": "警政時報（亞太新聞網轉載）",
     "url": "https://www.atanews.net/?Wirenews=L2436"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "天官武財神（玄壇真君）聖誕祝壽大典",
+    "when": "農曆3月15日"
+   },
+   {
+    "name": "新春開廟門上頭香、發錢母",
+    "when": "除夕夜"
+   },
+   {
+    "name": "上元節點燈祈願",
+    "when": "農曆正月15日"
+   },
+   {
+    "name": "中元超薦普度大法會",
+    "when": "農曆7月22日"
+   },
+   {
+    "name": "月老星君聖誕祝壽大典",
+    "when": "農曆8月15日"
+   },
+   {
+    "name": "皇母娘娘安座紀念暨祝壽法會",
+    "when": "農曆10月20日（2026年11月28日）",
+    "note": "廟方稱為歲末最後一場法會"
    }
   ]
  },
@@ -934,6 +1677,14 @@
     "date": "2024-04-17",
     "source": "東台灣新聞網",
     "url": "https://etaiwan.news/2024/04/17/4-28%E7%AB%B9%E5%A1%B9%E5%9F%8E%E5%B7%A1%E5%AE%89-%E6%96%B0%E7%AB%B9%E5%A4%A9%E5%90%8E%E5%AE%AE%E7%A5%9E%E8%B9%9F%E9%A1%AF%E8%B5%AB%E5%BC%B5%E5%A4%A7%E5%8D%83%E6%9B%BE%E9%A1%8C/"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "60週年竹塹城巡安遶境（一次性）",
+    "when": "4月28日",
+    "note": "12公里徒步隨香，外縣市6家媽祖廟參與",
+    "year": 2024
    }
   ]
  },
@@ -972,6 +1723,23 @@
     "source": "警政時報（Yahoo新聞）",
     "url": "https://tw.news.yahoo.com/%E5%A4%A9%E5%90%8E-%E5%87%BA%E5%B7%A1%E5%92%8C%E5%B9%B3%E5%B3%B6%E9%81%B6%E5%A2%83-%E5%9F%BA%E4%BA%8C%E8%AD%A6%E5%8D%94%E5%8A%A9%E4%BA%A4%E7%AE%A1%E8%AD%B7%E5%B9%B3%E5%AE%89-135013494.html"
    }
+  ],
+  "festivals": [
+   {
+    "name": "迓媽祖遶境祈福",
+    "when": "每年農曆4月19日",
+    "note": "遶境和平島，友宮共襄盛舉，為地方一大盛事；2024年於國曆5月26日舉行"
+   },
+   {
+    "name": "媽祖聖誕巡島",
+    "when": "農曆3月23日",
+    "note": "信徒迎媽祖巡和平島一周，島上各廟神明前來祝賀"
+   },
+   {
+    "name": "中元祭南榮公墓",
+    "when": "每年中元節",
+    "note": "廟方與爐主、頭家赴南榮公墓祭拜原葬和平島的各國遺骨"
+   }
   ]
  },
  {
@@ -1007,6 +1775,18 @@
   "sources": [
    "https://religion.moi.gov.tw/Report/temple.xml",
    "https://vocus.cc/article/696f12a1fd8978000135add5"
+  ],
+  "festivals": [
+   {
+    "name": "關聖帝君聖誕",
+    "when": "農曆六月",
+    "note": "遊記資料，確切日期未載"
+   },
+   {
+    "name": "九天三歲太子聖誕",
+    "when": "農曆三月",
+    "note": "遊記資料，確切日期未載"
+   }
   ]
  },
  {
@@ -1029,6 +1809,13 @@
     "source": "NOWnews今日新聞",
     "url": "https://www.nownews.com/news/5623463"
    }
+  ],
+  "festivals": [
+   {
+    "name": "菁埔夫人聖誕千秋",
+    "when": "每年農曆7月13日",
+    "note": "下寮村居民盛大慶典祝壽"
+   }
   ]
  },
  {
@@ -1037,6 +1824,14 @@
   "also": "雲林縣西螺鎮新豐里平和南路51號（內政部登記名稱「西螺新社新天宮」，正式登記）",
   "sources": [
    "https://religion.moi.gov.tw/Report/temple.xml"
+  ],
+  "festivals": [
+   {
+    "name": "新廟慶成入火安座大典",
+    "when": "2023年12月",
+    "note": "2012年信徒因媽祖託夢發起建廟，歷經十多年落成",
+    "year": 2023
+   }
   ]
  },
  {
@@ -1045,6 +1840,17 @@
   "also": "彰化縣和美鎮山犁里仁宇路177巷9號（內政部登記名稱「普道院」）",
   "sources": [
    "https://religion.moi.gov.tw/Report/temple.xml"
+  ],
+  "festivals": [
+   {
+    "name": "太子元帥聖誕",
+    "when": "每年農曆9月9日"
+   },
+   {
+    "name": "七月普渡",
+    "when": "每年農曆7月",
+    "note": "以麵粉製看桌、豎燈篙，收錄於國家文化記憶庫"
+   }
   ]
  },
  {
@@ -1053,6 +1859,29 @@
   "also": "彰化縣和美鎮月眉里和港路94巷68號（內政部登記名稱「龍華慈惠堂」）",
   "sources": [
    "https://religion.moi.gov.tw/Report/temple.xml"
+  ],
+  "festivals": [
+   {
+    "name": "中元普渡三天法會",
+    "when": "每年農曆7月",
+    "note": "2026年為國曆9月5–7日"
+   },
+   {
+    "name": "瑤池金母萬壽團拜",
+    "when": "每年",
+    "note": "2026年為國曆9月9日"
+   },
+   {
+    "name": "開堂週年堂慶禮斗法會",
+    "when": "每年年底",
+    "note": "連同蟠桃團拜舉行"
+   },
+   {
+    "name": "開堂39週年堂慶禮斗法會",
+    "when": "2026年12月6–12日",
+    "note": "蟠桃團拜與禮斗法會連續七天",
+    "year": 2026
+   }
   ]
  },
  {
@@ -1066,6 +1895,25 @@
   "sources": [
    "https://religion.moi.gov.tw/Report/temple.xml",
    "https://travel.yam.com/article/124787"
+  ],
+  "festivals": [
+   {
+    "name": "三官入庫補財補運法會",
+    "when": "每年農曆3月16–18日"
+   },
+   {
+    "name": "中元普渡法會",
+    "when": "每年農曆7月"
+   },
+   {
+    "name": "拜斗巡星法會",
+    "when": "每年農曆10月12–14日"
+   },
+   {
+    "name": "建廟35週年廟慶",
+    "when": "2016年4月24日",
+    "year": 2016
+   }
   ]
  }
 ]

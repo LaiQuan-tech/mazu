@@ -23,7 +23,18 @@ type Story = {
   story?: string; legends?: string[]; highlights?: string[]; sources?: string[];
   /** 相關新聞（2026-12-26 廟方：「新聞也上」），新的在前 */
   news?: { title: string; date?: string; source?: string; url: string }[];
+  /** 建醮、出巡、遶境、進香等大型公共祭典（2026-12-27 廟方要求）。
+   *  沒 year＝每年／固定週期；有 year＝前後十年內辦過或已排定的那一次（projected＝依週期推算或已公告的未來場次） */
+  festivals?: { name: string; when?: string; note?: string; year?: number; projected?: boolean }[];
 };
+
+/** 字級：跟手機＝iOS 用系統「文字大小」(-apple-system-body)，Android 瀏覽器本來就跟系統字級 */
+type Fs = 'auto' | 'l' | 'xl';
+const FS_KEY = 'crew-fs';
+const FS_LABEL: Record<Fs, string> = { auto: '跟手機', l: '大', xl: '特大' };
+const FS_CSS = `.crew-fs-auto{font-size:16px}
+@supports (font: -apple-system-body){.crew-fs-auto{font:-apple-system-body;font-family:inherit;line-height:inherit}}
+.crew-fs-l{font-size:19px}.crew-fs-xl{font-size:22px}`;
 /** 有主祀或有故事的才收；只查到主祀的宮廟顯示神明、不給「故事」按鈕 */
 const STORIES = (storyList as Story[]).filter(x => x.story || x.deity);
 const findStory = (place: string): Story | undefined => {
@@ -128,6 +139,8 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
   const touch = useRef<{ x: number; y: number } | null>(null);
   /** 展開哪一則宮廟故事（日期-第幾列），一次一則 */
   const [open, setOpen] = useState('');
+  const [fs, setFs] = useState<Fs>(() => { const v = localStorage.getItem(FS_KEY); return v === 'l' || v === 'xl' ? v : 'auto'; });
+  const pickFs = (v: Fs) => { setFs(v); v === 'auto' ? localStorage.removeItem(FS_KEY) : localStorage.setItem(FS_KEY, v); };
   const go = (i: number) => { if (i >= 0 && i < days.length) setSel(i); };
 
   // 選到的日期捲到那排／那欄的中間。不用 scrollIntoView：它連整頁一起捲，桌機會把標題捲出畫面
@@ -183,7 +196,19 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
             const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(sel + (dx < 0 ? 1 : -1));
           }}>
-          <section className="rounded-2xl bg-white shadow-[0_2px_10px_rgba(27,51,80,.08)] overflow-hidden" aria-live="polite">
+          <style>{FS_CSS}</style>
+          <div className="mb-3 flex items-center justify-end gap-2 text-sm text-[#5B6672]" role="group" aria-label="字級">
+            <span>字級</span>
+            <span className="inline-flex rounded-full bg-white p-0.5 shadow-[0_1px_4px_rgba(27,51,80,.1)]">
+              {(Object.keys(FS_LABEL) as Fs[]).map(v => (
+                <button key={v} type="button" onClick={() => pickFs(v)} aria-pressed={fs === v}
+                  className={`px-3 py-1.5 rounded-full leading-none transition-colors ${fs === v ? 'bg-[#1B3350] text-white' : 'hover:bg-[#EEF1F4]'}`}>
+                  {FS_LABEL[v]}
+                </button>
+              ))}
+            </span>
+          </div>
+          <section className={`crew-fs-${fs} rounded-2xl bg-white shadow-[0_2px_10px_rgba(27,51,80,.08)] overflow-hidden`} aria-live="polite">
             <div className="flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-4 text-white" style={{ background: isHi(day) ? ORANGE : '#DCE9EA' }}>
               <button type="button" onClick={() => go(sel - 1)} disabled={sel === 0} aria-label="前一天"
                 className={`p-2 -ml-2 rounded-full disabled:opacity-30 ${isHi(day) ? 'hover:bg-white/15' : 'text-[#1B3350] hover:bg-black/5'}`}>
@@ -203,30 +228,30 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                 const edge = k === 0 || k === day.rows.length - 1;
                 const st = findStory(r.place), id = `${day.date}-${k}`, on = open === id;
                 return (
-                  <li key={k} className={`grid grid-cols-[minmax(7.5rem,40%)_1fr] sm:grid-cols-[13rem_1fr] gap-x-3 sm:gap-x-6 px-4 sm:px-6 py-3 sm:py-3.5
+                  <li key={k} className={`grid grid-cols-[minmax(6.5em,38%)_1fr] sm:grid-cols-[12em_1fr] gap-x-3 sm:gap-x-6 px-4 sm:px-6 py-3 sm:py-3.5
                     ${r.hi ? 'bg-[#FDF0E6] border-l-4 border-[#B5481F] pl-3 sm:pl-5' : ''}`}>
-                    <span className={`tabular-nums text-[15px] leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : 'text-[#4A5563]'}`}>
+                    <span className={`tabular-nums text-[0.94em] leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : 'text-[#4A5563]'}`}>
                       {r.time.split(' / ').map((t, j) => <span key={j} className="block">{t}</span>)}
                     </span>
                     <span className="min-w-0">
                       {/* 主神與「故事」接在宮名後面（2026-12-26 廟方：「可以放在宮名後面嗎」），宮名長就自動換行 */}
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className={`text-base sm:text-lg leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
-                        {st?.deity && <span className="rounded-full bg-[#F3E9D2] text-[#7A5A1E] text-xs sm:text-[13px] px-2 py-0.5 leading-tight whitespace-nowrap">{st.deity}</span>}
-                        {(st?.story || !!st?.news?.length) && (
+                        <span className={`text-[1.0625em] sm:text-[1.125em] leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
+                        {st?.deity && <span className="rounded-full bg-[#F3E9D2] text-[#7A5A1E] text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap">{st.deity}</span>}
+                        {(st?.story || !!st?.news?.length || !!st?.festivals?.length) && (
                           <button type="button" onClick={() => setOpen(o => (o === id ? '' : id))} aria-expanded={on}
-                            className={`inline-flex items-center gap-0.5 rounded-full border text-xs sm:text-[13px] px-2 py-0.5 leading-tight whitespace-nowrap transition-colors
+                            className={`inline-flex items-center gap-0.5 rounded-full border text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap transition-colors
                               ${on ? 'bg-[#2F6F68] border-[#2F6F68] text-white' : 'border-[#9CC5BF] text-[#2F6F68] hover:bg-[#EAF4F2]'}`}>
-                            故事<ChevronDown className={`w-3.5 h-3.5 transition-transform ${on ? 'rotate-180' : ''}`} />
+                            故事<ChevronDown className={`w-[1.1em] h-[1.1em] transition-transform ${on ? 'rotate-180' : ''}`} />
                           </button>
                         )}
                       </span>
                     </span>
-                    {on && (st?.story || !!st?.news?.length) && (
+                    {on && (st?.story || !!st?.news?.length || !!st?.festivals?.length) && (
                       // 手機佔滿整列好讀；桌機對齊地點那一欄
-                      <div className="col-span-2 sm:col-span-1 sm:col-start-2 mt-3 rounded-xl bg-[#F1F6F5] px-4 py-3.5 sm:px-5 text-[15px] sm:text-base leading-relaxed text-[#2B3A48]">
+                      <div className="col-span-2 sm:col-span-1 sm:col-start-2 mt-3 rounded-xl bg-[#F1F6F5] px-4 py-3.5 sm:px-5 text-[1em] leading-relaxed text-[#2B3A48]">
                         <p className="font-bold text-[#1B3350]">{st.name}</p>
-                        <dl className="mt-1 text-sm text-[#5B6672] space-y-0.5">
+                        <dl className="mt-1 text-[0.875em] text-[#5B6672] space-y-0.5">
                           {st.deity && <div><dt className="inline">主祀：</dt><dd className="inline">{st.deity}</dd></div>}
                           {st.also && <div><dt className="inline">同祀：</dt><dd className="inline">{st.also}</dd></div>}
                           {st.founded && <div><dt className="inline">創建：</dt><dd className="inline">{st.founded}</dd></div>}
@@ -240,19 +265,33 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                           <p className="mt-4 font-bold text-[#1B3350]">參拜看點</p>
                           <ul className="mt-1 space-y-1 list-disc pl-5 marker:text-[#2F6F68]">{st.highlights.map((t, j) => <li key={j}>{t}</li>)}</ul>
                         </>)}
+                        {!!st.festivals?.length && (<>
+                          <p className="mt-4 font-bold text-[#1B3350]">大型祭典</p>
+                          {/* 每年固定的在前，有年份的（前後十年）照年份新到舊接在後面，放同一張清單（2026-12-27 廟方：「直接放在一起即可」） */}
+                          <ul className="mt-1 space-y-2">
+                            {[...st.festivals].sort((p, q) => (p.year ?? 9999) === (q.year ?? 9999) ? 0 : (q.year ?? 9999) - (p.year ?? 9999)).map((x, j) => (
+                              <li key={j} className="rounded-lg px-3 py-2 bg-white/70">
+                                {x.year && <span className={`mr-2 align-middle rounded px-1.5 py-0.5 text-[0.8em] tabular-nums ${x.projected ? 'border border-dashed border-[#B5481F] text-[#B5481F]' : 'bg-[#1B3350] text-white'}`}>{x.year}{x.projected ? ' 預定' : ''}</span>}
+                                <span className="font-bold align-middle">{x.name}</span>
+                                {x.when && <span className="block text-[0.9em] text-[#4A5563]">{x.when}</span>}
+                                {x.note && <span className="block text-[0.85em] text-[#6B7480]">{x.note}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        </>)}
                         {!!st.news?.length && (<>
                           <p className="mt-4 font-bold text-[#1B3350]">相關新聞</p>
                           <ul className="mt-1 space-y-2">
                             {[...st.news].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).map((n, j) => (
                               <li key={j}>
                                 <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-[#1F5E8C] underline underline-offset-2 leading-snug">{n.title}</a>
-                                {(n.source || n.date) && <span className="block text-xs text-[#7A8590] mt-0.5">{[n.source, n.date?.replace(/-/g, '/')].filter(Boolean).join('・')}</span>}
+                                {(n.source || n.date) && <span className="block text-[0.78em] text-[#7A8590] mt-0.5">{[n.source, n.date?.replace(/-/g, '/')].filter(Boolean).join('・')}</span>}
                               </li>
                             ))}
                           </ul>
                         </>)}
                         {!!st.sources?.length && (
-                          <p className="mt-4 text-xs text-[#7A8590] break-all">資料來源：{st.sources.map((u, j) => (
+                          <p className="mt-4 text-[0.78em] text-[#7A8590] break-all">資料來源：{st.sources.map((u, j) => (
                             <a key={j} href={u} target="_blank" rel="noopener noreferrer" className="underline mr-2">{(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return '連結'; } })()}</a>
                           ))}</p>
                         )}
