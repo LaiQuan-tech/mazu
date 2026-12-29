@@ -4,7 +4,6 @@ import tour from '../content/island-tour.json';
 import ShareTour from './ShareTour';
 import { gpsResting, getTourCheckins, getTourGps, getTourGpsStatus, getTourLive, getTourPhotos, TOUR_END, TourGps, TourLive, TourPhoto, tourPhotoUrl } from '../services/tourLive';
 import PhotoBox from './TourPhotoBox';
-import Clothespin from './Clothespin';
 import { ymdTaipei } from '../services/tourSeason';
 import { cleanupRecruiting } from '../services/volunteer';
 
@@ -15,7 +14,7 @@ import { cleanupRecruiting } from '../services/volunteer';
  * - 站名、日期、圖釘座標都讀 content/island-tour.json，改行程不必動這裡。
  * - 進度來源與環島頁相同：保母車位置（延遲 15 分鐘）優先，沒有就看打卡，都沒有只列今天的行程。
  *   媽祖慢慢移過去；訊號斷掉時停在最後看到的地方，不跳回起點；今天還沒有任何消息時站在昨晚那一站（2026-12-21）。
- * - 左邊**只放最新一張**打卡合照，用木夾子夾住、不畫繩子，呼應下面的「媽祖身邊的日子」
+ * - 左邊**只放最新一張**打卡合照，白色相框、不夾木夾子（2026-12-30 拿掉），呼應下面的「媽祖身邊的日子」
  *   （2026-12-21 廟方：「只要放最新的一張，這樣大家才會常常來看進度」）。點了看大圖，其他照片在環島頁。測試照信眾看不到。
  * - 試車或彩排：後台登入後開 `/?preview=1`，把手機位置所在的那天當今天，只有管理員看得到（規則同環島頁）。
  * - 地圖只是圖，不能拖曳（點一下＝打開 /island-tour）；互動都在 /island-tour；淨灘還在收件時多一個連到 /beach-cleanup 的入口（2026-12-19），兩場都截止就自己消失。
@@ -228,15 +227,15 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
             {trial && <p className="mt-2 text-base font-bold text-[#8A2416]">試車預覽，只有登入的管理員看得到</p>}
             {/* 「今天行程」站名清單拿掉（2026-12-23 廟方：前往途中顯示一次、照片說明又一次，想看其他站去環島頁） */}
             {/* 手機置中（2026-12-23 廟方：「可以置中嗎？目前靠左顯示」）；桌機在左欄，維持靠左。
-                上方間距只留夾子的高度＋約 5px（同日廟方：「再往上移動，緊密一點」）。夾子是短版（同日：「短一點點」），手機露出 31px、桌機 37px */}
+                2026-12-30 起不用木夾子，上方不必再留夾子的高度（桌機留 16px 跟上面的字隔開）。 */}
             {/* 環島期間手機版：地圖放在合照上面（2026-12-28 廟方同意），先看媽祖在哪、再看合照 */}
             {/* -z-10：底圖比框大、海會溢出去，壓在上面「第 N 天」的字下面，不要蓋住它 */}
-            {/* -mb-6：合照往上靠到台灣南端（12/28 先 -mb-9，廟方：「稍微往下一點點」），夾子夾在南端右邊的海上（2026-12-28 廟方：「照片靠緊一點，二個區塊也有融合，不會滑動太長」） */}
-            {mapEl('md:hidden -z-10 mt-8 -mb-6 w-[min(72%,17rem)]', true)}
+            {/* mb-5：合照在台灣南端下面、不能蓋到台灣；1/7 媽祖站在最南的車城時腳底離照片約 24px（12/28 廟方要照片靠緊；12/30 廟方：「照片已經沒有夾子了，不要蓋到台灣」） */}
+            {mapEl('md:hidden -z-10 mt-8 mb-5 w-[min(72%,17rem)]', true)}
             {hung.length > 0 && (
               // 一天不只一個地點：疊成一疊、只夾最上面那張（2026-12-23 廟方：繩子「還是不要」，但左右滑動沒有繩子「又會變很怪」）。
               // 最新的在最上面，後面的相紙露出邊角；點開大圖可以左右翻全部
-              <div className="flex justify-center md:justify-start mb-2 pt-[36px] sm:pt-[43px]">
+              <div className="flex justify-center md:justify-start mb-2 md:pt-4">
                 {[hung[0]].map(p => (
                   <figure key={p.path} className={`hang-photo isolate relative md:ml-1 ${tall.has(p.path) ? 'w-[12rem] sm:w-[13rem]' : 'w-[15rem] sm:w-[18rem]'}`}
                     style={{ transform: 'rotate(-2deg)', transformOrigin: '50% 0', marginBottom: hung.length > 1 ? 10 : 0 }}>
@@ -244,9 +243,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                       <div key={q.path} aria-hidden="true" className="absolute inset-0 bg-[#F3EEE3] rounded-[2px] shadow-[0_4px_10px_rgba(30,60,45,.22)]"
                         style={{ transform: i === 0 ? 'translate(9px, 6px) rotate(5deg)' : 'translate(-9px, 9px) rotate(-4deg)', transformOrigin: '50% 0', zIndex: -1 - i }} />
                     ))}
-                    {/* 夾子可以夾進照片上緣一點（2026-12-23 廟方：「夾子是可以遮到照片的，只是不要遮到人」），照片頂端通常是天花板、天空 */}
-                    {/* 手機夾在照片偏右（58%），落在台灣南端右邊的海上、跟台灣隔一小段（2026-12-28 廟方：「再往左一點，跟台灣有間隔即可」）；桌機照舊在中間 */}
-                    <Clothespin short className="absolute -top-[31px] sm:-top-[37px] z-10 w-3.5 sm:w-4 h-auto [--pin-x:58%] md:[--pin-x:47%]" style={{ left: 'var(--pin-x)', transform: 'translateX(-50%) rotate(7deg)' }} />
+                    {/* 不用木夾子（2026-12-30 廟方：照片有白邊框就能跟下面「在媽祖身邊」呼應，不需要夾子拉長頁面） */}
                     <button type="button" onClick={() => setBig(0)} aria-label={hung.length > 1 ? `放大看今天的 ${hung.length} 張合照` : `放大看：${p.stop}合照`}
                       className="relative block w-full text-left bg-[#FBF8F1] p-2 pt-3 rounded-[2px] shadow-[0_6px_16px_rgba(30,60,45,.28)]">
                       {/* 照片不裁切，直的橫的都看得到每個人 */}
