@@ -98,7 +98,7 @@ const BRAND = {
 /** 品牌故事。排在即時位置**之後**——理由見檔頭「一屏之內要看到答案」 */
 const SECTIONS: {
   no: string; title: string; sub?: string; paras: string[];
-  /** 條列。**收起時也一直顯示**；off＝目前沒有提供的，用灰字跟有提供的分開 */
+  /** 條列。**收起時也一直顯示**；off＝目前沒有提供的，說明那行用灰字（小標題照樣粉紅） */
   items?: { label: string; text: string; off?: boolean }[];
 }[] = [
   {
@@ -588,7 +588,8 @@ const ShowerPage: React.FC = () => {
                   <ul className="pl-4 space-y-3">
                     {sec.items.map(it => (
                       <li key={it.label} className="leading-relaxed">
-                        <span className={`block font-bold ${it.off ? 'text-gray-600' : 'text-[#B01350]'}`}>{it.label}</span>
+                        {/* 小標題一律同色（2026-12-30 協會：「各縣市宮廟贊境活動」改一樣的顏色），沒提供的只把說明那行放灰 */}
+                        <span className="block font-bold text-[#B01350]">{it.label}</span>
                         <span className={it.off ? 'text-gray-600' : 'text-gray-700'}>{it.text}</span>
                       </li>
                     ))}
