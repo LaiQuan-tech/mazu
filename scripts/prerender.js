@@ -20,7 +20,7 @@
 // 若之後要連後台內容一起靜態化，再換成 puppeteer 版本（要注意 `/` 在
 // 非官網網域會顯示報名表，快照時必須讓瀏覽器以 heshengtan.tw 的身分解析）。
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -97,6 +97,40 @@ const MAZU = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.u
 // 2027 承心環島（/island-tour）。與 components/IslandTourPage.tsx 讀同一份
 const CLEANUP = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'beach-cleanup.json'), 'utf8'));
 const TOUR = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'island-tour.json'), 'utf8'));
+
+/**
+ * 環島地圖上的 Q 版神明圖（2026-12-30 廟方問「為什麼 Google 搜圖片都看不到」）。
+ * 畫面上是 JS 畫進地圖的，靜態 HTML 與 sitemap 原本一張都沒有，Google 根本不知道這些圖存在。
+ * 依行程順序、每個檔一次；檔名是中文，網址要 encodeURI（sitemap 的 loc 與 noscript 的 src 都直接用這個網址）。
+ * 說明用「站名＋當天日期」：圖畫的是那一站的神明，三清宮有左中右三尊。不用 k/n 編號（會跟日期 1/3 混在一起）。
+ */
+function tourDeityImages() {
+  const seen = new Set();
+  const out = [];
+  for (const d of TOUR.days) {
+    const [, m, dd] = d.date.split('-').map(Number);
+    for (const st of d.stops) {
+      const files = TOUR.deities?.[st.name] || [];
+      files.forEach((file, k) => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        const side = file.match(/-(左|中|右)$/)?.[1];
+        const what = st.kind === 'cleanup' ? '的 Q 版插圖' : `的 Q 版神明${side ? `（${side}）` : ''}`;
+        // 給 Google 的副本用有意義的檔名（同日廟方：跟聖母經一樣統一成「…-台北和聖壇」）；地圖畫面照舊用 deities/ 原檔
+        const name = `${st.name}${side ? `-${side}` : ''}-Q版${st.kind === 'cleanup' ? '插圖' : '神明'}${st.name === '台北和聖壇' ? '' : '-台北和聖壇'}.webp`;
+        const from = resolve(DIST, 'island-tour', 'deities', file + '.webp');
+        let src = '/island-tour/deities/' + encodeURI(file) + '.webp';
+        if (existsSync(from)) {
+          mkdirSync(resolve(DIST, 'island-tour', 'images'), { recursive: true });
+          copyFileSync(from, resolve(DIST, 'island-tour', 'images', name));
+          src = '/island-tour/images/' + encodeURIComponent(name);
+        }
+        out.push({ src, alt: `${st.name}${what}｜和聖壇 2027 承心環島 ${m}/${dd}` });
+      });
+    }
+  }
+  return out;
+}
 const fillMazuDates = (text) => {
   const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   const next = (month, day) => {
@@ -229,7 +263,7 @@ const ROUTES = [
       ...TOUR.days.map((d) => { const [, m, dd] = d.date.split('-').map(Number); return `${m}/${dd}：${d.stops.map((x) => x.name).join('、')}（約 ${d.km} 公里）。`; }),
       '行程可能依天候與路況調整，以和聖壇公告為準。',
     ],
-    images: [{ src: '/island-tour/route-map-1400.webp', alt: '2027 台北和聖壇承心環島路線圖｜和聖壇' }],
+    images: [{ src: '/island-tour/route-map-1400.webp', alt: '2027 台北和聖壇承心環島路線圖｜和聖壇' }, ...tourDeityImages()],
   },
   {
     // 承心淨灘志工報名（2026-12-19）。連結主要靠 LINE 轉傳，所以要有自己的分享卡片。內容同畫面，在 content/beach-cleanup.json
@@ -907,6 +941,43 @@ const bulletinSnapshot = await fetchBulletins();
 const scriptureRows = await fetchScripture();
 
 /**
+ * 聖母經插圖的「有意義檔名」副本（2026-12-30 廟方：「檔名沒有意義，可以都改成『天上聖母經 N｜台北和聖壇』」）。
+ *
+ * 原檔在 Supabase Storage，檔名是上傳時間戳（1773431755743.png）。**不去改原檔名**：
+ * 那要動資料庫的 image_path、後台上傳流程與前台快取，風險遠大於收益。
+ * 改成建置時把每張圖抓下來，存成 dist/scripture/images/天上聖母經-N-台北和聖壇.png，
+ * 靜態 HTML 的 <img> 與圖片 sitemap 都指向這個檔名（前台畫面照舊用原本的 /si/ 網址）。
+ * 檔名用連字號不用空白與「｜」：網址裡會變成 %20、%EF%BD%9C，Google 建議用連字號分詞；
+ * 「天上聖母經 第 N 段：經文開頭｜和聖壇」這種完整說明放在 alt 與 image:title。
+ * 抓失敗的那張就退回原本的 /si/ 網址（壞連結比沒意義的檔名更糟）。
+ * 後台換了圖，下一次部署就會跟著換。約 136 張、40MB，每次建置重抓一次。
+ */
+const scriptureImgName = new Map();   // section_number → 站內網址
+if (process.env.VITE_SUPABASE_URL && scriptureRows.some((v) => v.image)) {
+  const base = process.env.VITE_SUPABASE_URL.trim().replace(/\/+$/, '');
+  const dir = resolve(DIST, 'scripture', 'images');
+  mkdirSync(dir, { recursive: true });
+  const todo = scriptureRows.filter((v) => v.image && !/^https?:/.test(v.image));
+  let ok = 0;
+  for (let i = 0; i < todo.length; i += 8) {
+    await Promise.all(todo.slice(i, i + 8).map(async (v) => {
+      const ext = (String(v.image).match(/\.(png|jpe?g|webp|gif)$/i)?.[1] || 'png').toLowerCase();
+      const name = `天上聖母經-${v.n}-台北和聖壇.${ext}`;
+      try {
+        const res = await fetch(`${base}/storage/v1/object/public/site-images/${String(v.image).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        writeFileSync(resolve(dir, name), Buffer.from(await res.arrayBuffer()));
+        scriptureImgName.set(v.n, `${ORIGIN}/scripture/images/${encodeURIComponent(name)}`);
+        ok++;
+      } catch (e) {
+        console.log(`prerender  聖母經插圖第 ${v.n} 段抓不到（${e.message}），沿用原網址`);
+      }
+    }));
+  }
+  console.log(`prerender  聖母經插圖：${ok}／${todo.length} 張存成「天上聖母經-N-台北和聖壇」檔名`);
+}
+
+/**
  * 後台另存的天上聖母經全文（site_settings 的 scripture_full_text，2026-11-09）。
  * 有就給 /scripture/full 的 noscript 用；沒有（或抓不到）回空字串，退回由 136 段接起來。
  */
@@ -1465,7 +1536,7 @@ const imagesFor = (r) => {
   }
   if (r.path === '/scripture') {
     for (const v of scriptureRows) {
-      if (v.image) out.push({ loc: STORAGE(v.image), alt: scriptureAlt(v), caption: scriptureCaption(v) });
+      if (v.image) out.push({ loc: scriptureImgName.get(v.n) || STORAGE(v.image), alt: scriptureAlt(v), caption: scriptureCaption(v) });
     }
   }
   // `org` 路由的圖掛在它自己的網域底下，不要掛回宮廟（同 canonical 的理由）
