@@ -1687,7 +1687,7 @@ const App: React.FC = () => {
       home:       '台北和聖壇｜像家就是家的媽祖廟｜問事、點燈與法會',
       about:      '關於和聖壇｜台北古亭媽祖廟的沿革與壇務',
       booking:    '台北問事・向媽祖預約問事｜一對一專人解籤｜和聖壇',
-      lamps:      '新春點燈｜安太歲・太歲祈安燈・光明前程祈福燈・財利燈・本命神明燈',
+      lamps:      '新春點燈｜安太歲・太歲燈・光明燈・財利燈・專屬神明燈',
       blessing:   '祈福法會報名｜和聖壇',
       urgent:     '緊急祈願燈｜急難代為稟告祈福，不收費｜和聖壇',
       relocation: '遷址募款｜護持和聖壇道場遷址',
@@ -4568,7 +4568,7 @@ const App: React.FC = () => {
               <div className="flex-1 min-w-0">
               <h4 className="text-xl md:text-2xl font-bold mb-1 md:mb-4 font-serif text-temple-dark">光明燈 / 安太歲</h4>
               <p className="text-gray-600 text-[15px] md:text-base leading-relaxed mb-2 md:mb-6">
-                農曆新年期間，提供太歲祈安燈、光明前程祈福燈、財源廣進財利燈、本命神明祈願燈，祈求流年順遂，元辰光彩。
+                農曆新年期間，提供太歲燈、光明燈、財利燈、專屬神明燈，祈求流年順遂，元辰光彩。
               </p>
               <button onClick={() => goToPage('lamps')} className="text-temple-red font-bold hover:text-temple-gold inline-flex items-center">
                 立即登記 <ChevronRight className="w-4 h-4 ml-1" />

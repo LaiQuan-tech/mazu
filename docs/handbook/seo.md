@@ -193,3 +193,8 @@
   分享鈕（ShareTour）在 1/3–1/25 分享的網址帶 `?d=YYYYMMDD`：LINE／臉書照網址存預覽，每天換網址才會是當天的圖。頁面不看 d。
   合照網址是 Supabase 公開網址（不走 /si/ 一年快取，照片要能撤掉），Supabase 會帶 noindex，所以 Google 圖片不會收，文字（站名、日期）會收。
   改 `withTourPhotos()` 後可用 node 直接 import api/keepalive.ts 拿 dist/island-tour.html 測（Node 26 能跑 TS）。
+
+## 2026-12-30 暫停開發前的 SEO／GEO 盤點
+- 已修：問事描述改「可線上預約、也接受現場報名」（index.html 的 hasOfferCatalog）；llms.txt 1/7 站序照行程；`/ai-kb.txt` 加 `X-Robots-Tag: noindex`（robots.txt 的 Disallow 只在 `User-agent: *` 那組，Bingbot、AI 爬蟲各有自己的群組不會遵守）；每頁 WebPage 加 `dateModified`（建置日）；環島 Event 補 `isAccessibleForFree`、`offers`（免費），子行程的「台北和聖壇」改指向 `/#temple`；index.html 註解不再點名其他宮廟。
+- **點燈燈名統一用短名**（2026-12-30 廟方定案）：太歲燈、光明燈、財利燈、專屬神明燈（＝資料庫 lamp_service_configs 的名稱）。寫死的長名（太歲祈安燈、光明前程祈福燈、財源廣進財利燈、本命神明祈願燈）已全部換掉：index.html、App.tsx（標題與點燈頁說明）、prerender.js、llms.txt、content/faq.json、kb-search；資料庫 faq_items 那題另跑 SQL。**主祀神明不用統一**：「天上三聖母（三媽）」與「天上聖母（媽祖）」都是媽祖（同日廟方）。
+- **1/25 環島結束後一次處理**：重新部署一次（淨灘 Event 的過期過濾是建置時判斷，不部署就會一直留著 EventScheduled）；/island-tour、/beach-cleanup、llms.txt 的未來式改過去式（見上面 190 行附近）；/beach-cleanup 標題「志工報名」；刪 OwnTracks；1/3 後確認環島頁分享預覽有真照片。

@@ -409,16 +409,16 @@ images: [
   },
   {
     path: '/lamps',
-    service: { name: '新春點燈', description: '年度點燈（安太歲），一年一期：太歲祈安燈、光明前程祈福燈、財源廣進財利燈、本命神明祈願燈。可線上登記。' },
+    service: { name: '新春點燈', description: '年度點燈（安太歲），一年一期：太歲燈、光明燈、財利燈、專屬神明燈。可線上登記。' },
     priority: '0.8',
-    title: '新春點燈｜安太歲・太歲祈安燈・光明前程祈福燈・財利燈・本命神明燈',
-    desc: '和聖壇新春點燈（安太歲）線上登記，一年一期。提供太歲祈安燈、光明前程祈福燈、財源廣進財利燈、本命神明祈願燈，祈求流年順遂、元辰光彩。天赦日等單場次的祈福點燈請見祈福活動。',
+    title: '新春點燈｜安太歲・太歲燈・光明燈・財利燈・專屬神明燈',
+    desc: '和聖壇新春點燈（安太歲）線上登記，一年一期。提供太歲燈、光明燈、財利燈、專屬神明燈，祈求流年順遂、元辰光彩。天赦日等單場次的祈福點燈請見祈福活動。',
     h1: '新春點燈',
     // noscript 的大標用頁面上那一句；h1 欄位還要當麵包屑與站內連結的名稱，所以另開一欄
     headline: () => `${lampYearGanZhi()}點燈，太歲護佑`,
     body: [
       // 價格從 lamp_service_configs 抓（見下方 llms.txt 那段的註解）；抓不到就用這串保底
-      '農曆新年期間提供太歲祈安燈（每年 NT$300）、光明前程祈福燈（每年 NT$300）、財源廣進財利燈（每年 NT$500）、本命神明祈願燈（每年 NT$1,200），祈求流年順遂、元辰光彩。',
+      '農曆新年期間提供太歲燈（每年 NT$300）、光明燈（每年 NT$300）、財利燈（每年 NT$500）、專屬神明燈（每年 NT$1,200），祈求流年順遂、元辰光彩。',
       '可於線上填寫姓名、生辰與地址完成登記。',
     ],
   },
@@ -1371,7 +1371,8 @@ const cleanupEvents = () => {
 };
 const FAQ_OF = { mazu: MAZU_FAQ, shower: SHOWER_FAQ, tour: TOUR.faq, cleanup: CLEANUP_FAQ };
 const tourEventNode = (url) => {
-  const place = (name) => ({ '@type': 'Place', name, address: { '@type': 'PostalAddress', addressCountry: 'TW' } });
+  // 起終點台北和聖壇直接指向宮廟本體（帶出完整地址）；其他站只有名稱
+  const place = (name) => (name === '台北和聖壇' ? { '@id': ORIGIN + '/#temple' } : { '@type': 'Place', name, address: { '@type': 'PostalAddress', addressCountry: 'TW' } });
   const base = { eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', organizer: { '@id': ORIGIN + '/#temple' } };
   return {
     '@type': 'Event',
@@ -1383,6 +1384,8 @@ const tourEventNode = (url) => {
     endDate: TOUR.end,
     image: ORIGIN + '/og-island-tour.jpg',
     url,
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'TWD', url },
     location: { '@type': 'Place', name: '台灣環島（台北出發，順時針一圈）', address: { '@type': 'PostalAddress', addressCountry: 'TW' } },
     ...base,
     subEvent: TOUR.days.map((d, i) => ({
@@ -1605,6 +1608,8 @@ for (const r of ACTIVE_ROUTES) {
         name: r.title,
         description: r.desc,
         inLanguage: 'zh-TW',
+        // 跟 sitemap 的 lastmod 同一天（建置日，台北時間）
+        dateModified: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()),
         isPartOf: { '@id': (r.org ? BATH_ORIGIN : ORIGIN) + '/#website' },
         // 這一頁在講誰。多數頁是宮廟本體，`org` 路由（沐浴車）是別的單位，見該路由的註解。
         // 經文兩頁講的是那部經，不是宮廟（宮廟是 publisher）
