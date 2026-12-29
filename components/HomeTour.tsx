@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CAPTION_FONT, useCaptionFont } from '../lib/captionFont';
 import { ChevronRight, MapPin } from 'lucide-react';
 import tour from '../content/island-tour.json';
 import ShareTour from './ShareTour';
@@ -73,6 +74,7 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
   const [photos, setPhotos] = useState<TourPhoto[]>([]);
   /** 放大看第幾張；null＝沒有放大 */
   const [big, setBig] = useState<number | null>(null);
+  useCaptionFont();
   /** 直式照片的相紙窄一點，才不會把整區撐太高（記路徑） */
   const [tall, setTall] = useState<Set<string>>(() => new Set());
   useEffect(() => {
@@ -250,9 +252,10 @@ const HomeTour: React.FC<{ day: string; onOpen: () => void; onCleanup: () => voi
                       <img src={tourPhotoUrl(p.path)} alt={`和聖壇與${p.stop}的合照`} loading="lazy" draggable={false}
                         onLoad={e => { const im = e.currentTarget; if (im.naturalHeight > im.naturalWidth) setTall(t => (t.has(p.path) ? t : new Set(t).add(p.path))); }}
                         className="block w-full h-auto min-h-[8rem] bg-[#EDE6D8]" />
-                      <span className="mt-2 mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="font-serif font-bold text-base">{p.stop}</span>
-                        <span className="text-sm text-[#6B5D4A]">{p.day === day ? '今天' : md(p.day)}{hung.length > 1 && `・共 ${hung.length} 張`}</span>
+                      {/* 站名與日期用「媽祖身邊的日子」說明的同一個手寫字（2026-12-30 廟方：字型一樣才有呼應） */}
+                      <span className="mt-2 mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2 tracking-wide" style={{ fontFamily: CAPTION_FONT }}>
+                        <span className="text-[15px] sm:text-base text-[#4A3F33]">{p.stop}</span>
+                        <span className="text-[13px] sm:text-sm text-[#6B5D4A]">{p.day === day ? '今天' : md(p.day)}{hung.length > 1 && `・共 ${hung.length} 張`}</span>
                       </span>
                     </button>
                   </figure>

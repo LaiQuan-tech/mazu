@@ -11,6 +11,7 @@
  * 說明文字全部是廟方小編寫的正式文字（2026-12-06），一字不改、換行照原文。
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CAPTION_FONT, useCaptionFont } from '../lib/captionFont';
 import { X } from 'lucide-react';
 import Clothespin, { JUTE_ROPE } from './Clothespin';
 import { SHORE } from '../services/tourSeason';
@@ -47,27 +48,7 @@ const svgUrl = (x: string) => `url("data:image/svg+xml,${encodeURIComponent(x)}"
 const LINEN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .24  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`);
 /** 麻繩的細雜毛：高頻雜訊只留深色的點 */
 
-/**
- * 說明文字的手寫字：**苦累蛙圓體 TC**（Kurewa Gothic CJK TC，2026-12-07 廟方在四種裡選的；
- * 要求是「手寫體、文青、繁體、不要有漏字」）。OFL 授權、沒有保留字名，可以裁切後放在網站上；授權檔在 public/fonts/。
- *
- * 原檔 31MB 不能直接用，裁成兩個檔：
- * - `kurewa-tc-captions.woff2`（約 60KB）：目前說明用到的字＋英數標點。下面的 unicode-range 就是這些字，
- *   瀏覽器只有遇到範圍內的字才會用它。
- * - `kurewa-tc-common.woff2`（約 1.5MB）：Big5 常用字 5,401 字。**只有說明出現小檔沒有的字時瀏覽器才會下載**
- *   （例如後台新寫的說明），平常不會載。常用字以外的冷僻字退回全站的 Noto Serif TC，不會變成空白方框。
- * 說明換了很多字之後，可以照 docs/handbook/media.md 的指令重裁小檔，讓多數人不必載大檔。
- */
-const CAPTION_FONT = "'Kurewa Captions', 'Kurewa Common', 'Noto Serif TC', serif";
-const CAPTION_RANGE = 'U+20-7e,U+2014,U+2026,U+3000-3002,U+300c-300f,U+30fb,U+4e00,U+4e0a-4e0b,U+4e0d,U+4e16,U+4e26,U+4e2d,U+4e3b,U+4e4b,U+4e58,U+4e86,U+4e8c,U+4e9e,U+4eab,U+4eba,U+4ee3,U+4ef0,U+4efd,U+4f4d,U+4f51,U+4f5c,U+4f7f,U+4fdd,U+4fe1,U+500b,U+5011,U+505a,U+50b3,U+5100,U+5169,U+516c,U+51dd,U+51fa,U+5206,U+521d,U+5230,U+524d,U+526f,U+5275,U+529b,U+52c7,U+52d5,U+5316,U+5340,U+537b,U+53bb,U+53d7,U+53e3,U+53ea,U+540c,U+5584,U+559c,U+570b,U+571f,U+5728,U+5730,U+57fa,U+5834,U+5875,U+58c7,U+5927,U+5929,U+5973,U+5abd,U+5b50,U+5b58,U+5b69,U+5b88-5b89,U+5bb6,U+5bb9,U+5be6,U+5c07,U+5c0d,U+5c0f,U+5cf6,U+5dba,U+5e2b,U+5e74,U+5e79,U+5ef6,U+5f7c,U+5f9e,U+5faa,U+5fb7,U+5fc3,U+5ff5,U+606f,U+60b2,U+60dc,U+60f1,U+610f,U+611b,U+611f,U+6148,U+6162,U+6211,U+6247,U+624b,U+625b,U+627f,U+62b1,U+62c2,U+63a5,U+63f9,U+6559,U+6563,U+656c,U+65b9,U+662f,U+667a,U+6696,U+66f4,U+66f8,U+6700,U+6703,U+6708,U+67d4,U+6b21,U+6b61,U+6b64-6b66,U+6b72,U+6bcd,U+6bcf,U+6bdb,U+6c11,U+6c23,U+6d3b,U+6d6a,U+6d77,U+6e05,U+6e21,U+6eab,U+6fdf,U+706b,U+7121,U+7167,U+7169,U+71b1,U+7236,U+7247,U+7269,U+7279,U+727d,U+74b0,U+751f,U+7528,U+7559,U+767c,U+7684,U+7686,U+76c3,U+76ca,U+76f8,U+770b,U+7834,U+7919,U+793e,U+7940,U+7956,U+798f,U+79c1,U+79d1,U+7a69,U+7acb,U+7b11,U+7d05,U+7d66,U+7de3,U+7e8c,U+7fa9,U+8001,U+8005,U+800c,U+8056,U+805a,U+80a9,U+81ea,U+8207,U+82b1,U+8457,U+8654,U+865f,U+8840,U+884c,U+88e1,U+8a8d,U+8aa0,U+8ab2,U+8b1d,U+8b58,U+8b77,U+8b8a,U+8b93,U+8cc7,U+8d77,U+8e10,U+8eab,U+8fce,U+8fd1,U+9001,U+9019,U+904b,U+905e,U+90e8,U+90fd,U+91cd,U+91cf,U+9577,U+958b,U+969b-969c,U+96a8,U+96d9,U+9760,U+984c,U+9858,U+98a8,U+9999,U+9cf3,U+9f4a,U+ff01,U+ff05,U+ff08-ff09,U+ff0b-ff0d,U+ff0f,U+ff1a-ff1b,U+ff1d,U+ff1f,U+ff5e';
-const useCaptionFont = () => useEffect(() => {
-  if (document.getElementById('kurewa-caption-font')) return;
-  const st = document.createElement('style'); st.id = 'kurewa-caption-font';
-  st.textContent =
-    `@font-face{font-family:'Kurewa Captions';src:url(/fonts/kurewa-tc-captions.woff2) format('woff2');font-display:swap;unicode-range:${CAPTION_RANGE}}` +
-    `@font-face{font-family:'Kurewa Common';src:url(/fonts/kurewa-tc-common.woff2) format('woff2');font-display:swap}`;
-  document.head.appendChild(st);
-}, []);
+// 字型設定搬到 lib/captionFont.ts（2026-12-30：首頁環島打卡照的站名也要用同一個手寫字）
 
 /** 掛在繩上的節奏：擺動角度、照片寬度、往下垂的距離、夾子角度與位置，依序號輪替（固定，不隨機） */
 const SWINGS = [-4, 3, -2, 5, -3, 2, -5, 4];
