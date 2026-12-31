@@ -587,6 +587,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    */
   const imgWait = useRef(new Map<string, Promise<void>>());
   const imgDone = useRef(new Set<string>());
+  /** 預載的圖物件要留著：放掉的話瀏覽器可能把圖丟掉，畫面上的 <img> 又得重新下載（正式站快取 max-age=0 每次都要問伺服器） */
+  const imgKeep = useRef(new Map<string, HTMLImageElement>());
   const [imgTick, setImgTick] = useState(0);
   const dayFiles = (di: number) => [...new Set([...days[di].stops.flatMap(st => deityFiles[st.name] ?? []), ...deityFiles[HOME]])];
   const preload = (fs: string[]) => Promise.all(fs.map(f => {
@@ -595,7 +597,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       p = new Promise<void>(res => {
         const done = () => { imgDone.current.add(f); res(); };
         const im = new Image();
-        im.onload = done; im.onerror = done;
+        imgKeep.current.set(f, im);
+        im.onload = () => { im.decode().catch(() => {}).finally(done); }; im.onerror = done;
         window.setTimeout(done, 8000);
         im.src = deityUrl(f);
       });
@@ -607,7 +610,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     if (day === null) return;
     let live = true;
     preload(dayFiles(day)).then(() => { if (live) setImgTick(t => t + 1); });
-    if (day + 1 < days.length) preload(dayFiles(day + 1));
+    // 下一天、下下天也先下載（播放時換日不用等）
+    for (const d of [day + 1, day + 2]) if (d < days.length) preload(dayFiles(d));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day]);
@@ -627,7 +631,9 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       t = window.setTimeout(() => setWalk(walk < liveCi ? walk + 1 : liveCi), walk < liveCi ? 1500 : 0);
       return () => window.clearTimeout(t);
     }
-    if (day === null) { if (playing) t = window.setTimeout(() => showDay(0, true), 300); else return; }
+    // 播放中換到下一天之前，先等那天的神明圖下載好（正式站實測：手機網路慢時，換日第一站會空白一下）
+    const readyOr = (di: number) => { const fs = dayFiles(di); if (fs.every(f => imgDone.current.has(f))) return true; preload(fs).then(() => setImgTick(x => x + 1)); return false; };
+    if (day === null) { if (!playing || !readyOr(0)) return; t = window.setTimeout(() => showDay(0, true), 300); }
     else if (walk === null) { if (playing) setWalk(0); return; }
     // 淨灘站多停一下（2026-12-14 廟方：「和聖壇神明要跟著一起淨灘」）：原本 1.3 秒、媽祖才剛走到就離開，看不出有一起淨灘
     else if (walk < dayWalk(day).length - 1) t = window.setTimeout(() => setWalk(walk + 1),
@@ -640,7 +646,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     }, 1800); }
     // 最後一天走完＝回到和聖壇：停下來放煙火，地圖拉回全台灣
     else if (day === days.length - 1) t = window.setTimeout(() => { setPlaying(false); setWalk(dayWalk(day).length); setFinale(true); fitAll(); }, 1500);
-    else t = window.setTimeout(() => showDay(day + 1, true), 2200);
+    else { if (!readyOr(day + 1)) return; t = window.setTimeout(() => showDay(day + 1, true), 2200); }
     return () => window.clearTimeout(t);
     // showDay 每次渲染都是新的，只認 playing、day、walk、hold
     // eslint-disable-next-line react-hooks/exhaustive-deps
