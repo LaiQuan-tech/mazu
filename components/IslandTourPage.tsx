@@ -110,7 +110,7 @@ const labelW = (t: string) => t.length * 11.5 + 22;
 /** 地圖上拍立得小照片的高度（畫面像素、乘 k 之前），含白框 */
 const PHOTO_H = 54, PHOTO_W = 62;
 /** 畫面上的框（x＝中心、y＝下緣）。fixed：只有別人讓它、它自己不動 */
-type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
+type Box = { x: number; y: number; w: number; h: number; fixed?: boolean; lead?: boolean };
 /** 大安媽祖雕像：這站不畫紅圖釘，點雕像就是點這站（2026-12-19 廟方：「大安媽祖不用紅色圖釘」）。JSON 的 gx,gy 是和聖壇媽祖走到時站的位置 */
 const STATUE = { x0: 563, y0: 797, x1: 617, y1: 898 };
 /** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人、大安媽祖雕像（這站沒有另外的神明圖，雕像就是）（2026-12-17、19 廟方）。換底圖要重量 */
@@ -127,8 +127,8 @@ const relax = (bs: Box[]) => {
       if (ox <= 0 || oy <= 0) continue;
       if (A.fixed && B.fixed) continue;
       moved = true;
-      // 一邊固定就由另一邊全部讓開，否則各讓一半
-      const fa = A.fixed ? 0 : B.fixed ? 1 : 0.5, fb = 1 - fa;
+      // 一邊固定就由另一邊全部讓開；媽祖所在那組（lead）只讓插畫，其他神明讓她；否則各讓一半
+      const fa = A.fixed ? 0 : B.fixed ? 1 : A.lead && !B.lead ? 0 : B.lead && !A.lead ? 1 : 0.5, fb = 1 - fa;
       if (ox < oy) { const d = (A.x <= B.x ? -1 : 1) * ox; A.x += d * fa; B.x -= d * fb; }
       else { const d = (A.y <= B.y ? -1 : 1) * oy; A.y += d * fa; B.y -= d * fb; }
     }
@@ -434,9 +434,15 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
         const l = Math.max(half, lw), r = Math.max(half + (groups[n] ? GUEST - 84 * 0.05 : 0), lw);
         return { x: xs[n] * sc + (r - l) / 2 * k, y: ys[n] * sc, w: (l + r) * k, h: up };
       });
-      relax([...bs, ...artBoxes(sc)]);
-      const left = Math.min(...bs.map(b => b.x - b.w / 2)), right = Math.max(...bs.map(b => b.x + b.w / 2));
-      const t = Math.min(...bs.map(b => b.y - b.h)), b = Math.max(...bs.map(x => x.y));
+      // 媽祖站哪一組，那組就不動、別組讓開（shift 的 lead），所以每一種「媽祖在第幾組」都排一次，鏡頭框住全部可能的位置
+      const leads = idx.map((_, n) => n).filter(n => groups[n] > 0);
+      const runs = (leads.length > 1 ? leads : [-1]).map(ln => {
+        const c = bs.map((b, n) => ({ ...b, lead: n === ln }));
+        relax([...c, ...artBoxes(sc)]);
+        return c;
+      }).flat();
+      const left = Math.min(...runs.map(b => b.x - b.w / 2)), right = Math.max(...runs.map(b => b.x + b.w / 2));
+      const t = Math.min(...runs.map(b => b.y - b.h)), b = Math.max(...runs.map(x => x.y));
       return { left, right, t, b };
     };
     /** 找放得進 aw × ah 的最大倍率；0＝放不下 */
@@ -801,6 +807,10 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    * **當天的位置一開始就排定，媽祖走到哪都不再變**（2026-12-19 廟方：「1/19 的動畫怪怪的，華懿慈馨閣跑來跑去」）：
    * 原本媽祖走到、地名出現時才加寬那組的框，旁邊的神明就被推開一次。現在當天每一組從頭就留好
    * 「媽祖站旁邊＋全部地名」的空間（plan），框只跟日期、縮放有關，跟走到第幾站無關。改這裡不要再用 walk 或 reached。
+   *
+   * **例外：媽祖所在那組不被推開（lead）**（2026-12-31 廟方選的）：台南到新竹宮廟相距約 50、一組神明約 160 高，
+   * 兩組一起推開時先到的往南、後到的往北，隔天重排又往南——自動出發時媽祖上上下下像繞路（實測 10 段、1/14→1/15 還走反）。
+   * 現在媽祖站的那組留在真實位置、同一天其他組讓開她，所以媽祖的路線跟一間一間點一樣；代價是她走到下一站時旁邊那組會挪一下。
    */
   const plan = new Set(jumped ? [jumped] : walkSeq);
   const planLabel = (pi: number): string | null => pinKind(pi) === 'landmark' ? null : pins[pi].stops.filter(n => plan.has(n)).join('、') || null;
@@ -834,7 +844,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       const cx = (a.x * view.s) + ((left + right) / 2) * k;
       // 合照掛在腳下：框往下加高，下緣記在 by，推開的量才算得對
       const by = a.y * view.s + (ph ? PHOTO_H + 4 : 0) * k;
-      bs.push({ key: `p${pi}`, x: cx, y: by, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0) + (ph ? PHOTO_H + 4 : 0)) * k, bx: cx, by });
+      bs.push({ key: `p${pi}`, x: cx, y: by, w: (right - left) * k, h: (h + 14 + (lab ? LABEL_H + LABEL_GAP : 0) + (ph ? PHOTO_H + 4 : 0)) * k, bx: cx, by, lead: attached && pi === travelPi });
     });
     // 和聖壇的「起點・終點」小旗
     const ta = roadAt ?? anchorOf(travelPi);
