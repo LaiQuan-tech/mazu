@@ -115,7 +115,12 @@ type Box = { x: number; y: number; w: number; h: number; fixed?: boolean; lead?:
 const STATUE = { x0: 563, y0: 797, x1: 617, y1: 898 };
 /** 底圖上不能被神明、地名遮到的插畫（原圖像素）：休旅車、三個騎車小人、大安媽祖雕像（這站沒有另外的神明圖，雕像就是）（2026-12-17、19 廟方）。換底圖要重量 */
 const ART = [{ x0: 963, y0: 908, x1: 1032, y1: 964 }, { x0: 710, y0: 1550, x1: 792, y1: 1620 }, STATUE];
-const artBoxes = (s: number): Box[] => ART.map(a => ({ x: (a.x0 + a.x1) / 2 * s, y: a.y1 * s, w: (a.x1 - a.x0) * s, h: (a.y1 - a.y0) * s, fixed: true }));
+/**
+ * 神明只在走到大安那天（1/18）與看全部時讓開大安雕像（雕像是底圖、不會動）；其他天神明可以稍微蓋到雕像（2026-12-31 廟方）：
+ * 1/15 寶濟宮、1/16 鹿港、1/17 梧棲就在雕像旁邊，為了讓開離自己的紅圖釘 50～87 太遠。
+ */
+const statueDay = days.findIndex(d => d.stops.some(st => st.kind === 'landmark'));
+const artBoxes = (s: number, di: number | null = null): Box[] => ART.filter(a => a !== STATUE || di === null || di === statueDay).map(a => ({ x: (a.x0 + a.x1) / 2 * s, y: a.y1 * s, w: (a.x1 - a.x0) * s, h: (a.y1 - a.y0) * s, fixed: true }));
 /** 框互相推開到不重疊（直接改 x、y）。地圖上的避讓與 focusPins 抓鏡頭共用，鏡頭才算得到推開後的位置 */
 const relax = (bs: Box[]) => {
   for (let it = 0; it < 80; it++) {
@@ -441,7 +446,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       const runs = (leads.length > 1 ? leads : [-1]).map(ln => {
         // 走過的組會收起來（gone），所以媽祖在第 ln 組時只剩它和後面的組
         const c = bs.map((b, n) => ({ ...b, lead: n === ln })).filter((_, n) => ln < 0 || n >= ln || groups[n] === 0);
-        relax([...c, ...artBoxes(sc)]);
+        relax([...c, ...artBoxes(sc, di)]);
         return c;
       }).flat();
       const left = Math.min(...runs.map(b => b.x - b.w / 2)), right = Math.max(...runs.map(b => b.x + b.w / 2));
@@ -927,7 +932,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     }
     const spot = bs.some(b => b.key === `t${travelPi}`) && !road;
     if (!atHome && !attached && !spot) bs.push({ key: 'travel', x: ta.x * view.s + travelOff * k, y: ta.y * view.s, w: TRAVEL_W * k, h: (TRAVEL_H + 8) * k });
-    relax([...bs, ...artBoxes(view.s)]);
+    relax([...bs, ...artBoxes(view.s, day)]);
     const out = new Map<string, { dx: number; dy: number }>();
     bs.forEach(b => {
       if (b.fixed) return;
