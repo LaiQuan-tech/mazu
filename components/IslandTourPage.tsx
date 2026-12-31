@@ -146,6 +146,8 @@ const chipCls = (st: Stop, small = false) => `inline-flex items-center gap-1 rou
 
 type View = { s: number; tx: number; ty: number };
 const MAX_S = 1.6;
+/** 播放中鏡頭至少放大到這裡：神明在畫面上最大（k 到頂 1.15），佔地圖的範圍也最小，比較不用為了讓開大安雕像等插畫而離圖釘太遠 */
+const AUTO_S = 1.0;
 
 /** 圖釘的樣子（水滴＋白圓點）。顏色：寺廟紅、淨灘藍、和聖壇金 */
 const PinIcon: React.FC<{ color: string; ring?: boolean; big?: boolean }> = ({ color, ring, big }) => (
@@ -514,7 +516,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     setSheetOpen(false);
     if (!keepPlaying) setPlaying(false);
     // 手機面板收起後高度才會變，下一幀再算位置
-    requestAnimationFrame(() => { if (di === null) fitAll(); else focusPins(dayPins(di), di); });
+    // 播放中換日不抓當天全景：鏡頭直接跟到第一站（autoPi 的 effect），免得先拉遠又拉近
+    requestAnimationFrame(() => { if (di === null) fitAll(); else if (!keepPlaying) focusPins(dayPins(di), di); });
   };
 
   /**
@@ -573,12 +576,45 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
   }, [day]);
 
   /**
+   * **神明圖先載好才開始走**（2026-12-31 廟方：「神明好像沒顯示出來」）：神明圖是換到那天才下載，手機要 1～2 秒，
+   * 第一站只停 1.3 秒、走過就收起來，所以 1/19 香山財神廟常常還沒載完就被收掉，整站沒看到神明。
+   * 現在換日先下載當天（和下一天）的神明圖，當天的圖都到了（或等滿 8 秒）媽祖才開始走。
+   */
+  const imgWait = useRef(new Map<string, Promise<void>>());
+  const imgDone = useRef(new Set<string>());
+  const [imgTick, setImgTick] = useState(0);
+  const dayFiles = (di: number) => [...new Set([...days[di].stops.flatMap(st => deityFiles[st.name] ?? []), ...deityFiles[HOME]])];
+  const preload = (fs: string[]) => Promise.all(fs.map(f => {
+    let p = imgWait.current.get(f);
+    if (!p) {
+      p = new Promise<void>(res => {
+        const done = () => { imgDone.current.add(f); res(); };
+        const im = new Image();
+        im.onload = done; im.onerror = done;
+        window.setTimeout(done, 8000);
+        im.src = deityUrl(f);
+      });
+      imgWait.current.set(f, p);
+    }
+    return p;
+  }));
+  useEffect(() => {
+    if (day === null) return;
+    let live = true;
+    preload(dayFiles(day)).then(() => { if (live) setImgTick(t => t + 1); });
+    if (day + 1 < days.length) preload(dayFiles(day + 1));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day]);
+  const dayReady = day === null || dayFiles(day).every(f => imgDone.current.has(f));
+
+  /**
    * 媽祖走路（2026-12-13 廟方）：只要換到某一天——播放、點日期列、點清單日期、今日行程、一進頁面——
    * 都從當天第一站依序走到最後一站，停在最後一站。播放中走完再換下一天，最後一天走完停。
    * 按暫停（hold）停在原地；再按出發從那裡接著走。
    */
   useEffect(() => {
-    if (hold) return;
+    if (hold || !dayReady) return;
     let t: number;
     // 活動中、看的是今天、沒在播放：媽祖走到打卡的那一站就停（不走到當天最後一站）
     if (!playing && day !== null && day === today && liveCi !== null && walk !== null) {
@@ -603,7 +639,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     return () => window.clearTimeout(t);
     // showDay 每次渲染都是新的，只認 playing、day、walk、hold
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, day, walk, hold, liveCi]);
+  }, [playing, day, walk, hold, liveCi, dayReady, imgTick]);
 
   /** 從清單點 1/24 的「台北和聖壇（回到）」：媽祖直接走回和聖壇（hold，不跑上面那段），走到了一樣放煙火（同上，2026-12-27） */
   useEffect(() => {
@@ -612,6 +648,16 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     return () => window.clearTimeout(t);
   }, [day, jumped]);
 
+  /**
+   * **按「出發」＝模擬依序點地名**（2026-12-31 廟方）：播放中（含按暫停停住）畫面上只有媽祖正在拜訪的那一間，
+   * 跟從清單點站名（jumped）一樣——別組神明都不畫，沒有東西要讓，每尊神明都站在自己的紅圖釘上；
+   * 鏡頭也跟點站名一樣移到那一站（不打開站名卡），見下面 panTo 的 effect。
+   * 原因：台南到新竹宮廟太密，整天的神明一起畫就得互相推開，媽祖看起來繞路、旁邊神明挪來挪去、1/3 三清宮離圖釘太遠。
+   */
+  const autoStop = day !== null && walk !== null && !jumped && (playing || hold)
+    ? (() => { const s = dayWalk(day); return s.length ? s[Math.min(walk, s.length - 1)] : null; })() : null;
+  const focus = jumped ?? autoStop;
+
   /** 點圖釘：鏡頭移過去，免得被手機底部面板或標題蓋住 */
   const selectPin = (pi: number | null) => {
     setOpenPin(pi);
@@ -619,15 +665,28 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
     if (pi === null) return;
     setSheetOpen(false);
     // 面板收起、下面的站名卡出現後高度才定，等兩幀再算，神明才不會被卡片切掉
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const { w, h, top } = visibleRect();
-      const sc = Math.max(viewRef.current.s, 0.62);
-      const k = Math.min(1.15, 0.5 + 0.7 * sc);
-      const up = (84 + 16 + 24 + 18) * k + 8;
-      setAnimate(true);
-      setView(clampView({ s: sc, tx: w / 2 - pins[pi].x * sc, ty: top + up + (h - up) * 0.55 - pins[pi].y * sc }));
-    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => panTo(pi)));
   };
+  /** 鏡頭移到某根圖釘（點圖釘、點清單站名、播放中每一站共用）：至少放大到 0.62，神明才不會太小 */
+  const panTo = (pi: number, minS = 0.62) => {
+    const { w, h, top } = visibleRect();
+    if (!w) return;
+    const sc = Math.min(Math.max(viewRef.current.s, minS), MAX_S);
+    const k = Math.min(1.15, 0.5 + 0.7 * sc);
+    const up = (84 + 16 + 24 + 18) * k + 8;
+    setAnimate(true);
+    setView(clampView({ s: sc, tx: w / 2 - pins[pi].x * sc, ty: top + up + (h - up) * 0.55 - pins[pi].y * sc }));
+  };
+  /** 播放中每換一站，鏡頭跟過去（廟方：鏡頭看當天全程神明會變很小）。等兩幀，蓋過 showDay 換日時抓的當天全景 */
+  const autoPi = playing && autoStop !== null ? pinOf(autoStop) : -1;
+  useEffect(() => {
+    if (autoPi < 0) return;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => panTo(autoPi, AUTO_S)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+    // panTo 每次渲染都是新的，只認站
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPi, day]);
 
   // ── 拖曳與縮放 ───────────────────────────────────────────────
   const zoomTo = (cx: number, cy: number, factor: number, anim: boolean) => {
@@ -723,20 +782,20 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    * 這條取代 12/13「走到過的站名留著」。和聖壇（1/3 出發）有自己的規則，不收。
    */
   const gone = (() => {
-    if (day === null || walk === null || jumped) return new Set<number>();
+    if (day === null || walk === null || focus) return new Set<number>();
     const seq = dayWalk(day), w = Math.min(walk, seq.length - 1), keep = new Set(seq.slice(w).map(pinOf));
     return new Set(seq.slice(0, w).map(pinOf).filter(pi => !keep.has(pi) && !pins[pi].stops.includes(HOME)));
   })();
   const showFace = (pi: number) => (curPins.has(pi) && !gone.has(pi)) || openPin === pi;
   /** 這個標記要畫的神明：選到的那天只畫那天的站，點開的畫全部；和聖壇的神明另外畫（跟著環島走） */
   const facesOf = (pi: number) => !showFace(pi) ? [] : pins[pi].stops
-    .filter(n => n !== HOME && (jumped ? n === jumped : openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
+    .filter(n => n !== HOME && (focus ? n === focus : openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
     .flatMap(n => deityFiles[n] ?? [])
     // 排在合照最前面（2026-12-14 廟方：「梧棲鴨母寮永天宮要排在前面」）
     .sort((a, b) => +FRONT.has(b) - +FRONT.has(a));
   /** 這個標記下面要掛的合照：跟神明同一套規則——選了某天只掛那天的，從清單點某站只掛那站 */
   const photosOf = (pi: number) => !showFace(pi) ? [] : photos.filter(p => pins[pi].stops.includes(p.stop)
-    && (!jumped || p.stop === jumped) && (day === null || !curPins.has(pi) || p.day === days[day].date))
+    && (!focus || p.stop === focus) && (day === null || !curPins.has(pi) || p.day === days[day].date))
     .sort((a, b) => pins[pi].stops.indexOf(a.stop) - pins[pi].stops.indexOf(b.stop));   // 跟上面神明的左右順序一致
   /** 標記實際畫在哪：有神明時在排開後的位置，小圖釘在真實位置 */
   const anchorOf = (pi: number) => facesOf(pi).length ? { x: pins[pi].x, y: pins[pi].y } : { x: pins[pi].gx, y: pins[pi].gy };
@@ -783,7 +842,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    * 原本只標「正在走到」的那一站，走到下一站或走完就收掉。現在當天已經走到的站都留著廟名；
    * 換日期或回到「全部」才清掉（walk 跟著 day 重設）。
    */
-  const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, road && beforeFirst ? 0 : Math.min(walk + 1, walkSeq.length)));
+  const reached = new Set(walk === null ? [] : focus ? [focus] : walkSeq.slice(0, road && beforeFirst ? 0 : Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
     if (gone.has(pi) && openPin !== pi) return null;
     if (pinKind(pi) === 'landmark') return null;   // 大安媽祖雕像認得出來，地圖上不標地名（2026-12-19 廟方）；點了下面的卡片有站名
@@ -824,7 +883,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    * 兩組一起推開時先到的往南、後到的往北，隔天重排又往南——自動出發時媽祖上上下下像繞路（實測 10 段、1/14→1/15 還走反）。
    * 現在媽祖站的那組留在真實位置、同一天其他組讓開她，所以媽祖的路線跟一間一間點一樣；代價是她走到下一站時旁邊那組會挪一下。
    */
-  const plan = new Set(jumped ? [jumped] : walkSeq.filter(n => !gone.has(pinOf(n))));
+  const plan = new Set(focus ? [focus] : walkSeq.filter(n => !gone.has(pinOf(n))));
   const planLabel = (pi: number): string | null => pinKind(pi) === 'landmark' ? null : pins[pi].stops.filter(n => plan.has(n)).join('、') || null;
   const shift = (() => {
     type B = Box & { key: string; bx?: number; by?: number };
