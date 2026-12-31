@@ -437,7 +437,8 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
       // 媽祖站哪一組，那組就不動、別組讓開（shift 的 lead），所以每一種「媽祖在第幾組」都排一次，鏡頭框住全部可能的位置
       const leads = idx.map((_, n) => n).filter(n => groups[n] > 0);
       const runs = (leads.length > 1 ? leads : [-1]).map(ln => {
-        const c = bs.map((b, n) => ({ ...b, lead: n === ln }));
+        // 走過的組會收起來（gone），所以媽祖在第 ln 組時只剩它和後面的組
+        const c = bs.map((b, n) => ({ ...b, lead: n === ln })).filter((_, n) => ln < 0 || n >= ln || groups[n] === 0);
         relax([...c, ...artBoxes(sc)]);
         return c;
       }).flat();
@@ -716,7 +717,17 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
   const curPins = new Set<number>(day !== null ? dayPins(day) : []);
   const pop = openPin !== null ? pins[openPin] : null;
   /** 神明貼紙只在「選到的那天、點開的」才出現；其他站是小圖釘，免得全部擠在一起 */
-  const showFace = (pi: number) => curPins.has(pi) || openPin === pi;
+  /**
+   * 媽祖走過、不會再回來的那組收起來（2026-12-31 廟方：「媽祖走到華懿時，不要顯示香山那組」，每天都一樣）：
+   * 神明、合照、地名一起收，只留紅圖釘；剩下的組也不用再讓它，會回到原位。點開那根圖釘一樣看得到。
+   * 這條取代 12/13「走到過的站名留著」。和聖壇（1/3 出發）有自己的規則，不收。
+   */
+  const gone = (() => {
+    if (day === null || walk === null || jumped) return new Set<number>();
+    const seq = dayWalk(day), w = Math.min(walk, seq.length - 1), keep = new Set(seq.slice(w).map(pinOf));
+    return new Set(seq.slice(0, w).map(pinOf).filter(pi => !keep.has(pi) && !pins[pi].stops.includes(HOME)));
+  })();
+  const showFace = (pi: number) => (curPins.has(pi) && !gone.has(pi)) || openPin === pi;
   /** 這個標記要畫的神明：選到的那天只畫那天的站，點開的畫全部；和聖壇的神明另外畫（跟著環島走） */
   const facesOf = (pi: number) => !showFace(pi) ? [] : pins[pi].stops
     .filter(n => n !== HOME && (jumped ? n === jumped : openPin === pi || day === null || (daysOf.get(n) ?? []).includes(day)))
@@ -774,6 +785,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    */
   const reached = new Set(walk === null ? [] : jumped ? [jumped] : walkSeq.slice(0, road && beforeFirst ? 0 : Math.min(walk + 1, walkSeq.length)));
   const labelOf = (pi: number): string | null => {
+    if (gone.has(pi) && openPin !== pi) return null;
     if (pinKind(pi) === 'landmark') return null;   // 大安媽祖雕像認得出來，地圖上不標地名（2026-12-19 廟方）；點了下面的卡片有站名
     // 地名順序跟合照一樣：排最前面的那尊（FRONT）先寫
     const ns = pins[pi].stops.filter(n => reached.has(n)).sort((a, b) => +(deityFiles[b] ?? []).some(f => FRONT.has(f)) - +(deityFiles[a] ?? []).some(f => FRONT.has(f)));
@@ -812,7 +824,7 @@ const IslandTourPage: React.FC<{ onBack: () => void; onCleanup: () => void }> = 
    * 兩組一起推開時先到的往南、後到的往北，隔天重排又往南——自動出發時媽祖上上下下像繞路（實測 10 段、1/14→1/15 還走反）。
    * 現在媽祖站的那組留在真實位置、同一天其他組讓開她，所以媽祖的路線跟一間一間點一樣；代價是她走到下一站時旁邊那組會挪一下。
    */
-  const plan = new Set(jumped ? [jumped] : walkSeq);
+  const plan = new Set(jumped ? [jumped] : walkSeq.filter(n => !gone.has(pinOf(n))));
   const planLabel = (pi: number): string | null => pinKind(pi) === 'landmark' ? null : pins[pi].stops.filter(n => plan.has(n)).join('、') || null;
   const shift = (() => {
     type B = Box & { key: string; bx?: number; by?: number };
