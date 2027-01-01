@@ -9,7 +9,7 @@
  * - 手機：日期一排左右滑、可以左右滑行程換天；桌機：左邊日期清單、右邊當天行程。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Map as MapIcon } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Map as MapIcon, MapPin, Route } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import storyList from '../content/temple-stories.json';
 
@@ -42,8 +42,10 @@ const findStory = (place: string): Story | undefined => {
   return STORIES.find(x => [x.name, ...(x.aliases ?? [])].some(n => p.includes(n) || (p.length >= 4 && n.includes(p))));
 };
 
-type Row = { time: string; place: string; hi?: boolean };
-type Day = { date: string; rows: Row[] };
+/** map／route：Google 地圖連結，依總行程表（試算表）的「網址」欄。含私人住處，所以只放在要密碼的資料庫，不進 repo */
+type Row = { time: string; place: string; hi?: boolean; map?: string };
+type Day = { date: string; rows: Row[]; route?: string };
+const isMap = (u?: string) => !!u && /^https:\/\/(www\.)?(google\.com\/maps|maps\.app\.goo\.gl)\//.test(u);
 type Schedule = { title?: string; note?: string; days: Day[] };
 
 const KEY = 'tour2027';
@@ -217,6 +219,12 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
               <h2 className={`flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 ${isHi(day) ? '' : 'text-[#1B3350]'}`}>
                 <span className="text-2xl sm:text-3xl font-bold tabular-nums">{md(day.date)}（{wk(day.date)}）</span>
                 <span className="text-sm opacity-80">第 {sel + 1} 天{day.date === today && '・今天'}</span>
+                {isMap(day.route) && (
+                  <a href={day.route} target="_blank" rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-1 text-sm rounded-full px-2.5 py-1 leading-none whitespace-nowrap ${isHi(day) ? 'bg-white/20 hover:bg-white/30' : 'bg-white/70 text-[#1F5E8C] hover:bg-white'}`}>
+                    <Route className="w-4 h-4" />整天路線
+                  </a>
+                )}
               </h2>
               <button type="button" onClick={() => go(sel + 1)} disabled={sel === days.length - 1} aria-label="後一天"
                 className={`p-2 -mr-2 rounded-full disabled:opacity-30 ${isHi(day) ? 'hover:bg-white/15' : 'text-[#1B3350] hover:bg-black/5'}`}>
@@ -237,6 +245,12 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                       {/* 主神與「故事」接在宮名後面（2026-12-26 廟方：「可以放在宮名後面嗎」），宮名長就自動換行 */}
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className={`text-[1.0625em] sm:text-[1.125em] leading-snug ${r.hi ? 'text-[#B5481F] font-bold' : edge ? 'font-bold' : ''}`}>{r.place}</span>
+                        {isMap(r.map) && (
+                          <a href={r.map} target="_blank" rel="noopener noreferrer" aria-label={`${r.place} Google 地圖`}
+                            className="inline-flex items-center gap-0.5 rounded-full border border-[#C9D3DE] text-[#1F5E8C] text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap hover:bg-[#EEF4FA]">
+                            <MapPin className="w-[1.1em] h-[1.1em]" />地圖
+                          </a>
+                        )}
                         {st?.deity && <span className="rounded-full bg-[#F3E9D2] text-[#7A5A1E] text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap">{st.deity}</span>}
                         {(st?.story || !!st?.news?.length || !!st?.festivals?.length) && (
                           <button type="button" onClick={() => setOpen(o => (o === id ? '' : id))} aria-expanded={on}
