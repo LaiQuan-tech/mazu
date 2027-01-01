@@ -40,6 +40,14 @@ import { TAG_SOLID, TAG_GOLD, TAG_BROWN, TAG_STATE_OVER } from './tagStyles';
 import AdminShowerTab from './AdminShowerTab';
 import AdminUrgentTab from './AdminUrgentTab';
 import AdminTourTab from './AdminTourTab';
+import tourPlan from '../content/island-tour.json';
+import { ymdTaipei } from '../services/tourSeason';
+/** 環島期間：出發前 3 天（讓同工先熟悉、測試）到最後一天 */
+const tourOnNow = (): boolean => {
+  const t = ymdTaipei(), s = new Date(tourPlan.start + 'T00:00:00+08:00');
+  s.setDate(s.getDate() - 3);
+  return t >= ymdTaipei(s) && t <= tourPlan.end;
+};
 import TourArrivalBanner from './TourArrivalBanner';
 import AdminDonationTypesTab from './AdminDonationTypesTab';
 import AdminSiteInfoTab from './AdminSiteInfoTab';
@@ -9748,6 +9756,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack, role }) => {
             </div>
           ) : (
             <>
+              {/* 環島期間（出發前 3 天到最後一天）總覽最上面放打卡與保母車 GPS（2027-01-02 廟方），看得到環島打卡分頁的角色才有 */}
+              {tab === 'overview' && allowed.includes('tour') && tourOnNow() && <AdminTourTab canManage={role !== 'event'} compact onOpenFull={() => goTab('tour' as Tab)} />}
               {tab === 'overview'  && <OverviewTab todos={overviewTodos} onNavigate={goTab} canOpen={key => allowed.includes(key)}
                 showMoney={allowed.includes('receivables')}
                 blessingEvents={blessingEvents} blessingRegistrations={blessingRegistrations}

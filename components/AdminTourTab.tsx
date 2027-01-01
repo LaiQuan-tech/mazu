@@ -27,8 +27,12 @@ const taipeiYmd = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipe
 const hm = (iso: string) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 const dayText = (d: Day) => { const [, m, dd] = d.date.split('-').map(Number); return `${m}/${dd}`; };
 
-/** canManage：GPS 設定（含密碼）與全部清空，活動組不給（資料庫也擋） */
-const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
+/**
+ * canManage：GPS 設定（含密碼）與全部清空，活動組不給（資料庫也擋）
+ * compact：放在後台總覽最上面的精簡版（2027-01-02 廟方：「環島打卡、保母車 GPS 位置加入總覽的 Dashboard 最上面，其他不用」）——
+ * 只有打卡（含合照）與 GPS 狀態；說明、「到了嗎」提醒（每頁上方 TourArrivalBanner 已有）、最近的打卡、手機設定、清空都不放。
+ */
+const AdminTourTab: React.FC<{ canManage: boolean; compact?: boolean; onOpenFull?: () => void }> = ({ canManage, compact = false, onOpenFull }) => {
   const todayI = days.findIndex(d => d.date === taipeiYmd());
   const [di, setDi] = useState(todayI >= 0 ? todayI : 0);
   const [st, setSt] = useState<TourCheckins | null>(null);
@@ -95,8 +99,13 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const nearStop = nearStopOf(gps, st);   // 跟後台每頁最上面那條共用同一個判斷
 
   return (
-    <div className="space-y-4 lg:space-y-6 max-w-2xl -mx-1 sm:mx-0 pb-24 lg:pb-0">
-      <div>
+    <div className={compact ? 'space-y-4 max-w-2xl mb-6' : 'space-y-4 lg:space-y-6 max-w-2xl -mx-1 sm:mx-0 pb-24 lg:pb-0'}>
+      {compact ? (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-gray-800">環島打卡</h2>
+          {onOpenFull && <button type="button" onClick={onOpenFull} className="inline-flex items-center gap-1 min-h-[44px] text-sm font-bold text-temple-red">打卡紀錄與設定<ExternalLink className="w-4 h-4" /></button>}
+        </div>
+      ) : <div>
         <h2 className="text-xl font-bold text-gray-800 hidden lg:block">環島打卡</h2>
         {/* 手機上說明收起來，打開頁面先看到今天的站 */}
         <details>
@@ -106,10 +115,10 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
         </details>
         <a href="/island-tour?preview=1" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 min-h-[44px] text-sm font-bold text-temple-red"><ExternalLink className="w-4 h-4" />測試預覽：看打卡後的地圖</a>
         {todayI < 0 && <p className="text-xs text-gray-400 mt-1">活動還沒開始，現在的打卡和合照都是測試，只有從這個連結、在登入後台的瀏覽器才看得到。</p>}
-      </div>
+      </div>}
       {err && <p className="rounded-lg bg-red-50 text-red-700 text-sm px-3 py-2">讀取或寫入失敗：{err}{/function|does not exist|schema cache/i.test(err) ? '（資料庫還沒建好環島打卡，請先執行 SQL）' : ''}</p>}
 
-      {nearStop && (
+      {!compact && nearStop && (
         <div className="rounded-xl border-2 border-temple-red bg-red-50 p-4 flex items-center justify-between gap-3" role="status">
           <p className="font-bold text-gray-800">保母車在「{nearStop}」附近，到了嗎？</p>
           <button type="button" disabled={busy} onClick={() => run(() => tourCheckin(nearStop), `已抵達「${nearStop}」`)}
@@ -184,7 +193,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
         </button>
       </section>
 
-      <section className="bg-white rounded-xl border border-gray-200 p-4">
+      {!compact && <section className="bg-white rounded-xl border border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-gray-800">最近的打卡</h3>
           <button type="button" onClick={load} className="-mr-2 p-3 text-gray-500 hover:text-gray-800" aria-label="重新整理"><RefreshCw className="w-5 h-5" /></button>
@@ -200,7 +209,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       {canManage && <><section className="bg-white rounded-xl border border-gray-200 p-4">
         <h3 className="font-bold text-gray-800 flex items-center gap-1.5"><MapPin className="w-4 h-4" />保母車 GPS</h3>
@@ -214,7 +223,7 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                 <p className="text-gray-500">信眾現在看到：{!gps.live || ymdTaipei(gps.live.at) !== ymdTaipei() ? '不顯示位置' : 'near' in gps.live ? `在 ${gps.live.near} 附近` : `前往 ${gps.live.to} 途中`}</p>
               </div>
             )}
-            <details className="mt-3">
+            {!compact && <><details className="mt-3">
               <summary className="flex items-center min-h-[44px] text-sm font-bold text-temple-red cursor-pointer">設定車上的手機</summary>
               <ol className="list-decimal pl-5 mt-2 space-y-1.5 text-sm text-gray-700">
                 <li>用那支手機安裝免費的 OwnTracks，打開一次，位置權限選「永遠允許」。</li>
@@ -227,15 +236,16 @@ const AdminTourTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
             </details>
             {gps.total > 0 && <button type="button" disabled={busy} onClick={() => { if (window.confirm('刪除目前所有的 GPS 位置紀錄？刪掉就救不回來。')) run(tourGpsClear); }}
               className="mt-2 inline-flex items-center gap-1 min-h-[44px] text-sm text-gray-500 hover:text-temple-red"><Trash2 className="w-4 h-4" />清空位置紀錄（{gps.total} 筆）</button>}
+            </>}
           </>
         )}
       </section>
 
-      <section className="rounded-xl border border-dashed border-gray-300 p-4">
+      {!compact && <section className="rounded-xl border border-dashed border-gray-300 p-4">
         <p className="text-sm text-gray-500">出發前測試完，把打卡紀錄全部清掉（目前 {st ? st.total : '…'} 筆{testPhotos.length ? `、測試合照 ${testPhotos.length} 張` : ''}）。活動期間上傳的合照不會被清掉。</p>
         <button type="button" disabled={busy} onClick={() => { if (window.confirm('確定清空全部的環島打卡紀錄和測試合照？清掉就救不回來。')) run(async () => { await tourClearAll(); if (photos) await clearTestPhotos(); }); }}
           className="mt-1 inline-flex items-center gap-1 min-h-[44px] text-sm text-red-700 font-bold"><Trash2 className="w-4 h-4" />全部清空</button>
-      </section></>}
+      </section>}</>}
 
       {toast && (
         <div role={toast.ok ? 'status' : 'alert'} className={`fixed inset-x-3 bottom-4 z-[60] mx-auto max-w-md rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 text-white font-bold ${toast.ok ? 'bg-green-700' : 'bg-red-700'}`}>
