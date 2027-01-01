@@ -8,7 +8,7 @@
  * - 不掛網站導覽、不給搜尋引擎收錄（meta＋vercel.json 的 X-Robots-Tag）。
  * - 手機：日期一排左右滑、可以左右滑行程換天；桌機：左邊日期清單、右邊當天行程。
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Map as MapIcon, MapPin, Route } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import storyList from '../content/temple-stories.json';
@@ -141,6 +141,19 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
   const touch = useRef<{ x: number; y: number } | null>(null);
   /** 展開哪一則宮廟故事（日期-第幾列），一次一則 */
   const [open, setOpen] = useState('');
+  /**
+   * 點「故事」時，點的那一列留在畫面上原本的位置（2027-01-02 廟方：「故事點開，沒有在定位點」）：
+   * 一次只開一則，上面已開的故事收起來時整頁變短，點的那間會被捲到畫面外（實測 1/11 點北港朝天宮跑到畫面上方 1400px 外）。
+   * 點之前記下那一列離畫面頂端多遠，畫好後把整頁捲回同一個距離。
+   */
+  const keep = useRef<{ el: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const a = keep.current;
+    keep.current = null;
+    if (!a || !a.el.isConnected) return;
+    const d = a.el.getBoundingClientRect().top - a.top;
+    if (Math.abs(d) > 1) window.scrollBy(0, d);
+  }, [open]);
   const [fs, setFs] = useState<Fs>(() => { const v = localStorage.getItem(FS_KEY); return v === 'l' || v === 'xl' ? v : 'auto'; });
   const pickFs = (v: Fs) => { setFs(v); v === 'auto' ? localStorage.removeItem(FS_KEY) : localStorage.setItem(FS_KEY, v); };
   const go = (i: number) => { if (i >= 0 && i < days.length) setSel(i); };
@@ -253,7 +266,7 @@ const Schedule: React.FC<{ data: Schedule; sel: number; setSel: (i: number) => v
                         )}
                         {st?.deity && <span className="rounded-full bg-[#F3E9D2] text-[#7A5A1E] text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap">{st.deity}</span>}
                         {(st?.story || !!st?.news?.length || !!st?.festivals?.length) && (
-                          <button type="button" onClick={() => setOpen(o => (o === id ? '' : id))} aria-expanded={on}
+                          <button type="button" onClick={e => { const li = e.currentTarget.closest('li'); if (li) keep.current = { el: li, top: li.getBoundingClientRect().top }; setOpen(o => (o === id ? '' : id)); }} aria-expanded={on}
                             className={`inline-flex items-center gap-0.5 rounded-full border text-[0.78em] px-2 py-0.5 leading-tight whitespace-nowrap transition-colors
                               ${on ? 'bg-[#2F6F68] border-[#2F6F68] text-white' : 'border-[#9CC5BF] text-[#2F6F68] hover:bg-[#EAF4F2]'}`}>
                             故事<ChevronDown className={`w-[1.1em] h-[1.1em] transition-transform ${on ? 'rotate-180' : ''}`} />
